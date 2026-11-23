@@ -7,14 +7,15 @@
 - CLI 写入富文本字段时可用 `--markdown` 将 Markdown 转为 HTML，也可指定只转换哪些字段。CLI 和 stdio MCP 支持上传正文引用的本地图片，同一对象中的重复引用只上传一次。分步上传时可用同一 Token 和 UID 将图片绑定到目标对象。
 - `zentao file get` 查询附件信息，`zentao file read` 读取内容，两者都接受当前站点的附件链接。CLI 可用 `--output` 流式下载到文件，下载完整后才替换目标文件。MCP 返回带编码说明的 Base64 内容。
 - `zentao link create`、`zentao link parse` 和 MCP 工具 `zentao_link` 可按站点路由配置生成或解析页面链接，支持 GET、PATH_INFO 和 PATH_INFO2。
-- 升级至 `zentao-api 0.9.3`，覆盖 43 个模块、365 个业务动作。新增 `zentao my profile` 查询当前 Token 所属用户，`zentao setting work-hours` 查询每日可用工时和展示单位。
+- 升级至 `zentao-api 0.9.4`，覆盖 43 个模块、365 个业务动作。新增 `zentao my profile` 查询当前 Token 所属用户，`zentao setting work-hours` 查询每日可用工时和展示单位。
 - WorkBuddy 连接器改用 stdio MCP。升级旧连接器后，需在 WorkBuddy 原生表单中填写站点、账号及密码或 Token。
 
 ### 🐛 修复 (Fix)
 
 - 支持 `my/profile` 的站点按 Token 核验身份，实际账号与配置账号不符时返回 `E1013`。HTTP MCP 的 `zentao_profile` 也可返回该 Token 的用户资料。
-- HTTP MCP 拦截富文本中对服务机本地文件的引用，支持绑定已预上传的图片。图片上传失败而正文保存成功时，CLI 和 MCP 会返回逐图警告。保存结果不确定时，错误中提供 UID 和已上传的文件 ID，方便重试前核对归属。
+- HTTP MCP 拦截富文本中对服务机本地文件的引用，支持绑定已预上传的图片。图片上传失败而正文保存成功时，CLI 和 MCP 会返回逐图警告。服务端明确拒绝保存时会清理本次自动上传的图片，保存结果不确定时则保留图片，并在错误中提供 UID 和已知的文件 ID，供重试前核对。
 - 查询附件信息时保留服务端返回的 Base64 gid，避免形似数字的标识被误转。重命名附件只发送一次更新请求。
+- `--format=raw` 能识别附件删除回执中的失败结果。服务端未确认写入时，命令以状态码 1 退出，并在 `error.details.response` 中保留原始回执。
 
 ### 🚀 优化与重构 (Refactor)
 
@@ -22,7 +23,7 @@
 
 ### ✅ 测试 (Test)
 
-- 新增页面路由、附件下载与取消、富文本图片绑定和 Token 身份核验的回归测试，覆盖 WorkBuddy 原生表单的两种认证方式、并发登录复用和重连。
+- 新增页面路由、附件下载与取消、富文本图片绑定与清理、原始写入回执和 Token 身份核验的回归测试，覆盖 WorkBuddy 原生表单的两种认证方式、并发登录复用和重连。
 
 ### 📝 文档 (Docs)
 
@@ -30,7 +31,7 @@
 
 ### 🤸 技能更新（Skill）
 
-- **zentao-cli** 补充当前用户查询、Markdown 写入、图片预上传与警告处理示例，移除 OpenAI Agent 专属展示配置。
+- **zentao-cli** 补充当前用户查询、Markdown 写入、图片预上传与警告处理示例，移除 OpenAI Agent 专属展示配置。新增通过链接读取或下载附件的示例，并说明如何按站点每日工时将天数换算为小时。
 - **zentao-tour** 修正测试角色上传 Bug 截图的示例，通过 `--extra=''` 将截图保存为普通附件。
 
 ## 0.4.4
