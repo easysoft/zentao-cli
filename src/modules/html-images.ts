@@ -82,14 +82,20 @@ async function projectField(html: string, images: ImageRef[], paths: Map<string,
 }
 
 const suppliedHtmlFields = Symbol('supplied HTML fields');
-type ImageParams = Record<string, unknown> & { [suppliedHtmlFields]?: Map<string, boolean> };
+interface ImageInputs {
+    fields: Map<string, boolean>;
+    rawWithImages: boolean;
+}
+type ImageParams = Record<string, unknown> & { [suppliedHtmlFields]?: ImageInputs };
 type BeforeRequest = NonNullable<ModuleAction['beforeRequest']>;
 const imageHooks = new WeakSet<BeforeRequest>();
 
+function mayHaveFileImages(value: unknown): value is string {
+    return typeof value === 'string' && /<img(?=[\t\n\f\r />])/i.test(value) && /file:|&/i.test(value);
+}
+
 async function prepareImageBody(command: ModuleActionRequest, data: Record<string, unknown>, fields: string[], inputs: Map<string, boolean>) {
-    const hasImage = (value: unknown): value is string => typeof value === 'string'
-        && /<img(?=[\t\n\f\r />])/i.test(value) && /file:|&/i.test(value);
-    if (!fields.some(field => hasImage(data[field]))) return data;
+    if (!fields.some(field => mayHaveFileImages(data[field]))) return data;
     const action = command.action;
     const requestBody = action.requestBody!;
     const restorers = new Map<string, (processed: string) => string>();
@@ -98,7 +104,7 @@ async function prepareImageBody(command: ModuleActionRequest, data: Record<strin
     const working = { ...data };
     for (const [field, supplied] of inputs) {
         const html = data[field];
-        if (!hasImage(html) || (!blocked && !supplied)) continue;
+        if (!mayHaveFileImages(html) || (!blocked && !supplied)) continue;
         const images = fileImages(html);
         if (!images.some(image => isLocalImageSource(image.src))) continue;
         if (blocked) throw new ZentaoError('E2009', { option: field, reason: LOCAL_FILE_UPLOAD_UNAVAILABLE });
@@ -111,38 +117,51 @@ async function prepareImageBody(command: ModuleActionRequest, data: Record<strin
     const properties = Object.fromEntries([...inputs].filter(([, supplied]) => supplied).map(([field]) => [field, { textType: 'html' }]));
     command.action = { ...action, requestBody: { ...requestBody, schema: { ...requestBody.schema, properties } } };
     if (restorers.size) {
-        command.action.request = async context => {
-            const body = { ...context.request.data };
-            for (const [field, restore] of restorers) body[field] = restore(body[field] as string);
-            const request = { ...context.request, action, data: body };
-            if (action.request) return action.request({ ...context, request, body });
-            const { client, timeout, insecure, actionAssistant, bodyType } = context;
-            return client.request(request.path, { method: action.method?.toLowerCase() === 'put' ? 'PUT' : 'POST', query: request.query,
-                body, bodyType, timeout, insecure, actionAssistant });
+        // The SDK copies this JSON body while it rewrites image URLs. Restore the
+        // HTML at serialization so the SDK still dispatches and tracks the write.
+        working.toJSON = function (this: Record<string, unknown>) {
+            const body: Record<string, unknown> = { ...this, toJSON: data.toJSON };
+            for (const [field, restore] of restorers) body[field] = restore(this[field] as string);
+            return body;
         };
     }
     return working;
 }
 
-/** The SDK preserves symbol keys across autoFill without serializing them to the API. */
-export function setHtmlImageInputs(moduleName: string, action: ModuleAction, params: ImageParams): void {
+/** Mark caller-supplied fields. Raw writes with images need the SDK's attachment recovery details. */
+export function setHtmlImageInputs(moduleName: string, action: ModuleAction, params: ImageParams, raw: boolean): boolean {
     if (!action.requestBody || (action.requestBody.mediaType ?? 'application/json') !== 'application/json'
-        || !['post', 'put'].includes(action.method?.toLowerCase() ?? '')) return;
+        || !['post', 'put'].includes(action.method?.toLowerCase() ?? '')) return false;
     const fields = htmlInputFields(moduleName, action.name);
-    if (!fields.length) return;
+    if (!fields.length) return false;
     const body = (params.data ?? {}) as Record<string, unknown>;
     const nativeDoc = moduleName === 'doc' && (body.contentType ?? params.contentType) !== 'html';
-    params[suppliedHtmlFields] = new Map(fields.filter(field => !(nativeDoc && field === 'content'))
-        .map(field => [field, Object.hasOwn(body, field) || Object.hasOwn(params, field)]));
-    if (action.beforeRequest && imageHooks.has(action.beforeRequest)) return;
+    const supplied = new Map(fields.filter(field => !(nativeDoc && field === 'content'))
+        .map(field => [field, Object.hasOwn(body, field) || Object.hasOwn(params, field)] as const));
+    const rawWithImages = raw && fields.some(field => supplied.get(field) && mayHaveFileImages(body[field] ?? params[field]));
+    params[suppliedHtmlFields] = { fields: supplied, rawWithImages };
+    if (action.beforeRequest && imageHooks.has(action.beforeRequest)) return rawWithImages;
     extendModuleAction(moduleName, action.name, original => {
         const beforeRequest: BeforeRequest = async command => {
             const patch = await original.beforeRequest?.(command) ?? {};
             const inputs = (command.params as ImageParams)[suppliedHtmlFields];
-            const data = patch.data ?? command.data;
-            return inputs && data ? { ...patch, data: await prepareImageBody(command, data, fields, inputs) } : patch;
+            if (!inputs) return patch;
+            Object.assign(command, patch);
+            if (inputs.rawWithImages) {
+                // The normalized SDK path retains the batch IDs on an uncertain
+                // save. Return the entire receipt for the CLI's raw output.
+                const send = command.action.request;
+                command.action = { ...command.action, resultGetter: receipt => receipt };
+                if (send) command.action.request = info => {
+                    info.options = { ...info.options, raw: true, throwOnFail: true };
+                    return send(info);
+                };
+            }
+            if (command.data) command.data = await prepareImageBody(command, command.data, fields, inputs.fields);
+            return {};
         };
         imageHooks.add(beforeRequest);
         return { ...original, beforeRequest };
     });
+    return rawWithImages;
 }

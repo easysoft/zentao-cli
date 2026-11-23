@@ -1,6 +1,6 @@
-import { request, processData, type FileWarning, type RequestOptions, type ResponseData } from 'zentao-api';
+import { request, processData, type FileWarning, type RequestOptions, type ResponseData, type WriteOutcome } from 'zentao-api';
 import type { ZentaoClient } from '../api/index.js';
-import { mapSdkError } from '../errors.js';
+import { fileRecoveryDetails, mapSdkError, ZentaoError } from '../errors.js';
 import type {
     ListPagerInfo,
     ModuleAction,
@@ -13,7 +13,6 @@ import { convertHtmlFields, convertHtmlFieldsInArray } from '../utils/html.js';
 import { resolveData } from '../utils/stdin.js';
 import { buildParams } from './args.js';
 import { getAction } from './helper.js';
-import { ZentaoError } from '../errors.js';
 import { canAutoFill, defaultTableFields, paginationFields } from './contract.js';
 import { validateValue } from './validation.js';
 import { localUploadsBlocked } from './file-policy.js';
@@ -118,7 +117,7 @@ export async function executeModuleCommand(
     const processList = shouldProcess && action.type === 'list';
     const processSingle = shouldProcess && action.type === 'get';
     const rawFileWarnings: FileWarning[] = [];
-    setHtmlImageInputs(module.name, action, params);
+    const rawWithImages = setHtmlImageInputs(module.name, action, params, rawOutput);
 
     const requestOptions: RequestOptions = {
         client,
@@ -151,12 +150,21 @@ export async function executeModuleCommand(
     let processedCount = 0;
     try {
         if (rawOutput) {
-            const rawResponse = await request(requestName, params, { ...requestOptions, raw: true });
-            // The SDK returns raw responses before applying throwOnFail.
+            let outcome: WriteOutcome | undefined;
+            const rawOptions: RequestOptions = { ...requestOptions, onWriteOutcome: value => { outcome = value; } };
+            const rawResponse = rawWithImages
+                ? (await request(requestName, params, { ...rawOptions, raw: false, throwOnFail: false })).data
+                : await request(requestName, params, { ...rawOptions, raw: true });
             const record = rawResponse && typeof rawResponse === 'object' ? rawResponse as Record<string, unknown> : undefined;
-            const writeFailed = action.requestBody && (record?.status === 'error' || record?.result === 'fail' || record?.result === 'error');
-            if (record && (record.status === 'fail' || writeFailed)) {
-                const message = record.message;
+            if (outcome === 'unknown') {
+                const recovery = fileRecoveryDetails({ uid: getParam('uid'), fileWarnings: rawFileWarnings });
+                throw new ZentaoError('E2016', undefined, { response: rawResponse, ...recovery });
+            }
+            // Read actions have no write outcome, including POST-based searches.
+            const readFailed = !outcome && (record?.status === 'fail' || (action.requestBody &&
+                (record?.status === 'error' || record?.result === 'fail' || record?.result === 'error')));
+            if (outcome === 'rejected' || readFailed) {
+                const message = outcome === 'rejected' && module.name === 'file' && record?.data ? rawResponse : record?.message;
                 throw new ZentaoError('E2008', {
                     url: '',
                     status: '',
@@ -205,7 +213,7 @@ export async function executeModuleCommand(
             if (options.maxItems) collected = collected.slice(0, Number(options.maxItems));
         }
     } catch (error) {
-        throw mapSdkError(error);
+        throw mapSdkError(error, rawOutput);
     }
 
     const pager: ListPagerInfo | undefined = response.pager

@@ -81,6 +81,7 @@ interface SdkErrorLike {
     message?: string;
     params?: Readonly<Record<string, string | number>>;
     details?: unknown;
+    cause?: unknown;
 }
 
 function isSdkError(error: unknown): error is SdkErrorLike {
@@ -135,7 +136,7 @@ export function fileRecoveryDetails(details: unknown): { uid?: string; fileIDs?:
  * - 已经是 CLI `ZentaoError` 的直接返回；
  * - 非 SDK 错误原样返回，交由上层兜底处理。
  */
-export function mapSdkError(error: unknown): unknown {
+export function mapSdkError(error: unknown, keepRawReceipt = false): unknown {
     if (error instanceof ZentaoError) return error;
     if (!isSdkError(error)) return error;
 
@@ -193,8 +194,19 @@ export function mapSdkError(error: unknown): unknown {
             return new ZentaoError('E2014', undefined, fileRecoveryDetails(details));
         case 'E_FILE_SESSION_CHANGED':
             return new ZentaoError('E2015', undefined, fileRecoveryDetails(details));
-        case 'E_FILE_SAVE_UNCONFIRMED':
-            return new ZentaoError('E2016', undefined, fileRecoveryDetails(details));
+        case 'E_FILE_SAVE_UNCONFIRMED': {
+            const recovery = fileRecoveryDetails(details);
+            if (!keepRawReceipt) return new ZentaoError('E2016', undefined, recovery);
+            // The original SDK error holds the receipt. The outer copies add
+            // the attachment batch and write outcome without changing the cause.
+            let original = error;
+            const seen = new Set<SdkErrorLike>();
+            while (!seen.has(original) && isSdkError(original.cause) && original.cause.code === code) {
+                seen.add(original);
+                original = original.cause;
+            }
+            return new ZentaoError('E2016', undefined, { response: original.details, ...recovery });
+        }
         case 'E_MISSING_PARAM':
             return new ZentaoError('E2003', { fields: String(params.param ?? ''), module: '' }, details);
         case 'E_INVALID_PARAM': {
