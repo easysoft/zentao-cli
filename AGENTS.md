@@ -62,6 +62,7 @@ src/
 - **Framework**: Bun's built-in test runner (`bun test`).
 - **Test files**: `tests/*.test.ts` — naming convention `<subject>.test.ts`.
 - **Helpers**: `tests/helpers.ts`.
+- For connection tests during development, you can use the test environment settings in `.env.test`. If the file is missing, you can ask the user to create it and add the connection details.
 
 ## Build & Distribution
 
