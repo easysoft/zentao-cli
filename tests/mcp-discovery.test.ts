@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { getAllModules } from '../src/modules/helper.js';
-import { normalizeToolParams } from '../src/mcp/params.js';
+import { normalizeActionParams } from '../src/modules/params.js';
 import { createMcpTestClient, toolData } from './mcp-helpers.js';
 
 test('action help examples and processing schemas match every action contract without authentication', async () => {
@@ -20,7 +20,7 @@ test('action help examples and processing schemas match every action contract wi
             expect(help.resultObjectType).toEqual(action.resultObjectType);
             expect(tools.some(tool => tool.name === help.example.name)).toBe(true);
             expect(help.example.arguments.action).toBe(action.name);
-            expect(() => normalizeToolParams(mod, action, help.example.arguments)).not.toThrow();
+            expect(() => normalizeActionParams(mod, action, help.example.arguments)).not.toThrow();
         }
         expect(requests).toBe(0);
         for (const tool of tools.filter(tool => tool.name.endsWith('_write'))) {

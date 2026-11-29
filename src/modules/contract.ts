@@ -19,9 +19,9 @@ export function pathIdType(mod: ModuleDefinition, action: ModuleAction, name: st
     return mod.name === 'file' && action.name === 'get' && name === 'fileID' ? ['integer', 'string'] as const : 'integer';
 }
 
-export function actionParameters(mod: ModuleDefinition, action: ModuleAction) {
+function actionParameters(mod: ModuleDefinition, action: ModuleAction, definitions = getModuleActionParams(mod.name, action.name)) {
     const body = action.requestBody?.schema.properties as Record<string, ValueSchema> | undefined;
-    return getModuleActionParams(mod.name, action.name).map(param => ({
+    return definitions.map(param => ({
         ...param,
         ...(param.role === 'body' ? body?.[param.name] : {}),
         type: (param.role === 'body' ? body?.[param.name]?.type : undefined) ?? param.type
@@ -29,9 +29,9 @@ export function actionParameters(mod: ModuleDefinition, action: ModuleAction) {
     }));
 }
 
-export function paginationFields(mod: ModuleDefinition, action: ModuleAction) {
+export function paginationFields(mod: ModuleDefinition, action: ModuleAction, parameters?: ReturnType<typeof actionParameters>) {
     if (action.type !== 'list' || !action.pagerGetter) return undefined;
-    const params = actionParameters(mod, action);
+    const params = parameters ?? actionParameters(mod, action);
     const page = params.find(param => ['pageID', 'page'].includes(param.name));
     const size = params.find(param => ['recPerPage', 'limit'].includes(param.name));
     return page && size ? { page, size } : undefined;
@@ -59,9 +59,9 @@ export function htmlInputFields(moduleName: string, actionName: string,
         .map(param => param.name);
 }
 
-export function actionContract(mod: ModuleDefinition, action: ModuleAction) {
-    const parameters = actionParameters(mod, action);
-    const pagination = paginationFields(mod, action);
+export function actionContract(mod: ModuleDefinition, action: ModuleAction, definitions = getModuleActionParams(mod.name, action.name)) {
+    const parameters = actionParameters(mod, action, definitions);
+    const pagination = paginationFields(mod, action, parameters);
     const target = parameters.find(param => param.role === 'path' && !['scope', 'scopeID'].includes(param.name));
     let description = action.description;
     if (supportsFileUrl(mod.name, action.name)) {

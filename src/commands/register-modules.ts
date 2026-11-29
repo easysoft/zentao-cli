@@ -1,9 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
 import { ZentaoError } from '../errors.js';
 import { Command, Option } from 'commander';
-import { getModuleNames, getModule } from '../modules/index.js';
-import { getScopeAliasTarget } from '../mcp/params.js';
-import { actionContract, kebabCase, paginationFields } from '../modules/contract.js';
+import { getModuleNames, getModule, getModuleActionParams } from '../modules/helper.js';
+import { getScopeAliasTarget } from '../modules/params.js';
+import { actionContract, kebabCase } from '../modules/contract.js';
 import { parseCliValue, prepareCliParams } from '../modules/cli-input.js';
 import { ensureAuth, resolveAuthSource } from '../auth/flow.js';
 import { fileIdAtSite, supportsFileUrl } from '../modules/file-url.js';
@@ -28,7 +28,8 @@ export function registerModuleCommands(program: Command): void {
             showModuleProps(mod, command.optsWithGlobals());
         });
         for (const action of mod.actions) {
-            const contract = actionContract(mod, action);
+            const definitions = getModuleActionParams(mod.name, action.name);
+            const contract = actionContract(mod, action, definitions);
             const fileRead = name === 'file' && action.name === 'read';
             const acceptsFileUrl = supportsFileUrl(name, action.name);
             const cmd = resource.command(kebabCase(action.name))
@@ -37,8 +38,8 @@ export function registerModuleCommands(program: Command): void {
                 ? '单个附件标识或当前站点的附件 URL，--file-id 可单独指定标识'
                 : `单个 ${contract.target}；也可使用命名参数`);
             const mappings: Array<{ name: string; attribute: string }> = [];
-            const pagination = paginationFields(mod, action);
-            const reserved = new Set(pagination ? [pagination.page.name, pagination.size.name] : []);
+            const pagination = contract.pagination;
+            const reserved = new Set(pagination ? [pagination.page, pagination.pageSize] : []);
             for (const param of contract.parameters) {
                 if (reserved.has(param.name) || mappings.some(item => item.name === param.name)) continue;
                 const flag = param.flag.slice(2);
@@ -63,7 +64,7 @@ export function registerModuleCommands(program: Command): void {
                 }
             }
             for (const scope of ['product', 'project', 'execution']) {
-                if (!getScopeAliasTarget(mod, action, scope) || mappings.some(item => item.name === scope)) continue;
+                if (!getScopeAliasTarget(definitions, scope) || mappings.some(item => item.name === scope)) continue;
                 const option = new Option(`--${scope} <id>`, `${scope}ID 或 scope/scopeID 别名`);
                 cmd.addOption(option);
                 mappings.push({ name: scope, attribute: option.attributeName() });

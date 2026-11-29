@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { actionContract } from '../src/modules/contract.js';
 import { prepareCliParams } from '../src/modules/cli-input.js';
 import { getAction, getModule } from '../src/modules/helper.js';
-import { normalizeToolParams } from '../src/mcp/params.js';
+import { normalizeActionParams } from '../src/modules/params.js';
 import { createMcpTestClient, toolData } from './mcp-helpers.js';
 
 const file = getModule('file')!;
@@ -125,16 +125,16 @@ test('invalid identifiers and conflicting sources stop before transport', async 
         await expect(result).rejects.toMatchObject({ code: '2009' });
     }
     for (const fileID of ['', ' ', 'abc?', 'a', 'a===', 'abc==', 'NaN%', -1, 7.5, 2 ** 54, null, [], {}]) {
-        expect(() => normalizeToolParams(file, get, { params: { fileID } })).toThrow();
+        expect(() => normalizeActionParams(file, get, { params: { fileID } })).toThrow();
     }
-    expect(() => normalizeToolParams(file, get, { id: 7, params: { fileID: gid } })).toThrow();
-    expect(() => normalizeToolParams(file, get, { id: 7, params: { fileID: [7] } })).toThrow();
+    expect(() => normalizeActionParams(file, get, { id: 7, params: { fileID: gid } })).toThrow();
+    expect(() => normalizeActionParams(file, get, { id: 7, params: { fileID: [7] } })).toThrow();
     await expect(prepareCliParams(file, get, gid, {}, { fileID: '1e03' })).rejects.toThrow();
     await expect(prepareCliParams(file, get, undefined, { ids: gid }, {})).rejects.toThrow();
     for (const name of ['read', 'update', 'delete']) {
         const action = getAction(file, name)!;
         expect(actionContract(file, action).parameters.find(p => p.name === 'fileID')?.type).toBe('integer');
-        expect(() => normalizeToolParams(file, action, { params: { fileID: gid } })).toThrow();
+        expect(() => normalizeActionParams(file, action, { params: { fileID: gid } })).toThrow();
         await expect(prepareCliParams(file, action, gid, {}, {})).rejects.toThrow();
     }
 });

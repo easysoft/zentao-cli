@@ -13,7 +13,7 @@ import { ZentaoError } from '../errors.js';
 import type { AuthProvider } from './server.js';
 import { withRequestSignal } from '../api/index.js';
 import { validateAssistant } from '../api/assistant.js';
-import { getScopeAliasTarget, normalizeToolParams } from './params.js';
+import { getScopeAliasTarget, normalizeActionParams, type ActionParamsInput } from '../modules/params.js';
 import { fileIdAtSite, supportsFileUrl } from '../modules/file-url.js';
 import { moduleOutputSchema, outputSchema, toolError, toolResult } from './results.js';
 
@@ -60,7 +60,7 @@ function buildToolSchemas(mod: ModuleDefinition) {
         shape.url = z.string().optional().describe('get 或 read 的附件 URL，可代替文件 ID');
     }
     for (const name of ['product', 'project', 'execution']) {
-        if (mod.actions.some(action => getScopeAliasTarget(mod, action, name))) {
+        if (getScopeAliasTarget(parameters, name)) {
             shape[name] = z.number().int().nonnegative().optional().describe(`${name}ID 或 scope/scopeID 简写，冲突时报错`);
         }
     }
@@ -98,22 +98,14 @@ function actionExample(mod: ModuleDefinition, action: ModuleAction, splitTools?:
     };
 }
 
-interface ToolInput {
+interface ToolInput extends ActionParamsInput {
     assistant?: string;
     action: string;
-    id?: number;
-    url?: string;
-    product?: number;
-    project?: number;
-    execution?: number;
-    params?: Record<string, unknown>;
     pick?: string;
     filter?: string[];
     sort?: string;
     search?: string[];
     searchFields?: string;
-    page?: number;
-    recPerPage?: number;
 }
 
 async function handleProfileTool(auth: AuthProvider, signal?: AbortSignal, assistant?: string): Promise<CallToolResult> {
@@ -164,7 +156,7 @@ async function handleModuleTool(
     }
     let absoluteUrl: string | undefined;
     let checkedSite: string | undefined;
-    const params = normalizeToolParams(mod, action, input, url => {
+    const params = normalizeActionParams(mod, action, input, url => {
         absoluteUrl = url;
         checkedSite = auth.getSiteUrl?.();
         if (checkedSite !== undefined) fileIdAtSite(url, checkedSite);

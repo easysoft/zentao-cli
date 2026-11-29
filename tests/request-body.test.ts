@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { executeModuleCommand } from '../src/modules/executor.js';
 import { getModule } from '../src/modules/helper.js';
-import { normalizeToolParams } from '../src/mcp/params.js';
+import { normalizeActionParams } from '../src/modules/params.js';
 import { DEFAULT_CONFIG } from '../src/config/defaults.js';
 import type { ZentaoClient } from '../src/api/index.js';
 
@@ -28,7 +28,7 @@ test('POST queries parse JSON objects and files, and share the MCP body contract
                 await executeModuleCommand(client, mod, actionName, [], { data, format: 'json' }, DEFAULT_CONFIG);
                 expect(requests.at(-1)).toMatchObject(body);
             }
-            expect(normalizeToolParams(mod, action, { params: { data: body } }).data).toEqual(body);
+            expect(normalizeActionParams(mod, action, { params: { data: body } }).data).toEqual(body);
             requests.length = 0;
             for (const data of ['{broken', '[]', 'null', '"text"']) {
                 await expect(executeModuleCommand(client, mod, actionName, [], { data }, DEFAULT_CONFIG)).rejects.toMatchObject({ code: '2007' });

@@ -1,10 +1,10 @@
-import { getModuleActionParams } from '../modules/helper.js';
-import type { ModuleAction, ModuleDefinition } from '../types/index.js';
+import { getModuleActionParams } from './helper.js';
+import type { ModuleAction, ModuleActionParam, ModuleDefinition } from '../types/index.js';
 import { ZentaoError } from '../errors.js';
-import { validateToolParams } from '../modules/validation.js';
-import { resolveFileUrl, supportsFileUrl } from '../modules/file-url.js';
+import { validateActionParams } from './validation.js';
+import { resolveFileUrl, supportsFileUrl } from './file-url.js';
 
-export interface ToolParamsInput {
+export interface ActionParamsInput {
     id?: number;
     url?: string;
     product?: number;
@@ -16,8 +16,7 @@ export interface ToolParamsInput {
 }
 
 /** Numeric shortcuts apply only to numeric fields or a supported scoped path. */
-export function getScopeAliasTarget(mod: ModuleDefinition, action: ModuleAction, name: string): string | undefined {
-    const definitions = getModuleActionParams(mod.name, action.name);
+export function getScopeAliasTarget(definitions: readonly ModuleActionParam[], name: string): string | undefined {
     if (definitions.some(param => param.role === 'path' && param.name === 'scope' && param.options?.some(option => option.value === `${name}s`))) {
         return 'scopeID';
     }
@@ -25,9 +24,10 @@ export function getScopeAliasTarget(mod: ModuleDefinition, action: ModuleAction,
         && (param.type === 'number' || (param.role === 'path' && !param.type && target.endsWith('ID')))));
 }
 
-/** Resolve MCP aliases against the selected action, keeping JSON values intact. */
-export function normalizeToolParams(mod: ModuleDefinition, action: ModuleAction, input: ToolParamsInput, checkFileUrlSite?: (url: string) => void): Record<string, unknown> {
+/** Resolve input aliases against the selected action, keeping JSON values intact. */
+export function normalizeActionParams(mod: ModuleDefinition, action: ModuleAction, input: ActionParamsInput, checkFileUrlSite?: (url: string) => void): Record<string, unknown> {
     const params = { ...input.params };
+    const definitions = getModuleActionParams(mod.name, action.name);
     const pathNames = Object.keys(action.pathParams ?? {});
     const scoped = pathNames.includes('scope');
     const invalid = (option: string, reason: string): never => { throw new ZentaoError('E2009', { option, reason }); };
@@ -59,7 +59,7 @@ export function normalizeToolParams(mod: ModuleDefinition, action: ModuleAction,
                 delete params[idName];
             }
         } else if (alias !== undefined) {
-            const target = getScopeAliasTarget(mod, action, name);
+            const target = getScopeAliasTarget(definitions, name);
             if (!target) invalid(name, `操作 ${mod.name}/${action.name} 不支持此数字简写，请按字段类型使用 params`);
             assign(target!, alias);
         }
@@ -82,6 +82,6 @@ export function normalizeToolParams(mod: ModuleDefinition, action: ModuleAction,
         // An explicit JSON body keeps MCP away from CLI stdin resolution.
         params.data ??= {};
     }
-    validateToolParams(mod, action, params);
+    validateActionParams(mod, action, params, definitions);
     return params;
 }

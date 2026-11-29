@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getAction, getModule, getModuleActionParams } from '../src/modules/helper.js';
 import { prepareCliParams } from '../src/modules/cli-input.js';
-import { normalizeToolParams } from '../src/mcp/params.js';
+import { normalizeActionParams } from '../src/modules/params.js';
 
 async function run(url: URL, args: string[], token = 'test-token') {
     const child = Bun.spawn([process.execPath, '--no-env-file', 'src/index.ts', '--format=json', ...args], {
@@ -79,10 +79,10 @@ test('shared uid validation matches SDK values, roles and single-target batch se
     const create = getAction(product, 'create')!;
     const update = getAction(product, 'update')!;
     for (const uid of ['', null, 2, '0', '1', 'apiv2', 'used', 'bad uid', 'bad/uid', 'uid\n', 'é']) {
-        expect(() => normalizeToolParams(product, create, { params: { name: 'Sample', data: { uid } } })).toThrow();
+        expect(() => normalizeActionParams(product, create, { params: { name: 'Sample', data: { uid } } })).toThrow();
     }
     const uid = 'Ab-0_1';
-    expect(normalizeToolParams(product, create, { params: { name: 'Sample', uid, data: { uid } } }).data).toEqual({ uid });
+    expect(normalizeActionParams(product, create, { params: { name: 'Sample', uid, data: { uid } } }).data).toEqual({ uid });
     expect(await prepareCliParams(product, update, undefined, { ids: '7,07', data: JSON.stringify({ uid }) }, {})).toMatchObject({ data: { uid } });
     expect(getModuleActionParams('file', 'create').filter(p => p.name === 'uid')).toMatchObject([{ role: 'query' }]);
     expect(getModuleActionParams('product', 'update', { roles: ['query'] }).some(p => p.name === 'uid')).toBe(false);

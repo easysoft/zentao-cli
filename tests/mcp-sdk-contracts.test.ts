@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { getModuleActionParams } from 'zentao-api';
 import { getAction, getModule } from '../src/modules/helper.js';
-import { normalizeToolParams } from '../src/mcp/params.js';
+import { normalizeActionParams } from '../src/modules/params.js';
 import { createMcpTestClient, toolData } from './mcp-helpers.js';
 
 test.each(['story', 'requirement', 'epic'].flatMap(module => ['create', 'change'].map(action => ({ module, action }))))(
@@ -87,7 +87,7 @@ test('MCP scope shortcuts never replace array fields', async () => {
             ['opportunity', 'batchCreate', { execution: 3 }, { projectID: 1, name: ['Opportunity'] }],
         ] as const) {
             const mod = getModule(name)!;
-            expect(() => normalizeToolParams(mod, getAction(mod, actionName)!, { ...alias, params })).toThrow();
+            expect(() => normalizeActionParams(mod, getAction(mod, actionName)!, { ...alias, params })).toThrow();
             expect((await mcp.client.callTool({ name: `zentao_${name}`, arguments: { action: actionName, ...alias, params } })).isError).toBe(true);
         }
         expect(requests).toBe(0);
@@ -245,6 +245,6 @@ test('audit plan defaults match their enum without weakening case-sensitive task
     const auditPlans = getAction(mod, 'auditPlans')!;
     const browseType = getModuleActionParams('my', 'auditPlans').find(param => param.name === 'browseType')!;
     expect(browseType.defaultValue).toBe('mychecking');
-    expect(() => normalizeToolParams(mod, auditPlans, { params: { browseType: browseType.defaultValue } })).not.toThrow();
-    expect(() => normalizeToolParams(mod, getAction(mod, 'tasks')!, { params: { browseType: 'assignedto' } })).toThrow();
+    expect(() => normalizeActionParams(mod, auditPlans, { params: { browseType: browseType.defaultValue } })).not.toThrow();
+    expect(() => normalizeActionParams(mod, getAction(mod, 'tasks')!, { params: { browseType: 'assignedto' } })).toThrow();
 });

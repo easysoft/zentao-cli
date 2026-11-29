@@ -1,7 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { canAutoFill, paginationFields, pathIdType } from './contract.js';
-import { getModuleActionParams } from './helper.js';
-import type { ModuleAction, ModuleDefinition } from '../types/index.js';
+import type { ModuleAction, ModuleActionParam, ModuleDefinition } from '../types/index.js';
 import { ZentaoError } from '../errors.js';
 
 // The SDK retains these schema constraints at runtime, beyond its public param type.
@@ -67,8 +66,7 @@ export function validateValue(name: string, value: unknown, schema: ValueSchema)
 }
 
 /** Validate the SDK's declared contract before authentication or any HTTP call. */
-export function validateToolParams(mod: ModuleDefinition, action: ModuleAction, params: Record<string, unknown>): void {
-    const definitions = getModuleActionParams(mod.name, action.name);
+export function validateActionParams(mod: ModuleDefinition, action: ModuleAction, params: Record<string, unknown>, definitions: readonly ModuleActionParam[]): void {
     if (params.data !== undefined && (!params.data || typeof params.data !== 'object' || Array.isArray(params.data))) {
         throw new ZentaoError('E2009', { option: 'data', reason: '请求体必须为 JSON 对象' });
     }

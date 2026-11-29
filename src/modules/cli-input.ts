@@ -3,7 +3,7 @@ import type { ModuleAction, ModuleActionOptions, ModuleDefinition } from '../typ
 import { ZentaoError } from '../errors.js';
 import { resolveData } from '../utils/stdin.js';
 import { getMarkdownRenderer } from '../utils/markdown.js';
-import { normalizeToolParams } from '../mcp/params.js';
+import { normalizeActionParams } from './params.js';
 import { actionContract, paginationFields } from './contract.js';
 import { batchTargets, targetId } from './targets.js';
 import { isFileGid, type ValueSchema } from './validation.js';
@@ -104,7 +104,7 @@ export async function prepareCliParams(mod: ModuleDefinition, action: ModuleActi
         }
     }
     if (options.data !== undefined) params.data = await resolveData(options.data);
-    const pagination = paginationFields(mod, action);
+    const pagination = paginationFields(mod, action, definitions);
     if (pagination) {
         if (options.page !== undefined) assign(pagination.page.name, parseCliValue(options.page, pagination.page));
         if (options.recPerPage !== undefined) assign(pagination.size.name, parseCliValue(options.recPerPage, pagination.size));
@@ -119,7 +119,7 @@ export async function prepareCliParams(mod: ModuleDefinition, action: ModuleActi
             delete params[name];
         }
     }
-    const normalized = normalizeToolParams(mod, action, { ...aliases, url, params: ids ? { ...params, [targetId(action)!]: ids[0] } : params }, checkFileUrlSite);
+    const normalized = normalizeActionParams(mod, action, { ...aliases, url, params: ids ? { ...params, [targetId(action)!]: ids[0] } : params }, checkFileUrlSite);
     if (options.markdown !== undefined) await convertMarkdownInput(mod.name, contract.markdownFields, options.markdown, normalized);
     if (ids) delete normalized[targetId(action)!];
     return normalized;
