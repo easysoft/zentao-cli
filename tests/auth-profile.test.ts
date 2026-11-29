@@ -222,7 +222,7 @@ test('a completed password login leaves the returned session independent of the 
         const { client, user } = await login(server.url.origin, 'fixture', 'test-password', { signal: controller.signal });
         controller.abort();
         expect(user?.account).toBe('fixture');
-        expect(await client.get('/products')).toEqual({ token: 'session-token' });
+        expect(await client.get<{ token: string }>('/products')).toEqual({ token: 'session-token' });
     } finally {
         server.stop(true);
     }
