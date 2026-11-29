@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -13,8 +13,14 @@ export function runtimeImports(patterns = ['src/**/*.ts']): Imports {
     for (const file of files.sort()) {
         const filename = join(root, file);
         const source = readFileSync(filename, 'utf8').replace(/^#![^\n]*/, '');
-        const imports = parser.scanImports(source).map(({ path }) =>
-            path.startsWith('.') ? relative(root, Bun.resolveSync(path, dirname(filename))).split(sep).join('/') : path);
+        const imports = parser.scanImports(source).map(({ path }) => {
+            if (!path.startsWith('.')) return path;
+            const directory = dirname(filename);
+            const local = relative(root, resolve(directory, path)).split(sep).join('/');
+            // The npm shim points to generated code, which may not have been built yet.
+            if (local.startsWith('dist/')) return local;
+            return relative(root, Bun.resolveSync(path, directory)).split(sep).join('/');
+        });
         graph[file.split(sep).join('/')] = [...new Set(imports)].sort();
     }
     return graph;
