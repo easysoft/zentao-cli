@@ -20,9 +20,10 @@ jobs:
         with:
           bun-version: 1.3.13
       - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
         working-directory: site
-      - run: bun run build
-        working-directory: site
+      - run: bun run build:site
+      - run: bun run scripts/verify-site-build.ts
 
   workbuddy:
     name: WorkBuddy npm artifact (${{ matrix.os }})
