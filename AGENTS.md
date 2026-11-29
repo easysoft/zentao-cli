@@ -19,6 +19,8 @@ bun test tests/<file>  # Run a single test file
 
 ## Architecture
 
+See the [architecture map and ownership guide](./architecture/README.md). Run `bun scripts/architecture.ts` for the current file-level runtime dependency graph.
+
 ### Core Abstraction: zentao-api SDK
 
 The ZenTao API layer (HTTP client, module registry, request resolution, response
