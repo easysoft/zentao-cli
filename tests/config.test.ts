@@ -4,7 +4,7 @@ import Configstore from 'configstore';
 import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { DEFAULT_CONFIG, VALID_CONFIG_KEYS } from '../src/config/defaults';
+import { DEFAULT_CONFIG, preferences } from '../src/config/defaults';
 import {
     getConfigPath,
     getConfigData,
@@ -37,15 +37,8 @@ describe('DEFAULT_CONFIG', () => {
         expect(DEFAULT_CONFIG.batchFailFast).toBe(false);
     });
 
-    test('VALID_CONFIG_KEYS contains all config keys', () => {
-        expect(VALID_CONFIG_KEYS).toContain('defaultOutputFormat');
-        expect(VALID_CONFIG_KEYS).toContain('defaultRecPerPage');
-        expect(VALID_CONFIG_KEYS).toContain('insecure');
-        expect(VALID_CONFIG_KEYS).toContain('timeout');
-        expect(VALID_CONFIG_KEYS).toContain('htmlToMarkdown');
-        expect(VALID_CONFIG_KEYS).toContain('batchFailFast');
-        expect(VALID_CONFIG_KEYS).toContain('pagers');
-        expect(VALID_CONFIG_KEYS).not.toContain('silent');
+    test('all preference defaults satisfy their persisted field constraints', () => {
+        expect(preferences.strict().parse(DEFAULT_CONFIG)).toEqual(DEFAULT_CONFIG);
     });
 });
 

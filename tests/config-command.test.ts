@@ -43,6 +43,21 @@ describe('config set validation', () => {
         expect(data.profiles[0].config.timeout).toBe(2500);
     });
 
+    test.each(['1e3', '0x3e8'])('accepts the existing integer notation %s', async input => {
+        expect(await setConfig('timeout', input)).toBe(0);
+        expect(JSON.parse(readFileSync(configFile, 'utf8')).profiles[0].config.timeout).toBe(1000);
+    });
+
+    test.each([
+        ['timeout', '9007199254740992'],
+        ['pagers', '{"product":1001}'],
+        ['pagers', '{"__proto__":0}'],
+    ])('rejects out-of-range %s before writing', async (key, value) => {
+        const before = readFileSync(configFile, 'utf8');
+        expect(await setConfig(key, value)).toBe(2);
+        expect(readFileSync(configFile, 'utf8')).toBe(before);
+    });
+
     test('rejects invalid values without changing the profile', async () => {
         expect(await setConfig('insecure', 'yes')).toBe(2);
         const data = JSON.parse(readFileSync(configFile, 'utf-8'));

@@ -6,19 +6,7 @@ import { homedir } from 'node:os';
 import { z } from 'zod';
 import type { ConfigData, Profile, ServerConfig, UserConfig } from '../types/index.js';
 import { ZentaoError } from '../errors.js';
-import { DEFAULT_CONFIG } from './defaults.js';
-
-const userConfigSchema = z.object({
-    autoAssistant: z.boolean(),
-    defaultOutputFormat: z.enum(['table', 'markdown', 'json', 'raw']),
-    defaultRecPerPage: z.number().int().positive().max(1000),
-    insecure: z.boolean(),
-    timeout: z.number().int().positive(),
-    htmlToMarkdown: z.boolean(),
-    batchFailFast: z.boolean(),
-    pagers: z.record(z.string(), z.number().int().positive().max(1000)),
-    jsonPretty: z.boolean(),
-}).partial().passthrough();
+import { DEFAULT_CONFIG, preferences } from './defaults.js';
 
 const configSchema = z.object({
     currentProfile: z.string().optional(),
@@ -30,7 +18,7 @@ const configSchema = z.object({
         loginTime: z.string().optional(),
         lastUsedTime: z.string().optional(),
         user: z.record(z.string(), z.unknown()).optional(),
-        config: userConfigSchema.optional(),
+        config: preferences.partial().passthrough().optional(),
         serverConfig: z.object({ version: z.string() }).passthrough().optional(),
     }).passthrough()).optional(),
 }).passthrough();
@@ -250,7 +238,7 @@ export function getProfileConfig(profile: Profile): Required<UserConfig> {
 }
 
 /** 设置 Profile 中的单个配置项，并持久化 */
-export function setProfileConfig(profile: Profile, key: string, value: unknown): void {
+export function setProfileConfig(profile: Profile, key: keyof UserConfig, value: unknown): void {
     transaction(data => {
         const current = data.profiles?.find(p => p.account === profile.account && p.server === profile.server);
         if (!current) throw new ZentaoError('E1007');

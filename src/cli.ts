@@ -1,4 +1,5 @@
 import { Command, Option } from 'commander';
+import { OUTPUT_FORMATS } from './config/defaults.js';
 import { registerAllCommands } from './commands/index.js';
 import { getCliVersion } from './utils/version.js';
 import { ZentaoError } from './errors.js';
@@ -19,7 +20,7 @@ export function createProgram(): Command {
     program.name(brandText('zentao')).description(brandText('禅道命令行工具'))
         .version(getCliVersion(), '-V, --version', '显示 CLI 版本号')
         .helpOption('-h, --help', '显示命令帮助')
-        .addOption(new Option('--format <format>', '输出格式').choices(['table', 'json', 'markdown', 'raw']))
+        .addOption(new Option('--format <format>', '输出格式').choices(OUTPUT_FORMATS))
         .option('--profile <key>', '仅本次命令选择账号（优先于环境凭据）')
         .option('--assistant <value>', '本次操作来源标记；空字符串关闭标记', validateAssistant)
         .option('--config <file>', brandText('配置文件路径（也支持 ZENTAO_CONFIG_FILE）'))
