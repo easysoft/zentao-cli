@@ -43,27 +43,27 @@ test('only the parsed color option enables ANSI for a Markdown detail', async ()
     expect(colored.exitCode, colored.stderr).toBe(0);
     expect(colored.stdout).toBe(Bun.markdown.ansi(plain.stdout.trimEnd()) + '\n');
 });
-test('invalid input and conflicts fail before all HTTP, including authentication', async () => {
-    for (const args of [
-        ['product', 'list', '--paeg=2'], ['product', 'create', '--name=x', '--name=y'],
-        ['db', 'query', '--sql=select 1', '--count', '--no-count'],
-        ['db', 'query', '--data={"sql":"select 1","page":-1}'],
-        ['db', 'query', '--all', '--data={"sql":"select 1","page":2}'],
-        ['product', 'get', '--ids=1,2', '--format=raw'], ['product', 'list', '--page=-2'],
-        ['product', 'list', '--params=[]'], ['product', 'create', '{"name":"old positional JSON"}'], ['product', 'create', '--name=x', '--data={broken'],
-        ['product', 'create', '--name=x', '--data={"name":"y"}'],
-        ['bug', 'list', '--product=1', '--project=2'],
-        ['product', 'get', '1', '--product-id=2'],
-        ['product', 'create', '--ids=1,2', '--name=x'],
-        ['product', 'delete', '--ids=1,x,2', '--yes'],
-        ['knowledge', 'search', '--keywords=test', '--lib-ids=1', '--page-size=101'],
-        ['knowledge', 'search', '--keywords=test', '--data={"libIDs":["1"]}'],
-    ]) {
+for (const args of [
+    ['product', 'list', '--paeg=2'], ['product', 'create', '--name=x', '--name=y'],
+    ['db', 'query', '--sql=select 1', '--count', '--no-count'],
+    ['db', 'query', '--data={"sql":"select 1","page":-1}'],
+    ['db', 'query', '--all', '--data={"sql":"select 1","page":2}'],
+    ['product', 'get', '--ids=1,2', '--format=raw'], ['product', 'list', '--page=-2'],
+    ['product', 'list', '--params=[]'], ['product', 'create', '{"name":"old positional JSON"}'], ['product', 'create', '--name=x', '--data={broken'],
+    ['product', 'create', '--name=x', '--data={"name":"y"}'],
+    ['bug', 'list', '--product=1', '--project=2'],
+    ['product', 'get', '1', '--product-id=2'],
+    ['product', 'create', '--ids=1,2', '--name=x'],
+    ['product', 'delete', '--ids=1,x,2', '--yes'],
+    ['knowledge', 'search', '--keywords=test', '--lib-ids=1', '--page-size=101'],
+    ['knowledge', 'search', '--keywords=test', '--data={"libIDs":["1"]}'],
+]) {
+    test(`rejects before HTTP: ${args.join(' ')}`, async () => {
         const result = await run(args);
         expect(result.exitCode, `${args.join(' ')}: ${result.stderr}`).not.toBe(0);
         expect(calls, args.join(' ')).toHaveLength(0);
-    }
-});
+    });
+}
 test('only explicit stdin supplies a request body and malformed input fails before HTTP', async () => {
     const args = ['product', 'create', '--format=json'];
     const missing = await run(args, '{"name":"unexpected"}');
@@ -97,24 +97,28 @@ test('explicit actions, arbitrary path targets, and repeated typed arrays', asyn
     expect(calls.at(-1)?.body).toMatchObject({ keywords: ['a', 'b'], libIDs: [1, 2], pageID: 3 });
 });
 
-test('built-ins and usage errors follow the same JSON contract; quiet retains results', async () => {
-    for (const args of [['version'], ['profile', 'list'], ['profile', 'show'], ['config', 'list'],
-        ['config', 'get', 'timeout'], ['config', 'set', 'timeout', '2000'], ['config', 'unset', 'timeout'], ['config', 'path'],
-        ['auth', 'status'], ['help', 'bug', 'create']]) {
+for (const args of [['version'], ['profile', 'list'], ['profile', 'show'], ['config', 'list'],
+    ['config', 'get', 'timeout'], ['config', 'set', 'timeout', '2000'], ['config', 'unset', 'timeout'], ['config', 'path'],
+    ['auth', 'status'], ['help', 'bug', 'create']]) {
+    test(`quiet JSON result: ${args.join(' ')}`, async () => {
         const result = await run(['--format=json', '--quiet', ...args]);
         expect(result.exitCode, `${args}: ${result.stderr}`).toBe(0);
         expect(JSON.parse(result.stdout)).toMatchObject({ ok: true, data: expect.anything(), meta: {} });
         expect(result.stderr).toBe('');
-    }
-    for (const args of [['unknown'], ['product', 'list', '--paeg=2'], ['product', 'create', '--name=x', '--name=y'],
-        ['db', 'query', '--sql=select 1', '--count', '--no-count'],
-        ['db', 'query', '--data={"sql":"select 1","page":-1}'],
-        ['db', 'query', '--all', '--data={"sql":"select 1","page":2}'],
-        ['product', 'get', '--ids=1,2', '--format=raw'], ['--timeout=1oops', 'version'], ['auth', 'login', '--web'], ['skill', 'install'], ['mcp', 'install']]) {
+        expect(calls).toHaveLength(0);
+    });
+}
+
+for (const args of [['unknown'], ['product', 'list', '--paeg=2'], ['product', 'create', '--name=x', '--name=y'],
+    ['db', 'query', '--sql=select 1', '--count', '--no-count'],
+    ['db', 'query', '--data={"sql":"select 1","page":-1}'],
+    ['db', 'query', '--all', '--data={"sql":"select 1","page":2}'],
+    ['product', 'get', '--ids=1,2', '--format=raw'], ['--timeout=1oops', 'version'], ['auth', 'login', '--web'], ['skill', 'install'], ['mcp', 'install']]) {
+    test(`JSON usage error: ${args.join(' ')}`, async () => {
         const result = await run(['--no-input', '--format=json', ...args]);
         expect(result.exitCode, `${args}: ${result.stderr}`).toBe(2);
         expect(result.stdout).toBe('');
         expect(JSON.parse(result.stderr)).toMatchObject({ ok: false, error: { code: '2009' } });
-    }
-    expect(calls).toHaveLength(0);
-});
+        expect(calls).toHaveLength(0);
+    });
+}
