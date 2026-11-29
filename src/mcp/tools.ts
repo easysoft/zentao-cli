@@ -166,7 +166,6 @@ async function handleModuleTool(
     if (absoluteUrl !== undefined && checkedSite !== client.siteUrl) {
         fileIdAtSite(absoluteUrl, client.siteUrl);
     }
-    const actionName = input.action;
 
     const opts: ModuleActionOptions = {
         assistant,
@@ -179,7 +178,7 @@ async function handleModuleTool(
         format: 'json',
     };
 
-    const execute = () => executeModuleCommand(withRequestSignal(client, signal), mod, actionName, [], opts, config, params);
+    const execute = () => executeModuleCommand(withRequestSignal(client, signal), mod, action.name, params, opts, config);
     const execution = await (options.allowLocalFiles === false ? withoutLocalUploads(execute) : execute());
     const metadata = {
         ...(execution.fileWarnings?.length ? { fileWarnings: execution.fileWarnings } : {}),

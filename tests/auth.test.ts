@@ -144,7 +144,7 @@ describe('verifyToken', () => {
             const result = await login(server.url.toString(), 'admin', 'test-password');
             expect(result.serverConfig?.version).toBe('22.5');
             expect(result.user).toBeUndefined();
-            await executeModuleCommand(result.client, getModule('product')!, 'list', [], {}, DEFAULT_CONFIG);
+            await executeModuleCommand(result.client, getModule('product')!, 'list', {}, {}, DEFAULT_CONFIG);
             expect(configRequests).toBe(1);
         } finally {
             server.stop();

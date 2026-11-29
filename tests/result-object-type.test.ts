@@ -30,7 +30,7 @@ test('paginated lists keep only a common result type and leave non-record rows i
             const products = pages[count++];
             return { products, pager: { pageID: count, recPerPage: 1, recTotal: 2 } };
         } } as unknown as ZentaoClient;
-        const result = await executeModuleCommand(client, getModule('product')!, 'list', [], { all: true, recPerPage: '1', format: 'table' }, DEFAULT_CONFIG);
+        const result = await executeModuleCommand(client, getModule('product')!, 'list', {}, { all: true, recPerPage: '1', format: 'table' }, DEFAULT_CONFIG);
         expect(count).toBe(2);
         expect(result.data).toEqual(data);
         expect(result.resultObjectType).toBe(type);

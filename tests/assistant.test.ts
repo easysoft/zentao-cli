@@ -3,7 +3,6 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createClient, withRequestSignal } from '../src/api/index.js';
-import { buildParams } from '../src/modules/args.js';
 import { getCliVersion } from '../src/utils/version.js';
 
 const defaultMarker = `CLI <zentao-cli ${getCliVersion()}>`;
@@ -71,7 +70,6 @@ test('CLI default, explicit and empty markers never change saved configuration',
         expect(calls).toHaveLength(2);
         expect(readFileSync(configFile, 'utf8')).toBe(original);
     }
-    expect(buildParams({ assistant: customMarker }, 'list')).not.toHaveProperty('assistant');
 });
 
 test('option-like assistant values cannot select configuration or change error formatting', async () => {

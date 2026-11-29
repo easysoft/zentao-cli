@@ -40,7 +40,7 @@ test('invalid input and conflicts fail before all HTTP, including authentication
         ['db', 'query', '--data={"sql":"select 1","page":-1}'],
         ['db', 'query', '--all', '--data={"sql":"select 1","page":2}'],
         ['product', 'get', '--ids=1,2', '--format=raw'], ['product', 'list', '--page=-2'],
-        ['product', 'list', '--params=[]'], ['product', 'create', '--name=x', '--data={broken'],
+        ['product', 'list', '--params=[]'], ['product', 'create', '{"name":"old positional JSON"}'], ['product', 'create', '--name=x', '--data={broken'],
         ['product', 'create', '--name=x', '--data={"name":"y"}'],
         ['bug', 'list', '--product=1', '--project=2'],
         ['product', 'get', '1', '--product-id=2'],
@@ -53,6 +53,17 @@ test('invalid input and conflicts fail before all HTTP, including authentication
         expect(result.exitCode, `${args.join(' ')}: ${result.stderr}`).not.toBe(0);
         expect(calls, args.join(' ')).toHaveLength(0);
     }
+});
+test('only explicit stdin supplies a request body and malformed input fails before HTTP', async () => {
+    const args = ['product', 'create', '--format=json'];
+    const missing = await run(args, '{"name":"unexpected"}');
+    expect(JSON.parse(missing.stderr).error.code).toBe('2003');
+    const malformed = await run([...args, '--data=@-'], '{"name":}');
+    expect(JSON.parse(malformed.stderr).error.code).toBe('2007');
+    expect(calls).toHaveLength(0);
+    const created = await run([...args, '--data=@-'], '{"name":"from stdin"}');
+    expect(created.exitCode, created.stderr).toBe(0);
+    expect(calls.at(-1)?.body).toMatchObject({ name: 'from stdin' });
 });
 test('POST query bodies accept explicit stdin and boolean negation', async () => {
     for (const args of [ ['--data=@-'], ['--sql', 'select 1', '--no-count'] ]) {

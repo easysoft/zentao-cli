@@ -10,8 +10,6 @@ import type {
     UserConfig,
 } from '../types/index.js';
 import { convertHtmlFields, convertHtmlFieldsInArray } from '../utils/html.js';
-import { resolveData } from '../utils/stdin.js';
-import { buildParams } from './args.js';
 import { getAction } from './helper.js';
 import { canAutoFill, defaultTableFields, paginationFields } from './contract.js';
 import { validateValue } from './validation.js';
@@ -52,17 +50,16 @@ export async function executeModuleCommand(
     client: ZentaoClient,
     module: ModuleDefinition,
     actionName: ModuleActionName,
-    args: string[],
+    resolvedParams: Record<string, unknown>,
     options: ModuleActionOptions,
     config: UserConfig,
-    resolvedParams?: Record<string, unknown>,
 ): Promise<ModuleExecutionResult> {
     const action = getAction(module, actionName);
     if (!action) {
         throw new ZentaoError('E2005', { module: module.name });
     }
 
-    const params = resolvedParams ? { ...resolvedParams } : buildParams(options, actionName, args);
+    const params = { ...resolvedParams };
     if (module.name === 'relation' && action.name === 'unlink') {
         // Old object selectors plus an ID alias could otherwise delete an unrelated relation.
         const legacy = ['objectType', 'objectID', 'relatedObjectType', 'relatedObjectID', 'relationName'].filter(name => Object.hasOwn(params, name));
@@ -71,23 +68,6 @@ export async function executeModuleCommand(
                 option: legacy.join(', '),
                 reason: '解除关联已改用关系记录 relationID，请从 relation list 的返回结果获取，不能用对象 ID 或 relationKey 代替',
             });
-        }
-    }
-    if (module.name === 'bug' && action.name === 'create' && params.product !== undefined) {
-        if (params.productID !== undefined && Number(params.product) !== Number(params.productID)) {
-            throw new ZentaoError('E2009', {
-                option: 'product/productID',
-                reason: '--product 与 --productID 必须指定同一个产品',
-            });
-        }
-        // Normalize the flat alias; the SDK still gives --data fields precedence.
-        if (params.productID === undefined) params.productID = params.product;
-    }
-    if (action.requestBody) {
-        const data = params.data;
-        if (data === undefined || typeof data === 'string') {
-            const resolved = await resolveData(data);
-            if (resolved !== undefined) params.data = resolved;
         }
     }
     const requestName = `${module.name}/${action.name}`;

@@ -81,9 +81,9 @@ describe('expanded SDK actions', () => {
                 return { status: 'success', id: 3 };
             },
         } as unknown as ZentaoClient;
-        await handleModuleCommand(client, mod, 'createMyDoc', ['--spaceID=1', '--libID=2'], mockProfile, {
-            quiet: true, data: '{"title":"新文档","content":"# 正文","contentType":"doc"}',
-        });
+        await handleModuleCommand(client, mod, 'createMyDoc', {
+            spaceID: 1, libID: 2, data: { title: '新文档', content: '# 正文', contentType: 'doc' },
+        }, mockProfile, { quiet: true });
         expect(requests).toEqual([{
             path: '/doc/my/spaces/1/libs/2/docs',
             options: expect.objectContaining({ method: 'POST', body: { title: '新文档', content: '# 正文', contentType: 'doc' } }),
@@ -101,20 +101,20 @@ describe('expanded SDK actions', () => {
                     : { status: 'success', id: 2 };
             },
         } as unknown as ZentaoClient;
-        await handleModuleCommand(client, getModule('doc')!, 'updateLib', ['--libID=2', '--name=新文档库'], mockProfile, { quiet: true });
+        await handleModuleCommand(client, getModule('doc')!, 'updateLib', { libID: 2, name: '新文档库' }, mockProfile, { quiet: true });
         expect(requests.map(({ path, method }) => ({ path, method }))).toEqual([
             { path: '/doc/libs/2', method: 'GET' },
             { path: '/doc/libs/2', method: 'PUT' },
         ]);
         expect(requests[1].body).toMatchObject({ name: '新文档库', acl: 'private', users: ['admin'] });
         requests.length = 0;
-        await expect(handleModuleCommand(client, getModule('doc')!, 'updateLib', [], mockProfile, { quiet: true })).rejects.toMatchObject({ code: '2003' });
+        await expect(handleModuleCommand(client, getModule('doc')!, 'updateLib', {}, mockProfile, { quiet: true })).rejects.toMatchObject({ code: '2003' });
         expect(requests).toHaveLength(0);
     });
 });
 
 describe('handleModuleCommand batch ids', () => {
-    async function runDelete(args: string[], options: ModuleActionOptions = {}) {
+    async function runDelete(options: ModuleActionOptions = {}) {
         const requests: Array<{ method: string; path: string }> = [];
         const client = {
             getZentaoConfig: async () => ({ version: '22.5' }),
@@ -128,7 +128,7 @@ describe('handleModuleCommand batch ids', () => {
             client,
             getModule('product')!,
             'delete' as ModuleActionName,
-            args,
+            {},
             mockProfile,
             { yes: true, quiet: true, ...options },
         );
@@ -137,7 +137,7 @@ describe('handleModuleCommand batch ids', () => {
     }
 
     test('deduplicates explicit batch ids', async () => {
-        const requests = await runDelete([], { ids: '1,2,1' });
+        const requests = await runDelete({ ids: '1,2,1' });
 
         expect(requests).toEqual([
             { method: 'delete', path: '/products/1' },
@@ -146,7 +146,7 @@ describe('handleModuleCommand batch ids', () => {
     });
 
     test('executes explicit --ids as batch delete', async () => {
-        const requests = await runDelete([], { ids: '1,2' });
+        const requests = await runDelete({ ids: '1,2' });
 
         expect(requests).toEqual([
             { method: 'delete', path: '/products/1' },
@@ -165,7 +165,7 @@ describe('handleModuleCommand batch ids', () => {
                 client,
                 getModule('product')!,
                 'delete' as ModuleActionName,
-                [],
+                {},
                 mockProfile,
                 { ids: '1,2', yes: true, format: 'json' },
             );
@@ -192,7 +192,7 @@ describe('handleModuleCommand batch ids', () => {
                 client,
                 getModule('product')!,
                 'get' as ModuleActionName,
-                [],
+                {},
                 mockProfile,
                 { ids: '1,2', format: 'json' },
             );
@@ -221,7 +221,7 @@ describe('handleModuleCommand batch ids', () => {
                     client,
                     getModule('product')!,
                     'get' as ModuleActionName,
-                    [],
+                    {},
                     mockProfile,
                     { ids: '1,2', format: 'json', quiet: true },
                 );
@@ -254,7 +254,7 @@ describe('handleModuleCommand batch ids', () => {
                     client,
                     getModule('product')!,
                     'delete' as ModuleActionName,
-                    [],
+                    {},
                     mockProfile,
                     { ids: '1,2,3', yes: true, format: 'json' },
                 );
@@ -288,7 +288,7 @@ describe('handleModuleCommand batch ids', () => {
                 client,
                 getModule('product')!,
                 'delete',
-                [],
+                {},
                 mockProfile,
                 { ids: '1,2,3', yes: true, format: 'json', batchFailFast },
             ));
@@ -323,9 +323,9 @@ describe('delete confirmation prompt', () => {
                 client,
                 getModule('product')!,
                 'delete' as ModuleActionName,
-                [],
+                { productID: 1 },
                 mockProfile,
-                { id: '1', format: 'markdown' },
+                { format: 'markdown' },
             )).rejects.toMatchObject({ code: '2009' });
             expect(requestCount).toBe(0);
         } finally {
@@ -347,9 +347,9 @@ describe('delete confirmation prompt', () => {
             client,
             getModule('product')!,
             'delete' as ModuleActionName,
-            [],
+            { productID: 1 },
             mockProfile,
-            { id: '1', format: 'json' },
+            { format: 'json' },
         )).rejects.toMatchObject({ code: '2009' });
         expect(requestCount).toBe(0);
     });
@@ -367,7 +367,7 @@ describe('handleModuleCommand rendered output', () => {
                 client,
                 getModule('product')!,
                 'get' as ModuleActionName,
-                ['1'],
+                { productID: 1 },
                 mockProfile,
                 { format: 'json' },
             );
@@ -391,7 +391,7 @@ describe('handleModuleCommand rendered output', () => {
                     client,
                     getModule('product')!,
                     'get' as ModuleActionName,
-                    ['1'],
+                    { productID: 1 },
                     mockProfile,
                     { format: 'markdown' },
                 );
@@ -421,7 +421,7 @@ describe('handleModuleCommand raw output', () => {
                 client,
                 getModule('product')!,
                 'list' as ModuleActionName,
-                [],
+                {},
                 mockProfile,
                 { format: 'raw' },
             );
@@ -448,7 +448,7 @@ describe('handleModuleCommand raw output', () => {
                 client,
                 getModule('user')!,
                 'get' as ModuleActionName,
-                ['1'],
+                { userID: 1 },
                 mockProfile,
                 { format: 'raw' },
             );
@@ -473,14 +473,9 @@ describe('handleModuleCommand raw output', () => {
                     client,
                     getModule('user')!,
                     'create' as ModuleActionName,
-                    [],
+                    { account: 'dev1', realname: 'Dev One', password: 'secret' },
                     mockProfile,
-                    {
-                        format: 'raw',
-                        account: 'dev1',
-                        realname: 'Dev One',
-                        password: 'secret',
-                    } as any,
+                    { format: 'raw' },
                 );
             });
 

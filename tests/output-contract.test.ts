@@ -20,8 +20,8 @@ test('automatic columns use literal union keys and scalar arrays get one column'
 test('JSON retains HTML and unknown angle brackets; human output only converts rich text fields', async () => {
     const product = { id: 1, name: 'Use <widget> here', desc: '<p>Rich</p>' };
     const client = { getZentaoConfig: async () => ({ version: '22.7' }), request: async () => ({ product }) } as unknown as ZentaoClient;
-    const json = await executeModuleCommand(client, getModule('product')!, 'get', ['1'], { format: 'json' }, DEFAULT_CONFIG);
+    const json = await executeModuleCommand(client, getModule('product')!, 'get', { productID: 1 }, { format: 'json' }, DEFAULT_CONFIG);
     expect(json.data).toEqual(product);
-    const human = await executeModuleCommand(client, getModule('product')!, 'get', ['1'], { format: 'markdown' }, DEFAULT_CONFIG);
+    const human = await executeModuleCommand(client, getModule('product')!, 'get', { productID: 1 }, { format: 'markdown' }, DEFAULT_CONFIG);
     expect(human.data).toEqual({ ...product, desc: 'Rich' });
 });

@@ -106,7 +106,7 @@ export function registerModuleCommands(program: Command): void {
                     emitResult(result, { format });
                     return;
                 }
-                await handleModuleCommand(client, mod, action.name, [], profile, options, params);
+                await handleModuleCommand(client, mod, action.name, params, profile, options);
             });
         }
     }

@@ -61,14 +61,8 @@ export interface ModuleActionOptions extends GlobalOptions {
     /** Explicitly fetch every available page before local processing. */
     all?: boolean;
 
-    /** 限制获取数量，适用于 resultType 为 list 的模块操作 */
-    limit?: string;
-
     /** 用于提交的 JSON 数据，适用于 actionType 为 create、update 和 action 操作 */
     data?: string;
-
-    /** 通过 JSON 对象来指定多个 API 调用参数，不包括 DataOptions 上的选项 */
-    params?: string;
 
     /** 是否跳过确认，适用于 actionType 为 delete 操作 */
     yes?: boolean;
@@ -76,16 +70,4 @@ export interface ModuleActionOptions extends GlobalOptions {
 
     /** 批量操作出错时停止，适用于 actionType 为 create、update 和 action 操作 */
     batchFailFast?: boolean;
-
-    /** 对象 ID，适用于 actionType 为 get、update 和 action 操作，批量操作时多个对象 ID 用逗号分隔 */
-    id?: string;
-
-    /** Product scope ID; also an alias for productID when creating a bug. */
-    product?: string;
-
-    /** 项目 ID，当 scope 为 projects 时，等同于 scopeID 参数 */
-    project?: string;
-
-    /** 执行 ID，当 scope 为 executions 时，等同于 scopeID 参数 */
-    execution?: string;
 }

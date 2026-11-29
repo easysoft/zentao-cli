@@ -3,7 +3,6 @@ import type { ZentaoClient } from '../api/index.js';
 import type { ModuleDefinition, Profile, ModuleActionName, UserConfig } from '../types/index.js';
 import { getAction, getObjectProps } from '../modules/helper.js';
 import { executeModuleCommand } from '../modules/executor.js';
-import { buildParams } from '../modules/args.js';
 import type { ModuleExecutionResult } from '../modules/executor.js';
 import { getProfileConfig } from '../config/store.js';
 import { formatJson, formatOutput } from '../utils/format.js';
@@ -196,10 +195,9 @@ export async function handleModuleCommand(
     client: ZentaoClient,
     module: ModuleDefinition,
     actionName: ModuleActionName,
-    args: string[],
+    params: Record<string, unknown>,
     profile: Profile,
     options: ModuleActionOptions,
-    preparedParams?: Record<string, unknown>,
 ): Promise<void> {
     const config = getProfileConfig(profile);
     const batchFailFast = options.batchFailFast ?? config.batchFailFast ?? false;
@@ -210,8 +208,6 @@ export async function handleModuleCommand(
         throw new ZentaoError('E2005', { module: module.name });
     }
 
-    // Resolve all argument sources before selecting targets or confirming deletion.
-    const params = preparedParams ?? buildParams(options, actionName, args);
     const batchIds = batchTargets(action, params, options.ids);
     if (batchIds) {
         if (format === 'raw') throw new ZentaoError('E2009', { option: 'raw/ids', reason: '原始响应不支持批量组合，请使用 json' });
@@ -238,10 +234,9 @@ export async function handleModuleCommand(
                     client,
                     module,
                     actionName,
-                    [],
+                    { ...params, id: rawId },
                     options,
                     config,
-                    { ...params, id: rawId },
                 );
                 result.success.push(id);
                 result.data.set(id, { value: action.type === 'delete' ? null : execution.data, meta: resultMeta(execution) });
@@ -271,6 +266,6 @@ export async function handleModuleCommand(
         }
     }
 
-    const execution = await executeModuleCommand(client, module, actionName, [], options, config, params);
+    const execution = await executeModuleCommand(client, module, actionName, params, options, config);
     renderModuleExecution(execution, options, config);
 }

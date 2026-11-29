@@ -79,7 +79,6 @@ export function normalizeActionParams(mod: ModuleDefinition, action: ModuleActio
         if (params.data !== undefined && (!params.data || typeof params.data !== 'object' || Array.isArray(params.data))) {
             invalid('params.data', 'MCP 请求体必须是 JSON 对象，请勿使用 CLI 字符串或管道语法');
         }
-        // An explicit JSON body keeps MCP away from CLI stdin resolution.
         params.data ??= {};
     }
     validateActionParams(mod, action, params, definitions);

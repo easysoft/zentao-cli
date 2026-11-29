@@ -1,7 +1,6 @@
 import { describe, test, expect } from 'bun:test';
 import { getModule, getModuleNames, isModuleName, getAllModules, getObjectProps } from '../src/modules';
 import { findAction, getAvailableActions, getAction } from '../src/modules';
-import { buildParams } from '../src/modules/args';
 
 describe('module registry (zentao-api)', () => {
     test('contains expected modules', () => {
@@ -119,53 +118,5 @@ describe('action lookup', () => {
         expect(actions).not.toContain('list');
         expect(getAvailableActions(getModule('doc')!)).toContain('createMyDoc');
         expect(getAvailableActions(getModule('my')!)).toContain('tasks');
-    });
-});
-
-describe('buildParams (argv parsing)', () => {
-    test('positional numeric id becomes params.id', () => {
-        const params = buildParams({}, 'update', ['1', '--name=产品1']);
-        expect(params.id).toBe('1');
-        expect(params.name).toBe('产品1');
-    });
-
-    test('positional id for delete', () => {
-        const params = buildParams({}, 'delete', ['1']);
-        expect(params.id).toBe('1');
-    });
-
-    test('positional JSON object becomes params.data', () => {
-        const params = buildParams({}, 'create', ['{"title":"hi"}']);
-        expect(params.data).toBe('{"title":"hi"}');
-    });
-
-    test('--params JSON is merged', () => {
-        const params = buildParams({ params: '{"severity":2}' }, 'create', []);
-        expect(params.severity).toBe(2);
-    });
-
-    test('--key=value coerces basic types', () => {
-        const params = buildParams({}, 'create', ['--num=3', '--flag=true', '--name=foo']);
-        expect(params.num).toBe(3);
-        expect(params.flag).toBe(true);
-        expect(params.name).toBe('foo');
-    });
-
-    test.each(['\n', '\r\n', '\r', '\u2028', '\u2029'])('preserves text with line separator %j and surrounding fields', (newline) => {
-        const desc = `第一行=a${newline}第二行=b${newline}`;
-        expect(buildParams({}, 'update', ['123', '--story=1794', `--desc=${desc}`, '--deadline=2026-09-19'])).toEqual({
-            id: '123', story: 1794, desc, deadline: '2026-09-19',
-        });
-        expect(buildParams({}, 'update', [`--desc=123${newline}`]).desc).toBe(`123${newline}`);
-    });
-
-    test('splits only at the first equals sign and preserves empty values', () => {
-        expect(buildParams({}, 'update', ['--desc=a=b=c', '--name=', '--flag=false', '--custom.field-name=x'])).toEqual({
-            desc: 'a=b=c', name: '', flag: false, 'custom.field-name': 'x',
-        });
-    });
-
-    test.each(['--desc', 'unexpected', '--=value', '--bad key=value', '--desc\n=value'])('rejects malformed arguments instead of ignoring %j', (arg) => {
-        expect(() => buildParams({}, 'update', [arg])).toThrow(expect.objectContaining({ code: '2009' }));
     });
 });
