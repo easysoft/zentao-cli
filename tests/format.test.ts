@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test';
-import { formatTable, formatList, formatJson, formatPagerInfo, formatOutput, getNestedValue } from '../src/utils/format';
+import { formatTable, formatTerminalTable, formatList, formatJson, formatPagerInfo, formatOutput, getNestedValue } from '../src/utils/format';
 import { htmlToMarkdown, isHtml, convertHtmlFields } from '../src/utils/html';
 
 describe('formatTable', () => {
@@ -42,6 +42,14 @@ describe('formatTable', () => {
         const result = formatTable([{ value: 'a|b\nc' }]);
         expect(result).toContain('| a\\|b<br>c |');
     });
+});
+
+test('terminal tables render large result sets and preserve display-width alignment', () => {
+    const lines = formatTerminalTable(Array(150_000).fill({ id: 42 })).split('\n');
+    expect(lines.length).toBe(150_001);
+    expect(lines.at(-1)).toBe('42');
+    expect(formatTerminalTable([{ name: '字'.repeat(19), id: 1 }, { name: 'A', id: 2 }]).split('\n').slice(1, 3))
+        .toEqual(['字'.repeat(18) + '…  1', 'A' + ' '.repeat(39) + '2']);
 });
 
 describe('formatList', () => {
