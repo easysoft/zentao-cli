@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ensureAuth } from '../src/auth/flow';
+import { login } from '../src/auth/login.js';
 import {
     buildProfile,
     getAllProfiles,
@@ -203,4 +204,26 @@ describe('Profile authentication resolution', () => {
             server.stop(true);
         }
     });
+});
+
+test('a completed password login leaves the returned session independent of the attempt signal', async () => {
+    const controller = new AbortController();
+    const server = Bun.serve({
+        hostname: '127.0.0.1', port: 0,
+        fetch(request) {
+            const url = new URL(request.url);
+            if (url.pathname.endsWith('/users/login')) return Response.json({ status: 'success', token: 'session-token' });
+            if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '22.5' });
+            if (url.pathname.endsWith('/users')) return Response.json({ users: [{ account: 'fixture' }] });
+            return Response.json({ token: request.headers.get('Token') });
+        },
+    });
+    try {
+        const { client, user } = await login(server.url.origin, 'fixture', 'test-password', { signal: controller.signal });
+        controller.abort();
+        expect(user?.account).toBe('fixture');
+        expect(await client.get('/products')).toEqual({ token: 'session-token' });
+    } finally {
+        server.stop(true);
+    }
 });

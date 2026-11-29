@@ -1,6 +1,6 @@
 import { brandText } from '../brand.js';
 import { findCurrentUser, supportsCurrentUserProfile } from './user.js';
-import { ZentaoClient, createClient, getServerConfig, type ClientOptions } from '../api/index.js';
+import { ZentaoClient, createClient, getServerConfig, withRequestSignal, type ClientOptions } from '../api/index.js';
 import type { ServerConfig } from '../types/index.js';
 import { ZentaoError, mapSdkError } from '../errors.js';
 
@@ -28,37 +28,25 @@ export async function login(
     options?: ClientOptions & { signal?: AbortSignal },
 ): Promise<LoginResult> {
     const client = createClient(serverUrl, undefined, options);
-    const originalFetch = client.fetch;
-    if (options?.signal) {
-        // This client belongs to this login attempt; cover every SDK request, including config loading.
-        client.fetch = (url, request, token, fetchOptions) => {
-            if (options.signal?.aborted) throw new ZentaoError('E5003');
-            return originalFetch.call(client, url, { ...request, signal: options.signal }, token, fetchOptions);
-        };
-    }
-
+    const attempt = withRequestSignal(client, options?.signal);
+    let token: string;
     try {
-        let token: string;
-        try {
-            token = await client.login(account, password);
-        } catch (error) {
-            throw mapSdkError(error);
-        }
-
-        let user: Record<string, unknown> | undefined;
-        const serverConfig = await getServerConfig(client);
-        try {
-            ({ user } = await findCurrentUser(client, account));
-        } catch (error) {
-            // Legacy deployments may restrict directory access even after a successful login.
-            if (supportsCurrentUserProfile(serverConfig.version)) throw mapSdkError(error);
-        }
-
-        if (options?.signal?.aborted) throw new ZentaoError('E5003');
-        return { client, token, user, serverConfig };
-    } finally {
-        client.fetch = originalFetch;
+        token = await attempt.login(account, password);
+    } catch (error) {
+        throw mapSdkError(error);
     }
+
+    let user: Record<string, unknown> | undefined;
+    const serverConfig = await getServerConfig(attempt);
+    try {
+        ({ user } = await findCurrentUser(attempt, account));
+    } catch (error) {
+        // Legacy deployments may restrict directory access even after a successful login.
+        if (supportsCurrentUserProfile(serverConfig.version)) throw mapSdkError(error);
+    }
+
+    if (options?.signal?.aborted) throw new ZentaoError('E5003');
+    return { client, token, user, serverConfig };
 }
 
 /** Verify the token owner's identity, or look up the provided account on legacy servers. */
