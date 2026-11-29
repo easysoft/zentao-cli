@@ -1,4 +1,3 @@
-import { brandText } from '../brand.js';
 import { Command } from 'commander';
 import { removeProfile, getCurrentProfile, getAllProfiles, getProfileConfig, profileKey, findProfileByKey } from '../config/store.js';
 import { ZentaoError } from '../errors.js';

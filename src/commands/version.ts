@@ -1,4 +1,3 @@
-import { brandText } from '../brand.js';
 import { Command } from 'commander';
 import { getCliVersion } from '../utils/version.js';
 import { emitResult } from '../utils/output.js';

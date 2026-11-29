@@ -1,5 +1,5 @@
 import type { OutputFormat } from '../types/index.js';
-import { formatJson, formatList, formatOutput } from './format.js';
+import { formatOutput } from './format.js';
 
 /** 渲染字符串 */
 export function renderString(content: string, format: OutputFormat = 'markdown'): string {

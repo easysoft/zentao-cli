@@ -29,8 +29,8 @@ rendering, help, config, auth flow).
 - `zentao-api` — `ZentaoClient`, high-level `request()`, built-in module registry
   (`getModule`/`getModuleNames`/`getModuleAction`), data utils and `ZentaoError`.
 - `src/modules/helper.ts` — Thin wrappers over the SDK registry accessors plus
-  action lookup helpers (`getModule`, `getAllModules`, `findAction`, `getAction`).
-- `src/modules/args.ts` — Parses CLI argv/options into an SDK `request()` params object.
+  branded metadata and SDK compatibility rules for attachment IDs and upload batches.
+- `src/modules/cli-input.ts` parses CLI values. `src/modules/params.ts` normalizes aliases and validates prepared parameters for both CLI and MCP.
 - `src/modules/executor.ts` — Calls SDK `request()` (autoFill/throwOnFail) and
   passes unified list/single processing options; CLI supplies HTML→Markdown converters.
 - `src/errors.ts` — CLI `ZentaoError`/`formatError` plus `mapSdkError` to map SDK
@@ -47,9 +47,9 @@ src/
 ├── commands/              # Subcommand registrations & handlers
 │   ├── register-modules.ts  # Dynamic module→subcommand mapping
 │   ├── module-handler.ts    # Execute module commands & render output
-│   └── ...                  # login, config, mcp, crud, etc.
+│   └── ...                  # login, config, profile, mcp, etc.
 ├── api/index.ts           # SDK ZentaoClient re-export + createClient/getServerConfig
-├── modules/               # SDK wrappers: helper, args, executor
+├── modules/               # Action contracts, parameter validation and request execution
 ├── auth/                  # Login flow & credential prompting
 ├── config/                # Persistent profile/config state
 ├── mcp/                   # MCP server (tools + lifecycle)

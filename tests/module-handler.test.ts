@@ -3,7 +3,7 @@ import { kebabCase } from '../src/modules/contract.js';
 import { describe, expect, test } from 'bun:test';
 import type { ZentaoClient } from '../src/api/index';
 import { handleModuleCommand } from '../src/commands/module-handler';
-import { getAllModules, getAvailableActions, getModule } from '../src/modules';
+import { getAllModules, getModule } from '../src/modules/helper.js';
 import type { ModuleActionName, ModuleActionOptions } from '../src/types';
 import { mockProfile, runCliWithoutAuth } from './helpers';
 
@@ -17,20 +17,6 @@ async function captureConsoleLog(fn: () => Promise<void>): Promise<string[]> {
         await fn();
     } finally {
         console.log = originalLog;
-    }
-    return output;
-}
-
-async function captureConsoleError(fn: () => Promise<void>): Promise<string[]> {
-    const output: string[] = [];
-    const originalError = console.error;
-    console.error = (...args: unknown[]) => {
-        output.push(args.map(String).join(' '));
-    };
-    try {
-        await fn();
-    } finally {
-        console.error = originalError;
     }
     return output;
 }
@@ -67,7 +53,6 @@ describe('expanded SDK actions', () => {
 
     test('preserves distinct document path parameters in help and requests', async () => {
         const mod = getModule('doc')!;
-        const action = mod.actions.find((action) => action.name === 'createMyDoc')!;
         const help = createProgram().commands.find(cmd => cmd.name() === 'doc')!.commands.find(cmd => cmd.name() === 'create-my-doc')!.helpInformation();
         expect(help).toContain('--space-id <value>');
         expect(help).toContain('--lib-id <value>');

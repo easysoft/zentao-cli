@@ -6,7 +6,7 @@ import { createClient } from '../src/api/index';
 import { login, verifyToken, getEnvCredentials } from '../src/auth/login';
 import { findCurrentUser } from '../src/auth/user.js';
 import { executeModuleCommand } from '../src/modules/executor';
-import { getModule } from '../src/modules';
+import { getModule } from '../src/modules/helper.js';
 import { DEFAULT_CONFIG } from '../src/config/defaults';
 import { ZentaoError } from '../src/errors';
 

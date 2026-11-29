@@ -7,16 +7,11 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
-import type { GlobalOptions } from '../types/index.js';
 import { ZentaoError } from '../errors.js';
 
 interface AgentTarget {
     label: string;
     dir: string;
-}
-
-interface AddSkillOptions {
-    output?: string;
 }
 
 type SkillSource =
@@ -74,11 +69,6 @@ function resolveSkillSource(skillName: string): SkillSource {
         `找不到技能源目录，已尝试路径:\n${candidates.map((p) => `  - ${p}`).join('\n')}\n` +
         brandText('请确认 zentao-cli 安装完整，或从源码目录运行。'),
     );
-}
-
-function tildeDisplay(absPath: string): string {
-    const home = homedir();
-    return absPath.startsWith(home) ? absPath.replace(home, '~') : absPath;
 }
 
 async function promptAgentSelection(): Promise<string[]> {
@@ -198,7 +188,7 @@ function exportSkills(output: string) {
         assertSkillDestination(source, destDir);
     }
 
-    for (const { skillName, source, destDir } of skills) {
+    for (const { source, destDir } of skills) {
         copySkill(source, destDir);
     }
     return skills.map(({ skillName, destDir }) => ({ skill: skillName, path: destDir }));

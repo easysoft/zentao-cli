@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { getAllModules } from '../src/modules';
+import { getAllModules } from '../src/modules/helper.js';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MODULES = getAllModules();

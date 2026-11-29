@@ -62,10 +62,6 @@ export const AGENT_NAMES = Object.keys(AGENT_TARGETS);
 
 /* ── Helpers ── */
 
-function tildeDisplay(absPath: string): string {
-    return absPath.startsWith(home) ? absPath.replace(home, '~') : absPath;
-}
-
 function readJsonFile(filePath: string): Record<string, unknown> {
     if (!existsSync(filePath)) return {};
     const content = readFileSync(filePath, 'utf-8').trim();

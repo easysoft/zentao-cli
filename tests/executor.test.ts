@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ZentaoClient } from '../src/api/index';
 import { DEFAULT_CONFIG } from '../src/config/defaults';
-import { getModule } from '../src/modules';
+import { getModule } from '../src/modules/helper.js';
 import { executeModuleCommand } from '../src/modules/executor';
 
 interface CapturedRequest {

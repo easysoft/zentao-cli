@@ -10,7 +10,6 @@ import {
     getAllProfiles,
     getCurrentProfile,
     getProfile,
-    saveProfile,
     setConfigPath,
 } from '../src/config/store';
 import type { Profile, ServerConfig } from '../src/types/config';

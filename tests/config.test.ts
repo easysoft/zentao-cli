@@ -23,7 +23,7 @@ import {
     buildProfile,
     profileKey,
 } from '../src/config/store';
-import type { UserConfig, Profile } from '../src/types/config';
+import type { Profile } from '../src/types/config';
 import { mockProfile, resetConfigStore } from './helpers';
 import { ZentaoError, formatError } from '../src/errors.js';
 
