@@ -107,6 +107,19 @@ describe('auth status and profile isolation', () => {
         expect(JSON.parse(result.stdout).data).toEqual({ key: 'timeout', value: 10000, source: 'default' });
     });
 
+    test('lists and selects profiles with the same account on different servers', async () => {
+        const other = { ...mockProfile, server: 'https://other.example.test' };
+        const key = `${other.account}@${other.server}`;
+        writeFileSync(configFile, JSON.stringify({ currentProfile: 'missing', profiles: [mockProfile, other] }));
+        const list = () => runProfile(['profile', 'list', '--format=json']);
+        const before = await list();
+        expect(JSON.parse(before.stdout).data.map((item: { current: boolean }) => item.current)).toEqual([false, false]);
+        const selected = await runProfile(['profile', 'use', key, '--format=json']);
+        expect(JSON.parse(selected.stdout).data).toEqual({ key, account: other.account, server: other.server, current: true });
+        const after = await list();
+        expect(JSON.parse(after.stdout).data.map((item: { current: boolean }) => item.current)).toEqual([false, true]);
+    });
+
     test('reports missing credentials without creating a config file', async () => {
         rmSync(configFile);
         const result = await runProfile();

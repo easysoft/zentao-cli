@@ -173,8 +173,7 @@ export function normalizeServerUrl(server: string): string {
 }
 
 /** 获取当前激活的用户 Profile，未登录时返回 undefined */
-export function getCurrentProfile(): Profile | undefined {
-    const data = getConfigData();
+export function getCurrentProfile(data = getConfigData()): Profile | undefined {
     if (!data.currentProfile || !data.profiles?.length) return undefined;
     return data.profiles.find(
         (p) => profileKey(p.account, p.server) === data.currentProfile,
@@ -194,8 +193,8 @@ export function getProfile(account: string, server: string): Profile | undefined
  * 通过多种匹配方式查找 Profile。
  * 支持三种 key 格式：完整 key (account@server)、仅账号名、账号@主机名。
  */
-export function findProfileByKey(key: string): Profile | undefined {
-    const profiles = getConfigData().profiles ?? [];
+export function findProfileByKey(key: string, data = getConfigData()): Profile | undefined {
+    const profiles = data.profiles ?? [];
     const exact = profiles.find(p => profileKey(p.account, p.server) === key);
     if (exact) return exact;
     const matches = profiles.filter(p => p.account === key || `${p.account}@${new URL(p.server).hostname}` === key);
@@ -230,12 +229,12 @@ export function removeProfile(key: string, expectedToken?: string): boolean {
     });
 }
 
-export function setCurrentProfile(key: string): boolean {
+export function setCurrentProfile(key: string): Profile | undefined {
     return transaction(data => {
-        const profile = findProfileByKey(key);
-        if (!profile) return false;
+        const profile = findProfileByKey(key, data);
+        if (!profile) return undefined;
         data.currentProfile = profileKey(profile.account, profile.server);
-        return true;
+        return profile;
     });
 }
 

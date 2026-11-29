@@ -563,14 +563,14 @@ describe('profile management', () => {
         expect(getCurrentProfile()!.account).toBe('dev1');
 
         const switched = setCurrentProfile('admin@https://zentao.example.com');
-        expect(switched).toBe(true);
+        expect(switched).toEqual(mockProfile);
         expect(getCurrentProfile()!.account).toBe('admin');
     });
 
-    test('setCurrentProfile returns false for nonexistent key', () => {
+    test('setCurrentProfile returns undefined for nonexistent key', () => {
         saveAndSelectProfile(mockProfile);
         const switched = setCurrentProfile('nobody@https://example.com');
-        expect(switched).toBe(false);
+        expect(switched).toBeUndefined();
     });
 
     test('saveProfile updates existing profile', () => {

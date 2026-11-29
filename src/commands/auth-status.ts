@@ -9,7 +9,7 @@ export function registerAuthStatusCommand(program: Command): void {
             const options = cmd.optsWithGlobals();
             const auth = resolveAuthSource(options.profile);
             if (options.verify) {
-                const context = await ensureAuth(options);
+                const context = await ensureAuth(options, auth);
                 await verifySession(context.client, context.profile);
             }
             emitResult({ source: auth.source, server: auth.server, account: auth.account,
