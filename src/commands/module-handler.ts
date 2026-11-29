@@ -8,7 +8,6 @@ import { getProfileConfig } from '../config/store.js';
 import { formatJson, formatOutput } from '../utils/format.js';
 import type { ModuleActionOptions } from '../types/index.js';
 import { createInterface } from 'node:readline/promises';
-import { renderObject } from '../utils/render.js';
 import { fileRecoveryDetails, formatError, ZentaoError } from '../errors.js';
 import { commandSignal } from '../utils/lifecycle.js';
 import { batchTargets } from '../modules/targets.js';
@@ -62,45 +61,20 @@ function renderModuleExecution(
         return;
     }
 
-    if (format === 'raw' || format === 'json') {
-        const output = formatOutput(execution.data, {
-            format,
-            isList: execution.isList,
-            fields: execution.fields,
-            pager: execution.pager,
-            meta: resultMeta(execution),
-            jsonPretty: config.jsonPretty,
-            rawResponse: execution.rawResponse,
-        });
-        if (output) console.log(output);
-        return;
-    }
-
-    if (execution.action.type === 'list') {
-        const output = formatOutput(execution.data, {
-            format,
-            isList: true,
-            fields: execution.fields,
-            pager: execution.pager,
-            meta: execution.meta,
-            jsonPretty: config.jsonPretty,
-        });
-        if (output) console.log(output);
-        return;
-    }
-
-    if (execution.action.type === 'get') {
-        const output = renderObject(execution.data as Record<string, unknown>, format, { fields: execution.fields });
-        if (output) console.log(output);
-        return;
-    }
-
-    const output = formatOutput(execution.data, {
+    let output = formatOutput(execution.data, {
         format,
-        isList: false,
+        isList: execution.isList,
         fields: execution.fields,
+        pager: execution.pager,
+        meta: format === 'json' ? resultMeta(execution) : execution.meta,
         jsonPretty: config.jsonPretty,
+        rawResponse: execution.rawResponse,
     });
+    if (format === 'markdown' && execution.action.type === 'get') {
+        const { color = 'auto' } = options;
+        const ansi = color === 'always' || (color === 'auto' && process.stdout.isTTY && process.env.NO_COLOR === undefined);
+        if (ansi && typeof Bun !== 'undefined' && typeof Bun.markdown?.ansi === 'function') output = Bun.markdown.ansi(output);
+    }
     if (output) console.log(output);
 }
 

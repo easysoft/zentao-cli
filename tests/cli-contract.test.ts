@@ -12,6 +12,7 @@ beforeEach(() => {
         const url = new URL(req.url);
         calls.push({ path: url.pathname, query: Object.fromEntries(url.searchParams), ...(req.method === 'POST' ? { body: await req.json() } : {}) });
         if (url.searchParams.has('mode')) return Response.json({ version: '22.7' });
+        if (url.pathname.endsWith('/products/1')) return Response.json({ product: { id: 1, name: 'Original' } });
         return Response.json({ status: 'success', id: 1, products: [], data: [], rows: [], fields: [] });
     } });
     const url = `http://127.0.0.1:${server.port}`;
@@ -32,6 +33,15 @@ test('typed flags preserve string values and accept space/equal syntax', async (
     const result = await run(['product', 'create', '--name', '007', '--desc=true', '--format=json']);
     expect(result.exitCode, result.stderr).toBe(0);
     expect(calls.at(-1)?.body).toMatchObject({ name: '007', desc: 'true' });
+});
+test('only the parsed color option enables ANSI for a Markdown detail', async () => {
+    const args = ['product', 'get', '1', '--format=markdown'];
+    const plain = await run(['--assistant', '--color=always', ...args]);
+    expect(plain.exitCode, plain.stderr).toBe(0);
+    expect(plain.stdout).toBe('* id: 1\n* name: Original\n');
+    const colored = await run(['--color=always', '--assistant', '--color=never', ...args]);
+    expect(colored.exitCode, colored.stderr).toBe(0);
+    expect(colored.stdout).toBe(Bun.markdown.ansi(plain.stdout.trimEnd()) + '\n');
 });
 test('invalid input and conflicts fail before all HTTP, including authentication', async () => {
     for (const args of [
