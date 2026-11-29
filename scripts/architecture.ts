@@ -6,12 +6,14 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 type Imports = Record<string, string[]>;
 
 /** Bun's parser includes literal dynamic imports and omits erased TypeScript types. */
-export function runtimeImports(): Imports {
+export function runtimeImports(patterns = ['src/**/*.ts']): Imports {
     const parser = new Bun.Transpiler({ loader: 'ts', target: 'node' });
     const graph: Imports = {};
-    for (const file of [...new Bun.Glob('src/**/*.ts').scanSync({ cwd: root })].sort()) {
+    const files = patterns.flatMap(pattern => [...new Bun.Glob(pattern).scanSync({ cwd: root })]);
+    for (const file of files.sort()) {
         const filename = join(root, file);
-        const imports = parser.scanImports(readFileSync(filename, 'utf8')).map(({ path }) =>
+        const source = readFileSync(filename, 'utf8').replace(/^#![^\n]*/, '');
+        const imports = parser.scanImports(source).map(({ path }) =>
             path.startsWith('.') ? relative(root, Bun.resolveSync(path, dirname(filename))).split(sep).join('/') : path);
         graph[file.split(sep).join('/')] = [...new Set(imports)].sort();
     }
@@ -52,4 +54,7 @@ export function architectureViolations(graph: Imports): string[] {
     return errors;
 }
 
-if (import.meta.main) console.log(JSON.stringify(runtimeImports(), null, 2));
+if (import.meta.main) {
+    const sources = ['src/**/*.ts', 'bin/*.js', 'scripts/**/*.ts', 'site/*.ts', 'site/src/**/*.ts', 'tests/**/*.ts'];
+    console.log(JSON.stringify(runtimeImports(sources), null, 2));
+}

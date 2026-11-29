@@ -25,9 +25,18 @@ flowchart TD
     REF["generate-command-reference"] --> CLI
     REF --> CONTRACT
     SITE["site / 品牌构建"] --> REF
+    BUILD["scripts/build · build-distribution"] --> CLI
+    BUILD --> SKILLS["skills / 品牌资产"]
+    PACK["npm / WorkBuddy 本地安装验证"] --> BUILD
+    PACK --> TEMPLATE["connectors/workbuddy"]
+    CI["CI"] --> PACK
+    CI --> SITE
+    CI --> TESTS["tests / 契约、并发、产物"]
+    TESTS --> CLI
+    TESTS --> MCP
 ```
 
-箭头表示调用或消费，图中汇总了主要路径。运行 `bun scripts/architecture.ts` 可导出每个生产 TypeScript 文件的直接运行时依赖，包括外部包、重导出和字面量动态导入。类型专用依赖在编译时擦除。输出随当前源码生成。
+箭头表示调用或消费，图中汇总了主要路径。运行 `bun scripts/architecture.ts` 可导出 src、bin、scripts、site 与 tests 中源码入口的逐文件运行时依赖，包括外部包、重导出和字面量动态导入。自动边界检查聚焦 src。类型专用依赖在编译时擦除。输出随当前源码生成。
 
 | 要改的概念 | 权威来源与接口 | 消费方和回归入口 |
 | --- | --- | --- |
@@ -40,6 +49,13 @@ flowchart TD
 | 错误和可观测性 | `errors.ts` 映射 SDK 错误和恢复字段。`index.ts` 定义退出码，`mcp/results.ts` 适配工具错误；HTTP 访问日志仅写已保留的方法、路由、状态和耗时 | stdout 提供结果，stderr 提供诊断；取消、raw、部分失败、日志脱敏测试 |
 | UI 与设计规范 | 网站见 `site/DESIGN.md` 与 `site/src`；本地浏览器登录见 `auth/browser-*`，远程接入页见 `mcp/start*`。终端使用输出契约。品牌词和资源投影分别由 `src/brand.ts`、`scripts/brand-config.ts` 提供 | 前端不持有业务注册表。站点读取生成的命令参考，独立接入页与登录页有各自来源和生命周期 |
 | 发布和工具链 | `package.json` 与两份锁文件区分运行时和独立站点依赖；`scripts/build*.ts` 生成 CLI、二进制、品牌包与站点。WorkBuddy 模板由 `workbuddy-validation.ts` 校验 | CI 的 test、site、workbuddy；随包技能字节验证、包内容与生成参考检查 |
+
+## 技术选型
+
+- Commander 管理 CLI 语法；MCP SDK 与 Zod 定义工具和传输。两者分别消费 SDK 动作定义，站点的 Vite 插件从已生成的参考中读取展示数据。
+- configstore 管理本地 JSON 文件；账号写事务和字段 schema 归 config 所有。Agent 的配置文件按客户端约定使用 JSON 或 TOML，安装命令负责保留其他配置。
+- 终端富文本输出使用 Turndown，输入 Markdown 通过按需加载的 markdown-it 转为 HTML，parse5 识别富文本中的图片。站点通过自己的锁文件管理 Markdown 渲染、标题锚点和 HTML 清理依赖。
+- 构建脚本负责 Bun 单文件、外置依赖的 Node ESM 包、品牌替换和资源生成；官网构建使用独立的 Vite 与 TypeScript 配置。站点开发依赖只进入站点环境。
 
 ## 状态所有权
 
