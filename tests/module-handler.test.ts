@@ -255,6 +255,29 @@ describe('handleModuleCommand batch ids', () => {
         }
     });
 
+    test('keeps every remaining target in input order after the first failure in a large batch', async () => {
+        const ids = Array.from({ length: 150_000 }, (_, i) => i + 1);
+        let requests = 0;
+        const client = {
+            getZentaoConfig: async () => ({ version: '22.7' }),
+            request: async () => { requests++; throw new Error('first request failed'); },
+        } as unknown as ZentaoClient;
+        const previousExitCode = process.exitCode;
+        try {
+            const [output] = await captureConsoleLog(() => handleModuleCommand(client, getModule('product')!, 'get', {}, mockProfile,
+                { ids: ids.join(','), format: 'json', batchFailFast: true }));
+            const { data, meta } = JSON.parse(output);
+            expect(requests).toBe(1);
+            expect(meta).toEqual({ success: 0, failed: 1, skipped: ids.length - 1 });
+            expect(data).toHaveLength(ids.length);
+            expect(data[0]).toMatchObject({ objectID: 1, ok: false, error: { message: 'first request failed' } });
+            expect(data[1]).toEqual({ objectID: 2, ok: false, skipped: true });
+            expect(data.at(-1)).toEqual({ objectID: ids.at(-1), ok: false, skipped: true });
+        } finally {
+            process.exitCode = previousExitCode ?? 0;
+        }
+    });
+
     test.each([false, true])('records API failures with batchFailFast=%p', async (batchFailFast) => {
         const requests: string[] = [];
         const failure = { status: 'fail', message: { name: ['Cannot delete this product'] } };

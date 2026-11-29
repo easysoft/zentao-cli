@@ -14,6 +14,13 @@ test('all pages are fetched once, processed together, then capped independently 
     expect(result.data).toEqual([{ id: 5 }, { id: 4 }, { id: 3 }]);
     expect(result.meta).toMatchObject({ returned: 3, fetched: 5, total: 5, hasMore: false, truncated: true, processingScope: 'all' });
 });
+test('preserves a large single-page result in server order', async () => {
+    const products = Array.from({ length: 150_000 }, (_, i) => i);
+    const client = { getZentaoConfig: async () => ({ version: '22.7' }), request: async () => ({ products }) } as unknown as ZentaoClient;
+    const result = await executeModuleCommand(client, getModule('product')!, 'list', {}, { format: 'json' }, DEFAULT_CONFIG);
+    expect(result.data).toHaveLength(products.length);
+    expect((result.data as number[]).at(-1)).toBe(products.at(-1));
+});
 test('an empty filtered page retains server next-page information', async () => {
     const client = { getZentaoConfig: async () => ({ version: '22.7' }), request: async () => ({ products: [{ id: 1 }], pager: { pageID: 1, recPerPage: 1, recTotal: 2 } }) } as unknown as ZentaoClient;
     const result = await executeModuleCommand(client, getModule('product')!, 'list', {}, { filter: ['id=2'] }, DEFAULT_CONFIG);

@@ -169,7 +169,7 @@ export async function executeModuleCommand(
             if (!processList) break;
             const rows = Array.isArray(response.data) ? response.data : [];
             fetched += rows.length;
-            collected.push(...rows);
+            for (const row of rows) collected.push(row);
             if (!options.all) break;
             const pager = response.pager;
             if (!pager) throw new ZentaoError('E2008', { url: '', status: '', serverResponse: '服务端未返回分页信息，无法保证全量结果' });

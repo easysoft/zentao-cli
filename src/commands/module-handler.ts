@@ -104,10 +104,7 @@ function renderModuleExecution(
     if (output) console.log(output);
 }
 
-type BatchId = number;
-
 interface BatchError {
-    objectID: BatchId;
     recoveryMessage?: string;
     error: {
         code?: string;
@@ -117,18 +114,15 @@ interface BatchError {
 }
 
 interface BatchResult {
-    ids: BatchId[];
-    success: BatchId[];
-    failed: BatchId[];
-    skipped: BatchId[];
-    data: Map<BatchId, { value: unknown; meta?: Record<string, unknown> }>;
-    errors: BatchError[];
+    ids: number[];
+    skipped: number[];
+    data: Map<number, { value: unknown; meta?: Record<string, unknown> }>;
+    errors: Map<number, BatchError>;
 }
 
-function toBatchError(id: BatchId, error: unknown): BatchError {
+function toBatchError(error: unknown): BatchError {
     const normalized = error instanceof Error ? error : new Error(String(error));
     return {
-        objectID: id,
         ...(normalized instanceof ZentaoError && fileRecoveryDetails(normalized.details)
             ? { recoveryMessage: formatError(normalized, 'table') } : {}),
         error: {
@@ -141,16 +135,16 @@ function toBatchError(id: BatchId, error: unknown): BatchError {
 function renderBatchResult(result: BatchResult, format: string, pretty: boolean, includeData: boolean): string {
     if (format === 'json' || format === 'raw') {
         return formatJson({
-            ok: result.failed.length === 0,
+            ok: result.errors.size === 0,
             data: result.ids.map(objectID => {
                 const item = result.data.get(objectID);
                 if (item) {
                     return { objectID, ok: true, data: item.value ?? null, ...(item.meta && { meta: item.meta }) };
                 }
-                return result.skipped.includes(objectID) ? { objectID, ok: false, skipped: true }
-                    : { objectID, ok: false, error: result.errors.find(item => item.objectID === objectID)!.error };
+                const failure = result.errors.get(objectID);
+                return failure ? { objectID, ok: false, error: failure.error } : { objectID, ok: false, skipped: true };
             }),
-            meta: { success: result.success.length, failed: result.failed.length, skipped: result.skipped.length },
+            meta: { success: result.data.size, failed: result.errors.size, skipped: result.skipped.length },
         }, pretty);
     }
 
@@ -165,15 +159,15 @@ function renderBatchResult(result: BatchResult, format: string, pretty: boolean,
         if (dataOutput) lines.push(dataOutput);
     }
     lines.push(
-        `操作成功：${result.success.length > 0 ? result.success.join(', ') : '无'}`,
-        `操作失败：${result.failed.length > 0 ? result.failed.join(', ') : '无'}`,
+        `操作成功：${result.data.size ? [...result.data.keys()].join(', ') : '无'}`,
+        `操作失败：${result.errors.size ? [...result.errors.keys()].join(', ') : '无'}`,
     );
     if (result.skipped.length > 0) {
         lines.push(`已跳过：${result.skipped.join(', ')}`);
     }
-    for (const item of result.errors) {
+    for (const [objectID, item] of result.errors) {
         const code = item.error.code ? `E${item.error.code}: ` : '';
-        lines.push(`${item.objectID}: ${item.recoveryMessage ?? code + item.error.message}`);
+        lines.push(`${objectID}: ${item.recoveryMessage ?? code + item.error.message}`);
     }
     return lines.join('\n');
 }
@@ -219,42 +213,37 @@ export async function handleModuleCommand(
 
         const result: BatchResult = {
             ids: batchIds,
-            success: [],
-            failed: [],
             skipped: [],
             data: new Map(),
-            errors: [],
+            errors: new Map(),
         };
         for (let index = 0; index < batchIds.length; index++) {
             commandSignal()?.throwIfAborted();
-            const rawId = batchIds[index];
-            const id = Number(rawId);
+            const id = batchIds[index];
             try {
                 const execution = await executeModuleCommand(
                     client,
                     module,
                     actionName,
-                    { ...params, id: rawId },
+                    { ...params, id },
                     options,
                     config,
                 );
-                result.success.push(id);
                 result.data.set(id, { value: action.type === 'delete' ? null : execution.data, meta: resultMeta(execution) });
                 if (format !== 'json' && execution.fileWarnings?.length) reportFileWarnings(execution.fileWarnings, id);
             } catch (error) {
                 if (commandSignal()?.aborted && error instanceof ZentaoError && fileRecoveryDetails(error.details)) throw error;
                 commandSignal()?.throwIfAborted();
-                result.failed.push(id);
-                result.errors.push(toBatchError(id, error));
+                result.errors.set(id, toBatchError(error));
                 if (batchFailFast) {
-                    result.skipped.push(...batchIds.slice(index + 1).map(Number));
+                    result.skipped = batchIds.slice(index + 1);
                     break;
                 }
             }
         }
 
         console.log(renderBatchResult(result, format, config.jsonPretty ?? false, action.type !== 'delete'));
-        if (result.failed.length > 0) {
+        if (result.errors.size > 0) {
             process.exitCode = 1;
         }
         return;
