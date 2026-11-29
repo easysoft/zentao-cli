@@ -1,0 +1,55 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+type Imports = Record<string, string[]>;
+
+/** Bun's parser includes literal dynamic imports and omits erased TypeScript types. */
+export function runtimeImports(): Imports {
+    const parser = new Bun.Transpiler({ loader: 'ts', target: 'node' });
+    const graph: Imports = {};
+    for (const file of [...new Bun.Glob('src/**/*.ts').scanSync({ cwd: root })].sort()) {
+        const filename = join(root, file);
+        const imports = parser.scanImports(readFileSync(filename, 'utf8')).map(({ path }) =>
+            path.startsWith('.') ? relative(root, Bun.resolveSync(path, dirname(filename))).split(sep).join('/') : path);
+        graph[file.split(sep).join('/')] = [...new Set(imports)].sort();
+    }
+    return graph;
+}
+
+function cliModule(path: string) {
+    return path === 'src/cli.ts' || path === 'src/index.ts' || path.startsWith('src/commands/');
+}
+
+export function architectureViolations(graph: Imports): string[] {
+    const errors: string[] = [];
+    const visited = new Set<string>();
+    const active: string[] = [];
+    function visit(file: string) {
+        const index = active.indexOf(file);
+        if (index >= 0) {
+            errors.push('Cycle: ' + [...active.slice(index), file].join(' -> '));
+            return;
+        }
+        if (visited.has(file)) return;
+        visited.add(file);
+        active.push(file);
+        const cli = cliModule(file);
+        const mcp = file.startsWith('src/mcp/');
+        for (const target of graph[file]) {
+            const entersCli = cliModule(target) || target === 'commander';
+            const entersMcp = target.startsWith('src/mcp/');
+            const usesMcpSdk = target === '@modelcontextprotocol/sdk' || target.startsWith('@modelcontextprotocol/sdk/');
+            if ((!cli && entersCli) || (!cli && !mcp && entersMcp) || (!mcp && usesMcpSdk)) {
+                errors.push('Adapter dependency: ' + file + ' -> ' + target);
+            }
+            if (Object.hasOwn(graph, target)) visit(target);
+        }
+        active.pop();
+    }
+    for (const file of Object.keys(graph)) visit(file);
+    return errors;
+}
+
+if (import.meta.main) console.log(JSON.stringify(runtimeImports(), null, 2));
