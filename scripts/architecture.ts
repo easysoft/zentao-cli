@@ -41,7 +41,7 @@ export function architectureViolations(graph: Imports): string[] {
             const entersCli = cliModule(target) || target === 'commander';
             const entersMcp = target.startsWith('src/mcp/');
             const usesMcpSdk = target === '@modelcontextprotocol/sdk' || target.startsWith('@modelcontextprotocol/sdk/');
-            if ((!cli && entersCli) || (!cli && !mcp && entersMcp) || (!mcp && usesMcpSdk)) {
+            if ((!cli && entersCli) || (!mcp && file !== 'src/commands/mcp.ts' && entersMcp) || (!mcp && usesMcpSdk)) {
                 errors.push('Adapter dependency: ' + file + ' -> ' + target);
             }
             if (Object.hasOwn(graph, target)) visit(target);
