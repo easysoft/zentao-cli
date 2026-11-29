@@ -11,6 +11,7 @@ let buildDir: string;
 beforeAll(async () => {
     // Keep external package resolution identical to the published Node build.
     buildDir = mkdtempSync(resolve('node_modules/.mcp-start-test-'));
+    writeFileSync(join(buildDir, 'package.json'), JSON.stringify({ type: 'module' }));
     const build = await Bun.build({ entrypoints: ['src/mcp/http.ts'], outdir: buildDir, target: 'node', packages: 'external', minify: true,
         define: { BUILD_VERSION: JSON.stringify(getCliVersion()) } });
     if (!build.success) throw new Error('Could not build the Node HTTP test entrypoint');
