@@ -43,6 +43,29 @@ function tokenFromHeaders(rawHeaders: string[]): string | undefined {
     return pattern.exec(value)?.[1];
 }
 
+/** Both transports check credential header names and values before reading the body. */
+function mcpRoute(path: string, method: string, hasQuery: boolean, headers: string[]) {
+    if (headers.some((name, index) => index % 2 === 0 && name.toLowerCase() === 'origin')) {
+        return { status: 403, message: '不支持浏览器 Origin 请求' } as const;
+    }
+    if (path === '/healthz' && method === 'GET') return { status: 200 } as const;
+    if (path !== '/mcp') return { status: 404, message: '未找到接口' } as const;
+    if (method !== 'POST') return { status: 405, message: '仅支持 POST' } as const;
+    const token = tokenFromHeaders(headers);
+    if (!token || hasQuery) return { status: 401, message: brandText('请通过单个 token 或 Authorization: Bearer 请求头提供禅道 Token') } as const;
+    return { token } as const;
+}
+
+function logRequest(method: string, path: string, status: number, started: number) {
+    const safeRoute = path === '/mcp' || path === '/healthz' || isStartRoute(path) ? path : '/unknown';
+    const safeMethod = ['POST', 'GET', 'DELETE', 'PUT', 'PATCH', 'HEAD', 'OPTIONS'].includes(method) ? method : 'OTHER';
+    process.stderr.write(`[mcp-http] ${safeMethod} ${safeRoute} ${status} ${Date.now() - started}ms\n`);
+}
+
+function bodyError(status: number) {
+    return status === 413 ? '请求体超过 1 MiB' : status === 408 ? '接收请求超时' : 'JSON 请求体无效';
+}
+
 function respond(res: ServerResponse, status: number, message: string): void {
     if (res.destroyed || res.writableEnded) return;
     if (res.headersSent) {
@@ -130,9 +153,8 @@ export async function startMcpHttpServer(options: McpHttpOptions): Promise<McpHt
     const sockets = new Set<Socket>();
     const server = createServer({ requestTimeout: RECEIVE_TIMEOUT }, (req, res) => {
         const started = Date.now();
-        const route = req.url?.split('?')[0];
-        const safeRoute = route === '/mcp' || route === '/healthz' || isStartRoute(route ?? '') ? route : '/unknown';
-        const safeMethod = ['POST', 'GET', 'DELETE', 'PUT', 'PATCH', 'HEAD', 'OPTIONS'].includes(req.method ?? '') ? req.method : 'OTHER';
+        const route = req.url?.split('?')[0] ?? '';
+        const method = req.method ?? '';
         let mcp: ReturnType<typeof createMcpServer> | undefined;
         let deadline: ReturnType<typeof setTimeout> | undefined;
         let finished = false;
@@ -145,7 +167,7 @@ export async function startMcpHttpServer(options: McpHttpOptions): Promise<McpHt
             active.delete(cancel);
             req.socket.off('close', cleanup);
             void mcp?.close().catch(() => {});
-            process.stderr.write(`[mcp-http] ${safeMethod} ${safeRoute} ${res.writableFinished ? res.statusCode : 499} ${Date.now() - started}ms\n`);
+            logRequest(method, route, res.writableFinished ? res.statusCode : 499, started);
         };
         const cancel = () => { cleanup(); req.destroy(); res.destroy(); };
         active.add(cancel);
@@ -156,7 +178,7 @@ export async function startMcpHttpServer(options: McpHttpOptions): Promise<McpHt
         req.once('error', cleanup);
         req.socket.once('close', cleanup);
         void (async () => {
-            if (isStartRoute(route ?? '')) {
+            if (isStartRoute(route)) {
                 const headers = new Headers();
                 for (let index = 0; index < req.rawHeaders.length; index += 2) headers.append(req.rawHeaders[index], req.rawHeaders[index + 1]);
                 const response = await startPage({ path: req.url!, method: req.method!, headers, signal: controller.signal,
@@ -166,32 +188,26 @@ export async function startMcpHttpServer(options: McpHttpOptions): Promise<McpHt
                 res.end(await response.text());
                 return;
             }
-            if (req.rawHeaders.some((name, index) => index % 2 === 0 && name.toLowerCase() === 'origin')) {
-                respond(res, 403, '不支持浏览器 Origin 请求');
-                return;
-            }
-            if (route === '/healthz' && req.method === 'GET') {
+            const decision = mcpRoute(route, method, Boolean(req.url?.includes('?')), req.rawHeaders);
+            if (decision.status === 200) {
                 res.writeHead(200, { 'Content-Type': 'application/json' });
                 res.end('{"status":"ok"}');
                 return;
             }
-            if (route !== '/mcp') { respond(res, 404, '未找到接口'); return; }
-            if (req.method !== 'POST') {
-                res.setHeader('Allow', 'POST');
-                respond(res, 405, '仅支持 POST');
+            if (decision.status) {
+                if (decision.status === 405) res.setHeader('Allow', 'POST');
+                respond(res, decision.status, decision.message);
                 return;
             }
-            const token = tokenFromHeaders(req.rawHeaders);
-            if (!token || req.url?.includes('?')) { respond(res, 401, brandText('请通过单个 token 或 Authorization: Bearer 请求头提供禅道 Token')); return; }
             const { body, status } = await readBody(req);
             if (finished) return;
-            if (status) { respond(res, status, status === 413 ? '请求体超过 1 MiB' : status === 408 ? '接收请求超时' : 'JSON 请求体无效'); return; }
+            if (status) { respond(res, status, bodyError(status)); return; }
             deadline = setTimeout(() => {
                 respond(res, 504, '工具调用超时');
                 cleanup();
             }, Math.max(60_000, config.timeout));
             deadline.unref();
-            mcp = createMcpServer(authFor(token), options);
+            mcp = createMcpServer(authFor(decision.token), options);
             const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
             await mcp.connect(transport);
             if (finished) { await mcp.close(); return; }
@@ -257,8 +273,8 @@ async function startBunHttpServer(
                 if (stopping) return Response.json({ error: 'MCP 服务正在关闭' }, { status: 503, headers: { Connection: 'close' } });
                 const started = Date.now();
                 const url = new URL(req.url);
-                const route = ['/mcp', '/healthz'].includes(url.pathname) || isStartRoute(url.pathname) ? url.pathname : '/unknown';
-                const method = ['POST', 'GET', 'DELETE', 'PUT', 'PATCH', 'HEAD', 'OPTIONS'].includes(req.method) ? req.method : 'OTHER';
+                const route = url.pathname;
+                const method = req.method;
                 let mcp: ReturnType<typeof createMcpServer> | undefined;
                 let timer: ReturnType<typeof setTimeout> | undefined;
                 let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
@@ -274,7 +290,7 @@ async function startBunHttpServer(
                     req.signal.removeEventListener('abort', cancel);
                     void mcp?.close().catch(() => {});
                     void reader?.cancel().catch(() => {});
-                    process.stderr.write(`[mcp-http] ${method} ${route} ${status} ${Date.now() - started}ms\n`);
+                    logRequest(method, route, status, started);
                 };
                 const cancel = () => { status = 499; cleanup(); };
                 active.add(cancel);
@@ -284,65 +300,45 @@ async function startBunHttpServer(
                     cleanup();
                     return Response.json({ error: message }, { status: code, headers: { ...(req.method === 'POST' ? { Connection: 'close' } : {}), ...extra } });
                 };
+                async function readJson(limit: number): Promise<{ body?: unknown; status?: number }> {
+                    reader = req.body?.getReader();
+                    const chunks: Uint8Array[] = [];
+                    let size = 0;
+                    let expired = false;
+                    timer = setTimeout(() => { expired = true; void reader?.cancel().catch(() => {}); }, RECEIVE_TIMEOUT);
+                    timer.unref();
+                    try {
+                        if (reader) while (true) {
+                            const chunk = await reader.read();
+                            if (chunk.done) break;
+                            size += chunk.value.byteLength;
+                            if (size > limit) return { status: 413 };
+                            chunks.push(chunk.value);
+                        }
+                        if (expired) return { status: 408 };
+                        if (finished || req.signal.aborted) return { status: 400 };
+                        // A long-running tool may outlive the receive idle timeout.
+                        server.timeout(req, 0);
+                        try { return { body: JSON.parse(Buffer.concat(chunks).toString('utf8')) }; }
+                        catch { return { status: 400 }; }
+                    } finally { clearTimeout(timer); }
+                }
                 try {
                     if (isStartRoute(route)) {
                         const response = await startPage({ path: url.pathname + url.search, method, headers: req.headers, signal: controller.signal,
-                            async readBody() {
-                                reader = req.body?.getReader();
-                                const chunks: Uint8Array[] = [];
-                                let size = 0;
-                                let expired = false;
-                                timer = setTimeout(() => { expired = true; void reader?.cancel().catch(() => {}); }, RECEIVE_TIMEOUT);
-                                timer.unref();
-                                try {
-                                    if (reader) while (true) {
-                                        const chunk = await reader.read();
-                                        if (chunk.done) break;
-                                        size += chunk.value.byteLength;
-                                        if (size > START_BODY_LIMIT) return { status: 413 };
-                                        chunks.push(chunk.value);
-                                    }
-                                    if (expired) return { status: 408 };
-                                    if (finished) return { status: 400 };
-                                    server.timeout(req, 0);
-                                    return { body: JSON.parse(Buffer.concat(chunks).toString('utf8')) };
-                                } catch { return { status: 400 }; }
-                                finally { clearTimeout(timer); }
-                            },
+                            readBody: () => readJson(START_BODY_LIMIT).catch(() => ({ status: 400 })),
                         });
                         status = response.status;
                         cleanup();
                         return response;
                     }
-                    if (req.headers.has('origin')) return error(403, '不支持浏览器 Origin 请求');
-                    if (route === '/healthz' && method === 'GET') { status = 200; cleanup(); return Response.json({ status: 'ok' }); }
-                    if (route !== '/mcp') return error(404, '未找到接口');
-                    if (method !== 'POST') return error(405, '仅支持 POST', { Allow: 'POST' });
-                    const token = tokenFromHeaders(Array.from(req.headers).flat());
-                    if (!token || req.url.includes('?')) return error(401, brandText('请通过单个 token 或 Authorization: Bearer 请求头提供禅道 Token'));
-                    reader = req.body?.getReader();
-                    const chunks: Uint8Array[] = [];
-                    let size = 0;
-                    let receiveExpired = false;
-                    timer = setTimeout(() => { receiveExpired = true; void reader?.cancel().catch(() => {}); }, RECEIVE_TIMEOUT);
-                    timer.unref();
-                    if (reader) while (true) {
-                        const chunk = await reader.read();
-                        if (chunk.done) break;
-                        size += chunk.value.byteLength;
-                        if (size > MAX_BODY_BYTES) return error(413, '请求体超过 1 MiB');
-                        chunks.push(chunk.value);
-                    }
-                    clearTimeout(timer);
-                    if (receiveExpired) return error(408, '接收请求超时');
-                    if (finished || req.signal.aborted) return error(400, '请求已取消');
-                    let body: unknown;
-                    try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-                    catch { return error(400, 'JSON 请求体无效'); }
+                    const decision = mcpRoute(route, method, req.url.includes('?'), Array.from(req.headers).flat());
+                    if (decision.status === 200) { status = 200; cleanup(); return Response.json({ status: 'ok' }); }
+                    if (decision.status) return error(decision.status, decision.message, decision.status === 405 ? { Allow: 'POST' } : undefined);
+                    const { body, status: readStatus } = await readJson(MAX_BODY_BYTES);
+                    if (readStatus) return error(readStatus, readStatus === 400 && (finished || req.signal.aborted) ? '请求已取消' : bodyError(readStatus));
                     reader = undefined;
-                    // Header/body idle limits must not truncate a long-running tool.
-                    server.timeout(req, 0);
-                    mcp = createMcpServer(authFor(token), options);
+                    mcp = createMcpServer(authFor(decision.token), options);
                     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
                     await mcp.connect(transport);
                     if (finished) { await mcp.close(); return error(400, '请求已取消'); }

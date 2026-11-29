@@ -82,6 +82,27 @@ async function fixture(runtime: string, handler: (request: Request) => Response 
 }
 
 for (const runtime of ['bun', 'node']) {
+    test(`${runtime}: HTTP routes agree on status, response and allowed method before calling ZenTao`, async () => {
+        let calls = 0;
+        const f = await fixture(runtime, () => { calls++; return Response.json({}); });
+        try {
+            const health = await fetch(new URL('/healthz', f.base));
+            expect(await health.json()).toEqual({ status: 'ok' });
+            expect(health.status).toBe(200);
+            const method = await fetch(f.base);
+            expect(method.status).toBe(405);
+            expect(method.headers.get('allow')).toBe('POST');
+            const unknown = await fetch(new URL('/missing', f.base));
+            expect(unknown.status).toBe(404);
+            const query = await fetch(new URL('/mcp?q=test', f.base), { method: 'POST', keepalive: false, headers: { token: 'test' } });
+            expect(query.status).toBe(401);
+            const invalid = await fetch(f.base, { method: 'POST', keepalive: false, headers: { token: 'test' }, body: '{' });
+            expect(invalid.status).toBe(400);
+            expect(await invalid.json()).toEqual({ error: 'JSON 请求体无效' });
+            expect(calls).toBe(0);
+        } finally { await f.close(); }
+    });
+
     test.each([undefined, 'AI <browser-token>', ''])(`${runtime}: start page and concurrent token requests use only the fixed site with assistant=%j`, async assistant => {
         const seen: unknown[] = [];
         const f = await fixture(runtime, async req => {
