@@ -3,6 +3,15 @@ import { readFileSync } from "node:fs";
 const sourceUrl = "https://zentao-cli.invalid/docs/command-reference.html";
 const explorerStylePath = new URL("./src/explorer.css", import.meta.url);
 
+const referenceData = /(<script\b[^>]*\bid="reference-data"[^>]*>)([\s\S]*?)(<\/script>)/i;
+
+export function commandCoverage(source: string) {
+  const json = source.match(referenceData)?.[2];
+  if (!json) throw new Error("Missing command reference data");
+  const data = JSON.parse(json) as { modules: unknown[]; actionCount: number };
+  return { modules: data.modules.length, actions: data.actionCount };
+}
+
 function siteDocumentationLink(href: string): string {
   if (href.startsWith("#")) return href;
 
@@ -57,7 +66,7 @@ export function renderCommandExplorer(
   stylesheetLinks: string,
 ): string {
   let html = source.replace(
-    /(<script\b[^>]*\bid="reference-data"[^>]*>)([\s\S]*?)(<\/script>)/i,
+    referenceData,
     (_match, opening, json, closing) => {
       const data = JSON.parse(json) as { entries: { html: string }[] };
       for (const entry of data.entries) {

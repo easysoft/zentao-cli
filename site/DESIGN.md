@@ -32,7 +32,7 @@ rounded:
 - **接入选择**：提供 12 个客户端，默认选择 Claude Code。桌面使用左侧客户端列表、右侧指南，移动端保持选择入口和当前指南清晰可见。名称旁的 Skill / MCP 标签说明当前优先方法，不使用装饰编号。
 - **Agent 图标**：使用 lobe-icons 的对应单色 SVG，随站点主题继承颜色；选择项图标为 20px，当前指南标题图标为 30px。保留完整客户端名称，图标不重复提供辅助名称。资源保存在 `public/brand/agents/`，由指南渲染器在构建时内联，图标名称由 `src/agent-guides.ts` 统一维护。
 - **方法层次**：Claude Code、Cursor、Codex、VS Code Copilot、OpenCode、Gemini CLI、Antigravity 优先展示 Skill 安装，MCP 放在可展开的备选方法中；Claude Desktop、Cherry Studio、Windsurf / Cascade、Cline、TRAE 直接展示 MCP。每份指南包含操作步骤、验证方法、可复制的示例提问和官方文档入口。
-- **前置条件**：在选择区明确提示，先在 Agent 所在电脑全局安装 CLI、完成登录，并确认 `zentao product` 可正常查询。本地 MCP 复用本机登录，切换账号后需要重连，操作权限来自禅道账号。
+- **前置条件**：在选择区明确提示，先在 Agent 所在电脑全局安装 CLI、完成登录，并确认 `zentao product list` 可正常查询。本地 MCP 复用本机登录，切换账号后需要重连，操作权限来自禅道账号。
 - **指南来源**：`src/agent-guides.ts` 是唯一内容来源，`guide-renderer.ts` 在 Vite 开发及构建时生成静态 HTML。维护时同时核对 CLI 行为和各客户端官方文档，保留来源链接；不要在交互脚本中复制一份配置。
 - **交互**：统一各组标签页的键盘行为，当前选择、可操作焦点和面板关联必须明确；复制结果提供可见反馈，JSON 配置和表单字段保留换行。保持移动导航、无 JavaScript 时的主要内容及链接可用，遵循减少动态效果的系统偏好。
 - **验收**：检查全部客户端切换、MCP 展开、命令与提问复制，以及多行 JSON 复制后的可解析性；在桌面和移动尺寸、浅深主题下检查溢出、阅读顺序与操作目标，并用方向键和 Home/End 验证切换及焦点。构建通过用于确认站点可交付，客户端实际接入另按指南验证。

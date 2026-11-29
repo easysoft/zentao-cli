@@ -207,7 +207,7 @@
                 <p class="code-comment">Agent 可调用的命令</p>
                 <div class="terminal-command">
                   <span aria-hidden="true">$</span
-                  ><code>zentao my tasks --pick=id,name,status</code>
+                  ><code>zentao my tasks --fields=id,name,status</code>
                 </div>
                 <div class="terminal-table-wrap">
                   <table class="terminal-table">
@@ -256,8 +256,8 @@
                 <div class="terminal-command">
                   <span aria-hidden="true">$</span
                   ><code
-                    >zentao bug --product=1 --filter 'status=active'
-                    --pick=id,title,status</code
+                    >zentao bug list --product=1 --all --filter 'status=active'
+                    --fields=id,title,status</code
                   >
                 </div>
                 <div class="terminal-table-wrap">
@@ -284,7 +284,7 @@
                   </table>
                 </div>
                 <p class="terminal-result">
-                  <span data-icon="arrow-right"></span> 用 zentao bug 329
+                  <span data-icon="arrow-right"></span> 用 <code>zentao bug get 329</code>
                   继续查看详情。
                 </p>
               </div>
@@ -303,8 +303,8 @@
                 <div class="terminal-command">
                   <span aria-hidden="true">$</span
                   ><code
-                    >zentao story --product=1 --search=登录
-                    --search-fields=title --pick=id,title,status</code
+                    >zentao story list --product=1 --all --search=登录
+                    --search-fields=title --fields=id,title,status</code
                   >
                 </div>
                 <div class="terminal-table-wrap">
@@ -387,7 +387,7 @@
               <strong>接入前，先全局安装并登录 CLI。</strong
               ><span
                 >在 Agent 所在电脑运行
-                <code>zentao product</code>，确认能正常查询。</span
+                <code>zentao product list</code>，确认能正常查询。</span
               >
             </p>
             <a class="inline-link" href="#start"
@@ -429,11 +429,11 @@
             </p>
             <div class="coverage-stats">
               <div>
-                <strong>26<span>个</span></strong
+                <strong><!-- module-count --><span>个</span></strong
                 ><span>业务模块</span>
               </div>
               <div>
-                <strong>229<span>个</span></strong
+                <strong><!-- action-count --><span>个</span></strong
                 ><span>API 操作</span>
               </div>
             </div>
@@ -481,7 +481,7 @@
               <div class="output-command">
                 <span aria-hidden="true">$</span
                 ><code id="output-command"
-                  >zentao product --pick=id,name --format=json</code
+                  >zentao product list --fields=id,name --format=json</code
                 >
               </div>
               <div
@@ -491,11 +491,18 @@
                 tabindex="0"
               >
                 <pre><code>{
-  <span class="code-key">"status"</span>: <span class="code-string">"success"</span>,
+  <span class="code-key">"ok"</span>: true,
   <span class="code-key">"data"</span>: [
     { <span class="code-key">"id"</span>: <span class="code-number">1</span>, <span class="code-key">"name"</span>: <span class="code-string">"团队知识库"</span> },
     { <span class="code-key">"id"</span>: <span class="code-number">2</span>, <span class="code-key">"name"</span>: <span class="code-string">"客户服务平台"</span> }
-  ]
+  ],
+  <span class="code-key">"meta"</span>: {
+    "returned": 2, "fetched": 2, "page": 1,
+    "pageSize": 20, "total": 2, "hasMore": false,
+    "truncated": false, "processingScope": "page",
+    "totalScope": "serverBeforeLocalProcessing",
+    "resultObjectType": "product"
+  }
 }</code></pre>
               </div>
               <div
@@ -681,7 +688,7 @@
               </div>
               <div class="step-body">
                 <div class="command-line">
-                  <code id="product-command">zentao product</code
+                  <code id="product-command">zentao product list</code
                   ><button
                     class="icon-button"
                     type="button"

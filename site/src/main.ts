@@ -43,28 +43,20 @@ document
 
 function updateStartCommands(method: string) {
   const executable = method === "npx" ? "npx zentao-cli" : "zentao";
-  document.getElementById("login-command")!.textContent = `${executable} login`;
-  document.getElementById("product-command")!.textContent =
-    `${executable} product`;
-  document.querySelectorAll(".terminal-command code").forEach((code) => {
+  document.querySelectorAll("#login-command, #product-command, #output-command, .terminal-command code").forEach((code) => {
     code.textContent = code.textContent!.replace(
       /^(?:npx zentao-cli|zentao)(?= )/,
       executable,
     );
   });
-  updateOutputCommand();
 }
 
 function updateOutputCommand() {
-  const method = document.querySelector<HTMLButtonElement>(
-    '[data-install][aria-selected="true"]',
-  )!.dataset.install;
   const format = document.querySelector<HTMLButtonElement>(
     '[data-format][aria-selected="true"]',
   )!.dataset.format;
-  const executable = method === "npx" ? "npx zentao-cli" : "zentao";
-  document.getElementById("output-command")!.textContent =
-    `${executable} product --pick=id,name --format=${format === "md" ? "markdown" : "json"}`;
+  const code = document.getElementById("output-command")!;
+  code.textContent = code.textContent!.replace(/--format=\w+/, `--format=${format === "md" ? "markdown" : "json"}`);
 }
 
 document

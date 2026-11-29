@@ -5,7 +5,7 @@ import MarkdownIt, { type Token } from "markdown-it";
 import GithubSlugger from "github-slugger";
 import sanitizeHtml from "sanitize-html";
 import type { Plugin } from "vite";
-import { renderCommandExplorer } from "./command-explorer.js";
+import { commandCoverage, renderCommandExplorer } from "./command-explorer.js";
 import { loadBrand } from '../scripts/brand-config.js';
 
 const siteRoot = dirname(fileURLToPath(import.meta.url));
@@ -500,6 +500,12 @@ export function documentationPlugin(): Plugin {
           },
         },
       };
+    },
+    transformIndexHtml(html) {
+      if (!html.includes("<!-- module-count -->")) return html;
+      const counts = commandCoverage(readFileSync(explorerPath, "utf8"));
+      return html.replace("<!-- module-count -->", String(counts.modules))
+        .replace("<!-- action-count -->", String(counts.actions));
     },
     buildStart() {
       for (const document of getDocumentationSources()) {

@@ -47,7 +47,7 @@ export const agentGuides: AgentGuide[] = [
     icon: "claudecode",
     summary: "让 Claude 在理解代码的同时，读取需求、分析 Bug、跟进任务。",
     skill: {
-      command: "zentao add-skill claude-code",
+      command: "zentao skill install claude-code",
       path: "~/.claude/skills/",
       note: skillNote,
       verify: skillVerify,
@@ -75,7 +75,7 @@ export const agentGuides: AgentGuide[] = [
     icon: "cursor",
     summary: "在编辑器的 Agent 对话中，把禅道需求和问题带到代码旁。",
     skill: {
-      command: "zentao add-skill cursor",
+      command: "zentao skill install cursor",
       path: "~/.cursor/skills/",
       note: skillNote,
       verify: "重新打开 Cursor 的 Agent 会话，让它使用禅道技能查询任务。",
@@ -101,7 +101,7 @@ export const agentGuides: AgentGuide[] = [
     icon: "codex",
     summary: "让 Codex 带着禅道中的任务和需求上下文开展开发工作。",
     skill: {
-      command: "zentao add-skill codex",
+      command: "zentao skill install codex",
       path: "~/.agents/skills/",
       note: "安装到 Codex 支持的个人技能目录，包含操作技能与上手引导。",
       verify: skillVerify,
@@ -129,7 +129,7 @@ export const agentGuides: AgentGuide[] = [
     icon: "githubcopilot",
     summary: "在 Copilot 的 Agent 模式中使用禅道技能或 MCP 工具。",
     skill: {
-      command: "zentao add-skill vscode",
+      command: "zentao skill install vscode",
       path: "~/.copilot/skills/",
       note: skillNote,
       verify: "重新打开 Copilot Chat 并选择 Agent 模式，发送下面的提问。",
@@ -161,7 +161,7 @@ export const agentGuides: AgentGuide[] = [
     icon: "opencode",
     summary: "让终端中的 OpenCode 读取禅道信息，延续你的开发流程。",
     skill: {
-      command: "zentao add-skill opencode",
+      command: "zentao skill install opencode",
       path: "~/.config/opencode/skills/",
       note: skillNote,
       verify: skillVerify,
@@ -186,7 +186,7 @@ export const agentGuides: AgentGuide[] = [
     icon: "geminicli",
     summary: "在 Gemini CLI 的对话中查询禅道，也可通过 MCP 暴露项目工具。",
     skill: {
-      command: "zentao add-skill gemini",
+      command: "zentao skill install gemini",
       path: "~/.gemini/skills/",
       note: skillNote,
       verify:
@@ -219,7 +219,7 @@ export const agentGuides: AgentGuide[] = [
     icon: "antigravity",
     summary: "在 Antigravity IDE 的项目中使用禅道技能，或通过设置添加 MCP。",
     skill: {
-      command: "zentao add-skill --output .agents/skills",
+      command: "zentao skill export .agents/skills",
       path: "当前项目/.agents/skills/",
       note: "在项目根目录运行，将技能导出到 Antigravity IDE 当前支持的工作区目录。",
       verify: "重新打开该项目的 Agent 会话，让它使用 zentao-cli 技能查询禅道。",

@@ -10,7 +10,7 @@
 zentao my tasks --browse-type=assignedTo --fields=id,name,status,estimate,consumed,left --page=1 --page-size=20
 ```
 
-这条入口不用先找执行 ID。让用户挑一条感兴趣的任务，再看 `zentao task <id>`。只查了第一页时说“这一页有这些任务”，不要断言“只有这些”或“没有任务”。需要找某条或确认没有时继续翻页。
+这条入口不用先找执行 ID。让用户挑一条感兴趣的任务，再看 `zentao task get <id>`。只查了第一页时说“这一页有这些任务”，不要断言“只有这些”或“没有任务”。需要找某条或确认没有时继续翻页。
 
 如果返回 E2010，先确定用户所在执行，在旧接口支持的范围内查询：
 
@@ -49,7 +49,7 @@ zentao task finish <id> --current-consumed=<本次小时> --real-started="<YYYY-
 zentao my bugs --browse-type=assignedTo --fields=id,title,status,severity,pri --page=1 --page-size=20
 ```
 
-挑一条后读取 `zentao bug <id>`，先了解现象、重现条件和修复情况。E2010 时在用户指定产品里分页查询，再按实际 `assignedTo` 结构筛选账号：
+挑一条后读取 `zentao bug get <id>`，先了解现象、重现条件和修复情况。E2010 时在用户指定产品里分页查询，再按实际 `assignedTo` 结构筛选账号：
 
 ```bash
 zentao bug list --product=<产品ID> --browse-type=all --fields=id,title,status,severity,pri,assignedTo --page=<页码> --page-size=100 --format=json
