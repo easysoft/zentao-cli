@@ -5,6 +5,40 @@ import { registerModuleTools } from '../src/mcp/tools.js';
 import { getAllModules } from '../src/modules/helper.js';
 import { createMcpTestClient } from './mcp-helpers.js';
 
+test.each(['mcp', 'mcp serve'] as const)('%s shares one preferred password login on the first concurrent tool calls', async (entrypoint) => {
+    const paths: string[] = [];
+    const productTokens: Array<string | null> = [];
+    const mcp = await createMcpTestClient(async req => {
+        const url = new URL(req.url);
+        paths.push(url.pathname);
+        if (url.pathname.endsWith('/users/login')) {
+            expect(await req.json()).toEqual({ account: 'audit', password: 'fixture-password' });
+            return Response.json({ status: 'success', token: 'issued-token' });
+        }
+        if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '22.5' });
+        if (url.pathname.endsWith('/users')) return Response.json({ users: [{ account: 'audit' }] });
+        if (url.pathname.endsWith('/products')) {
+            productTokens.push(req.headers.get('Token'));
+            return Response.json({ products: [{ id: 1 }] });
+        }
+        return new Response(null, { status: 404 });
+    }, ['--prefer-password', '--no-input', '--transport', 'stdio'], entrypoint, {
+        ZENTAO_TOKEN: 'old-token', ZENTAO_PASSWORD: 'fixture-password',
+    });
+    try {
+        await mcp.client.listTools();
+        expect(paths).toEqual([]);
+        const list = () => mcp.client.callTool({ name: 'zentao_product', arguments: { action: 'list' } });
+        const results = await Promise.all([list(), list()]);
+        for (const result of results) expect(result.isError).not.toBe(true);
+        expect(paths.filter(path => path.endsWith('/users/login'))).toHaveLength(1);
+        expect(paths.filter(path => path === '/')).toHaveLength(1);
+        expect(productTokens).toEqual(['issued-token', 'issued-token']);
+    } finally {
+        await mcp.close();
+    }
+});
+
 test('read-only mode restricts discovery and rejects writes and unselected modules before HTTP', async () => {
     const requests: string[] = [];
     const mcp = await createMcpTestClient(req => {

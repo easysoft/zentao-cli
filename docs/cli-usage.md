@@ -34,7 +34,7 @@ zentao login --web --message "完成登录后，回到 Codex 即可继续使用�
 
 默认 `zentao login` 若打开浏览器失败且当前有交互终端，会关闭临时服务并改用终端登录；显式 `--web` 始终保留链接供手动打开。登录页面最多等待 5 分钟。
 
-完整参数 `--server <url> --user <account> --password <password>`（或 `--token <token>`）仍可直接登录，同时提供密码和 Token 时优先使用 Token。`--web` 不能与 `--no-browser`、`--use-env`、`--password` 或 `--token` 混用。非交互环境未选择浏览器且没有完整凭证时，会报错而不等待终端输入。
+完整参数 `--server <url> --user <account> --password <password>`（或 `--token <token>`）可直接登录。同时传入 `--password` 和 `--token` 时默认使用 Token，加上全局参数 `--prefer-password` 会用非空密码换取新 Token。`--web` 不能与 `--no-browser`、`--use-env`、`--password` 或 `--token` 混用。非交互环境未选择浏览器且没有完整凭证时，会报错而不等待终端输入。
 
 ### 环境变量
 
@@ -49,7 +49,9 @@ zentao login --web --message "完成登录后，回到 Codex 即可继续使用�
 * `ZENTAO_URL`：禅道服务地址
 * `ZENTAO_ACCOUNT`：用户账号
 * `ZENTAO_PASSWORD`：密码
-* `ZENTAO_TOKEN`：Token，同时提供密码时优先使用 Token
+* `ZENTAO_TOKEN`：Token
+
+两项凭据都非空时，默认使用 `ZENTAO_TOKEN`。加上 `--prefer-password` 后，本次运行使用 `ZENTAO_PASSWORD` 换取新 Token，密码登录失败就返回认证错误。密码为空或未设置时仍使用已有 Token。
 
 ### 账户切换
 
@@ -141,6 +143,7 @@ $ ZENTAO_CONFIG_FILE=~/work/zt.json zentao product list
 ```bash
 zentao mcp
 zentao mcp --transport stdio
+zentao --prefer-password --no-input mcp --transport stdio
 zentao --config ./zentao.json mcp --read-only --modules product,story,task,bug
 ```
 

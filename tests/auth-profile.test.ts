@@ -97,11 +97,12 @@ describe('Profile authentication resolution', () => {
         const configFile = join(tempDir, 'config.json');
         const original = readFileSync(configFile, 'utf8');
         const selected = { ...mockProfile, account: 'selected-user' };
-        process.env.ZENTAO_URL = 'https://environment.example.com';
+        process.env.ZENTAO_URL = 'http://127.0.0.1:1';
         process.env.ZENTAO_ACCOUNT = 'environment-user';
         process.env.ZENTAO_TOKEN = 'environment-token';
+        process.env.ZENTAO_PASSWORD = 'environment-password';
 
-        const { profile } = await ensureAuth({ profile: selected });
+        const { profile } = await ensureAuth({ profile: selected, preferPassword: true });
 
         expect(profile).toEqual({ ...mockProfile, account: 'selected-user' });
         expect(selected.lastUsedTime).toBe(mockProfile.lastUsedTime);
@@ -153,7 +154,16 @@ describe('Profile authentication resolution', () => {
         expect(existsSync(join(tempDir, 'config.json'))).toBe(false);
     });
 
-    test.each(['token', 'password'])('business CLI uses environment %s despite invalid local config', async (credential) => {
+    test.each([
+        [false, 'test-password', 'env-token', 'env-token'],
+        [true, 'test-password', 'expired-token', 'login-token'],
+        [false, 'test-password', '', 'login-token'],
+        [true, 'test-password', '', 'login-token'],
+        [false, '', 'env-token', 'env-token'],
+        [true, '', 'env-token', 'env-token'],
+        [true, undefined, 'env-token', 'env-token'],
+        [true, 'wrong-password', 'env-token', null],
+    ] as const)('business CLI selects environment credentials with preferPassword=%p, password=%p, token=%p', async (preferPassword, password, token, expectedToken) => {
         const configFile = join(tempDir, 'config.json');
         const original = '{ invalid local config';
         writeFileSync(configFile, original);
@@ -166,12 +176,16 @@ describe('Profile authentication resolution', () => {
                 if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '22.5' });
                 if (url.pathname === '/api.php/v2/users/login') {
                     logins++;
-                    expect(await request.json()).toEqual({ account: 'env-user', password: 'test-password' });
+                    const body = await request.json();
+                    expect(body.account).toBe('env-user');
+                    if (body.password !== 'test-password') return new Response(null, { status: 401 });
                     return Response.json({ status: 'success', token: 'login-token' });
                 }
                 if (url.pathname === '/api.php/v2/users') return Response.json({ users: [{ account: 'env-user' }] });
                 if (url.pathname === '/api.php/v2/products') {
-                    productTokens.push(request.headers.get('Token'));
+                    const received = request.headers.get('Token');
+                    productTokens.push(received);
+                    if (received !== 'env-token' && received !== 'login-token') return new Response(null, { status: 401 });
                     return Response.json({ products: [{ id: 1, name: 'Test Product' }] });
                 }
                 return new Response('Not found', { status: 404 });
@@ -180,24 +194,31 @@ describe('Profile authentication resolution', () => {
 
         try {
             const child = Bun.spawn({
-                cmd: [process.execPath, '--no-env-file', 'src/index.ts', '--config', configFile, '--format=json', 'product', 'list'],
+                cmd: [process.execPath, '--no-env-file', 'src/index.ts', '--config', configFile, '--format=json',
+                    ...(preferPassword ? ['--prefer-password'] : []), 'product', 'list'],
                 env: {
                     ...process.env,
                     ZENTAO_URL: server.url.toString(),
                     ZENTAO_ACCOUNT: 'env-user',
-                    ZENTAO_TOKEN: credential === 'token' ? 'env-token' : '',
-                    ZENTAO_PASSWORD: 'test-password',
+                    ZENTAO_TOKEN: token,
+                    ...(password === undefined ? {} : { ZENTAO_PASSWORD: password }),
                 },
                 stdin: 'ignore', stdout: 'pipe', stderr: 'pipe',
             });
             const [stdout, stderr, exitCode] = await Promise.all([
                 new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited,
             ]);
-            expect(stderr).toBe('');
-            expect(exitCode).toBe(0);
-            expect(JSON.parse(stdout).data).toEqual([{ id: 1, name: 'Test Product' }]);
-            expect(productTokens).toEqual([credential === 'token' ? 'env-token' : 'login-token']);
-            expect(logins).toBe(credential === 'token' ? 0 : 1);
+            if (expectedToken === null) {
+                expect(exitCode).toBe(1);
+                expect(JSON.parse(stderr).error.code).toBe('1004');
+                expect(productTokens).toEqual([]);
+            } else {
+                expect(exitCode, stderr).toBe(0);
+                expect(stderr).toBe('');
+                expect(JSON.parse(stdout).data).toEqual([{ id: 1, name: 'Test Product' }]);
+                expect(productTokens).toEqual([expectedToken]);
+            }
+            expect(logins).toBe(expectedToken === 'env-token' ? 0 : 1);
             expect(readFileSync(configFile, 'utf8')).toBe(original);
         } finally {
             server.stop(true);

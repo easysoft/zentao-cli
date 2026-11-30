@@ -22,6 +22,7 @@ export function createProgram(): Command {
         .helpOption('-h, --help', '显示命令帮助')
         .addOption(new Option('--format <format>', '输出格式').choices(OUTPUT_FORMATS))
         .option('--profile <key>', '仅本次命令选择账号（优先于环境凭据）')
+        .option('--prefer-password', '同时提供密码和 Token 时，本次优先用密码获取新 Token')
         .option('--assistant <value>', '本次操作来源标记；空字符串关闭标记', validateAssistant)
         .option('--config <file>', brandText('配置文件路径（也支持 ZENTAO_CONFIG_FILE）'))
         .option('--no-input', '禁止浏览器、输入提示和选择菜单')

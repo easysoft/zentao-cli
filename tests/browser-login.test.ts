@@ -374,6 +374,21 @@ describe('CLI login mode selection', () => {
         }
     });
 
+    test.each(['explicit', 'environment'])('login saves the selected token when both %s credentials are supplied', async (source) => {
+        const server = mockZentao();
+        const providedToken = 'provided-token';
+        const args = source === 'explicit'
+            ? ['login', '--server', server, '--user', 'admin', '--password', password, '--token', providedToken]
+            : ['auth', 'login', '--use-env'];
+        const env = source === 'environment'
+            ? { ZENTAO_URL: server, ZENTAO_ACCOUNT: 'admin', ZENTAO_PASSWORD: password, ZENTAO_TOKEN: providedToken } : undefined;
+        for (const preferPassword of [false, true]) {
+            const result = await runCli([...(preferPassword ? ['--prefer-password'] : []), ...args], env);
+            expect(result.exitCode, result.stderr).toBe(0);
+            expect(JSON.parse(readFileSync(configFile, 'utf8')).profiles[0].token).toBe(preferPassword ? token : providedToken);
+        }
+    });
+
     test('root login selects the account while auth login only saves it unless requested', async () => {
         const server = mockZentao();
         for (const command of [['auth', 'login'], ['auth', 'login', '--select'], ['login']]) {

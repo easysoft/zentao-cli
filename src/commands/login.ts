@@ -1,6 +1,6 @@
 import { brandText } from '../brand.js';
 import { Command } from 'commander';
-import { login, getEnvCredentials, verifyToken } from '../auth/login.js';
+import { login, getEnvCredentials, selectCredential, verifyToken, type EnvCredentials } from '../auth/login.js';
 import { promptLogin } from '../auth/prompt.js';
 import { saveProfile, profileKey, setCurrentProfile, buildProfile, normalizeServerUrl } from '../config/store.js';
 import { ZentaoError } from '../errors.js';
@@ -67,51 +67,31 @@ export function registerLoginCommand(program: Command): void {
                     return;
                 }
             }
-            let server: string;
-            let account: string;
-            let password: string;
-            let token: string;
-
+            let credentials: EnvCredentials;
             if (opts.useEnv) {
-                const env = getEnvCredentials();
-                if (!env.url || !env.account || (!env.password && !env.token)) {
-                    throw new ZentaoError('E1001');
-                }
-                server = env.url;
-                account = env.account;
-                password = env.password ?? '';
-                token = env.token ?? '';
+                credentials = getEnvCredentials();
             } else if (fullCredentials) {
-                server = opts.server;
-                account = opts.user;
-                password = opts.password ?? '';
-                token = opts.token ?? '';
+                credentials = { url: opts.server, account: opts.user, password: opts.password, token: opts.token };
             } else {
                 if (!process.stdin.isTTY) throw new ZentaoError('E1006');
-                const prompted = await promptLogin();
-                server = prompted.url;
-                account = prompted.account;
-                password = prompted.password;
-                token = prompted.token;
+                credentials = await promptLogin();
             }
 
-            if (!server || !account || (!password && !token)) {
-                throw new ZentaoError('E1001');
-            }
-
-            server = normalizeServerUrl(server);
+            const { url, account } = credentials;
+            if (!url || !account) throw new ZentaoError('E1001');
+            const credential = selectCredential(credentials, globalOpts.preferPassword);
+            const server = normalizeServerUrl(url);
             let profile: Profile;
-            if (token) {
-                // 检查 token 是否有效
-                const client = createClient(server, token, {
+            if (credential.type === 'token') {
+                const client = createClient(server, credential.value, {
                     actionAssistant,
                     insecure: globalOpts.insecure,
                     timeout: globalOpts.timeout,
                 });
                 const { serverConfig, user } = await verifyToken(withRequestSignal(client, commandSignal()), account);
-                profile = buildProfile(server, account, token, serverConfig, user);
+                profile = buildProfile(server, account, credential.value, serverConfig, user);
             } else {
-                const result = await login(server, account, password, {
+                const result = await login(server, account, credential.value, {
                     actionAssistant,
                     insecure: globalOpts.insecure,
                     timeout: globalOpts.timeout,

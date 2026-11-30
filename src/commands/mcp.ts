@@ -71,7 +71,7 @@ async function runMcpCommand(options: McpCommandOptions, globalOpts: GlobalOptio
                 throw new ZentaoError('E2009', { option: `--${option}`, reason: '仅适用于 --transport http' });
             }
         }
-        await startMcpServer(toolOptions);
+        await startMcpServer({ ...toolOptions, preferPassword: globalOpts.preferPassword });
         return;
     }
 

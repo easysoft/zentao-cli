@@ -3,7 +3,7 @@ import { ZentaoClient, createClient, withRequestSignal } from '../api/index.js';
 import { ZentaoError } from '../errors.js';
 import { getCurrentProfile, getProfileConfig, buildProfile, normalizeServerUrl, findProfileByKey } from '../config/store.js';
 import { commandSignal } from '../utils/lifecycle.js';
-import { login, getEnvCredentials } from './login.js';
+import { login, getEnvCredentials, selectCredential } from './login.js';
 import { resolveAssistant, type AssistantSource } from '../api/assistant.js';
 
 /** 已通过鉴权后的运行时上下文，供命令层发起 API 调用 */
@@ -49,7 +49,7 @@ export function resolveAuthSource(profile?: Profile | string) {
 }
 
 /** Resolve credentials first; only environment password authentication requires a login request. */
-export async function ensureAuth(options?: { insecure?: boolean; timeout?: number; profile?: Profile | string; signal?: AbortSignal; assistant?: string; assistantSource?: AssistantSource },
+export async function ensureAuth(options?: { insecure?: boolean; timeout?: number; profile?: Profile | string; preferPassword?: boolean; signal?: AbortSignal; assistant?: string; assistantSource?: AssistantSource },
     source?: ReturnType<typeof resolveAuthSource>): Promise<AuthContext> {
     const signal = options?.signal ?? commandSignal();
     if (signal?.aborted) throw new ZentaoError('E5003');
@@ -61,15 +61,16 @@ export async function ensureAuth(options?: { insecure?: boolean; timeout?: numbe
         actionAssistant: resolveAssistant(options?.assistant, config?.autoAssistant, options?.assistantSource),
     };
     if (auth.source === 'environment') {
-        const { server, account, token, password } = auth;
-        if (token) {
+        const { server, account } = auth;
+        const credential = selectCredential(auth, options?.preferPassword);
+        if (credential.type === 'token') {
             return {
-                client: withRequestSignal(createClient(server, token, clientOpts), signal),
-                profile: buildProfile(server, account, token),
+                client: withRequestSignal(createClient(server, credential.value, clientOpts), signal),
+                profile: buildProfile(server, account, credential.value),
             };
         }
 
-        const result = await login(server, account, password!, { ...clientOpts, signal });
+        const result = await login(server, account, credential.value, { ...clientOpts, signal });
         return {
             client: withRequestSignal(result.client, signal),
             profile: buildProfile(server, account, result.token, result.serverConfig, result.user),

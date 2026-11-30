@@ -8,7 +8,7 @@ import { getEnvCredentials } from '../auth/login.js';
 import { ZentaoError } from '../errors.js';
 import { registerModuleTools, type McpToolOptions } from './tools.js';
 import { getCliVersion } from '../utils/version.js';
-import type { UserConfig } from '../types/index.js';
+import type { GlobalOptions, UserConfig } from '../types/index.js';
 import type { ZentaoClient } from '../api/index.js';
 import { resolveAssistant } from '../api/assistant.js';
 import { bindPageLinks, registerLinkTool, type PageLinkHandler } from './link-tool.js';
@@ -35,7 +35,9 @@ function toMcpContext({ client, profile }: AuthContext): McpAuthContext {
     };
 }
 
-export function createAuthProvider(options?: { insecure?: boolean; timeout?: number; profile?: string; assistant?: string }): AuthProvider {
+type StdioAuthOptions = Pick<GlobalOptions, 'insecure' | 'timeout' | 'profile' | 'assistant' | 'preferPassword'>;
+
+export function createAuthProvider(options?: StdioAuthOptions): AuthProvider {
     resolveAssistant(options?.assistant, true, 'stdio');
     const authOptions = { ...options, assistantSource: 'stdio' as const };
     let context: Promise<AuthContext> | undefined;
@@ -119,7 +121,7 @@ export function createMcpServer(auth: AuthProvider, options?: McpToolOptions): M
     return server;
 }
 
-export async function startMcpServer(options?: McpToolOptions & { insecure?: boolean; timeout?: number; profile?: string }): Promise<void> {
+export async function startMcpServer(options?: McpToolOptions & StdioAuthOptions): Promise<void> {
     const server = createMcpServer(createAuthProvider(options), options);
     const transport = new StdioServerTransport();
     await server.connect(transport);

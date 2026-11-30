@@ -20,6 +20,13 @@ export interface EnvCredentials {
     token?: string;
 }
 
+/** Choose between credentials supplied by the same source. */
+export function selectCredential({ password, token }: Pick<EnvCredentials, 'password' | 'token'>, preferPassword = false) {
+    if (password && (preferPassword || !token)) return { type: 'password' as const, value: password };
+    if (token) return { type: 'token' as const, value: token };
+    throw new ZentaoError('E1001');
+}
+
 /** Authenticate with a password and retrieve the current user's profile. */
 export async function login(
     serverUrl: string,

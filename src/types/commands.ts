@@ -5,6 +5,7 @@ export interface GlobalOptions {
     /** Runtime operation attribution; an empty string disables the header. */
     assistant?: string;
     profile?: string;
+    preferPassword?: boolean;
     input?: boolean;
     quiet?: boolean;
     color?: 'auto' | 'always' | 'never';

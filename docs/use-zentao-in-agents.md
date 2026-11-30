@@ -97,7 +97,7 @@ zentao auth status --format=json
 
 ### 方式一：由运行环境注入凭据
 
-让 Agent 启动器或 CI 的 Secret 配置注入 `ZENTAO_URL`、`ZENTAO_ACCOUNT` 和 `ZENTAO_TOKEN`；也可用 `ZENTAO_PASSWORD` 代替 Token，同时存在时优先 Token。不要让 Agent 打印环境变量、读取凭据文件，或把真实 Token 写入聊天、命令参数与仓库。
+让 Agent 启动器或 CI 的 Secret 配置注入 `ZENTAO_URL`、`ZENTAO_ACCOUNT`，以及 `ZENTAO_TOKEN` 或 `ZENTAO_PASSWORD`。两项凭据都非空时默认使用 Token，添加 `--prefer-password` 可在本次运行中用密码换取新 Token。不要让 Agent 打印环境变量、读取凭据文件，或把真实 Token 写入聊天、命令参数与仓库。
 
 ```sh
 # 完整凭据已由运行环境注入
@@ -105,7 +105,7 @@ zentao auth status --format=json
 zentao product list --fields=id,name --page=1 --page-size=5 --format=json
 ```
 
-这种方式不读取或写入本地 Profile，不继承本地账号的配置。需要调整超时等参数时，显式使用 `--timeout` 等命令选项。环境密码仅在业务请求的认证过程中换取 Token，诊断命令不会登录。
+这种方式不读取或写入本地 Profile，不继承本地账号的配置。需要调整超时等参数时，显式使用 `--timeout` 等命令选项。使用环境密码时，业务请求和 `auth status --verify` 会先用密码换取 Token。
 
 ### 方式二：只读挂载已有配置
 

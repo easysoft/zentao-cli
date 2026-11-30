@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { resolveAuthSource, ensureAuth } from '../auth/flow.js';
+import { selectCredential } from '../auth/login.js';
 import { verifySession } from '../auth/session.js';
 import { getConfigPath } from '../config/store.js';
 import { emitResult } from '../utils/output.js';
@@ -13,7 +14,7 @@ export function registerAuthStatusCommand(program: Command): void {
                 await verifySession(context.client, context.profile);
             }
             emitResult({ source: auth.source, server: auth.server, account: auth.account,
-                credentialType: auth.token ? 'token' : 'password', configFile: auth.source === 'profile' ? getConfigPath() : null,
+                credentialType: selectCredential(auth, options.preferPassword).type, configFile: auth.source === 'profile' ? getConfigPath() : null,
                 verified: Boolean(options.verify) }, options);
         });
 }

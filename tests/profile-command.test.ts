@@ -80,6 +80,40 @@ describe('auth status and profile isolation', () => {
         expect(statSync(configFile).mtimeMs).toBe(before.mtimeMs);
     });
 
+    test('password preference stays offline until verification and verifies with the issued token', async () => {
+        const paths: string[] = [];
+        const server = Bun.serve({
+            hostname: '127.0.0.1', port: 0,
+            fetch(request) {
+                const url = new URL(request.url);
+                paths.push(url.pathname);
+                if (url.pathname.endsWith('/users/login')) return Response.json({ status: 'success', token: 'issued-token' });
+                if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '22.5' });
+                expect(request.headers.get('Token')).toBe('issued-token');
+                if (url.pathname.endsWith('/users')) return Response.json({ users: [{ account: 'env-user' }] });
+                if (url.pathname === '/api.php/v1/user') return Response.json({ profile: { account: 'env-user' } });
+                return new Response(null, { status: 404 });
+            },
+        });
+        try {
+            const args = ['--prefer-password', 'auth', 'status', '--format=json'];
+            const env = { ZENTAO_URL: server.url.origin, ZENTAO_ACCOUNT: 'env-user', ZENTAO_PASSWORD: 'password', ZENTAO_TOKEN: 'old-token' };
+            const offline = await runProfile(args, env);
+            expect(offline.exitCode, offline.stderr).toBe(0);
+            expect(JSON.parse(offline.stdout).data).toMatchObject({ credentialType: 'password', verified: false });
+            const explicit = await runProfile([...args, '--profile', mockProfile.account], env);
+            expect(explicit.exitCode, explicit.stderr).toBe(0);
+            expect(JSON.parse(explicit.stdout).data).toMatchObject({ source: 'profile', credentialType: 'token', account: mockProfile.account });
+            expect(paths).toEqual([]);
+            const online = await runProfile([...args, '--verify'], env);
+            expect(online.exitCode, online.stderr).toBe(0);
+            expect(JSON.parse(online.stdout).data).toMatchObject({ credentialType: 'password', verified: true });
+            expect(paths).toEqual(['/api.php/v2/users/login', '/', '/api.php/v2/users', '/api.php/v1/user']);
+        } finally {
+            server.stop(true);
+        }
+    });
+
     test('rejects combining inspection and account switching without changing config', async () => {
         const original = readFileSync(configFile, 'utf8');
         const result = await runProfile(['auth', 'status', mockProfile.account, '--format=json']);
