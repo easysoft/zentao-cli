@@ -11,6 +11,8 @@ import schema from '../connectors/workbuddy/token-schema.json';
 import emptyConfig from '../connectors/workbuddy/empty-config.json';
 import pkg from '../package.json';
 
+const npxArgs = ['--yes', '--ignore-scripts', `zentao-cli@${pkg.version}`];
+
 export function verifyWorkbuddyConfiguration(configuration = mcp): void {
     assert.equal(meta.type, 'mcp');
     assert.equal(meta.auth_mode, 'token');
@@ -19,7 +21,8 @@ export function verifyWorkbuddyConfiguration(configuration = mcp): void {
     const server = Object.values(configuration.mcpServers)[0];
     assert.equal(server.type, 'stdio');
     assert.equal(server.command, 'npx');
-    assert.deepEqual(server.args.slice(0, 2), ['--yes', `zentao-cli@${pkg.version}`]);
+    assert.deepEqual(server.args.slice(0, npxArgs.length), npxArgs);
+    assert.ok(server.args.slice(npxArgs.length).includes('--prefer-password'), 'Pass --prefer-password to the CLI');
     assert.deepEqual(server.runtime, { type: 'node', version: '22' });
     assert.ok(server.args.includes('--no-input'));
     assert.ok(server.args.includes('--config'));
@@ -50,7 +53,8 @@ export function workbuddyEnvironment(values: Record<string, string>): Record<str
 
 /** Expand the plugin root as WorkBuddy does, replacing only the npm launcher with its installed entry. */
 export function workbuddyArguments(entry: string, pluginRoot: string): string[] {
-    return [entry, ...Object.values(mcp.mcpServers)[0].args.slice(2).map(argument => argument.replaceAll('${PLUGIN_ROOT}', pluginRoot))];
+    const cliArgs = Object.values(mcp.mcpServers)[0].args.slice(npxArgs.length);
+    return [entry, ...cliArgs.map(argument => argument.replaceAll('${PLUGIN_ROOT}', pluginRoot))];
 }
 
 /** Exercise real stdio processes against a local API fixture; never use saved credentials. */
@@ -99,11 +103,11 @@ export async function verifyWorkbuddyLifecycle(executable: string, entry: string
         },
     });
 
-    async function connect(values: Record<string, string> = {}) {
+    async function connect(values: Record<string, string> = {}, cwd = pluginRoot) {
         const start = performance.now();
         const client = new Client({ name: 'workbuddy-validation', version: '1.0.0' });
         const transport = new StdioClientTransport({
-            command: executable, args: workbuddyArguments(entry, pluginRoot), cwd: directory, stderr: 'pipe',
+            command: executable, args: workbuddyArguments(entry, pluginRoot), cwd, stderr: 'pipe',
             env: { ...process.env, ...workbuddyEnvironment({ ZENTAO_URL: server.url.toString(), ZENTAO_ACCOUNT: 'review', ...values }),
                 ZENTAO_CONFIG_FILE: unrelated },
         });
@@ -126,6 +130,7 @@ export async function verifyWorkbuddyLifecycle(executable: string, entry: string
         };
         active.add(connection);
         await client.connect(transport);
+        assert.equal(client.getServerVersion()?.version, pkg.version);
         durations.connect = Math.max(durations.connect ?? 0, Math.round(performance.now() - start));
         return connection;
     }
@@ -153,13 +158,13 @@ export async function verifyWorkbuddyLifecycle(executable: string, entry: string
         await blank.close();
         checks.push('portable-config-path', 'empty-form-no-profile-fallback');
 
-        const authenticated = await connect({ ZENTAO_PASSWORD: password });
+        const authenticated = await connect({ ZENTAO_PASSWORD: password, ZENTAO_TOKEN: 'fixture-direct-token' });
         const started = performance.now();
         for (const result of await Promise.all([authenticated.call(), authenticated.call()])) success(result);
         success(await authenticated.call());
         durations.passwordQueries = Math.round(performance.now() - started);
         assert.deepEqual(counts, { login: 1, config: 1, products: 3 }, 'Reuse one login and server configuration across requests');
-        checks.push('password-login', 'concurrent-login-sharing', 'cached-authentication');
+        checks.push('password-precedence', 'concurrent-login-sharing', 'cached-authentication');
 
         tokens.delete('fixture-login-token-1');
         failure(await authenticated.call(), 'E1004');
@@ -169,19 +174,21 @@ export async function verifyWorkbuddyLifecycle(executable: string, entry: string
         success(await reconnected.call());
         assert.equal(counts.login, 2);
         await reconnected.close();
-        checks.push('expired-session', 'password-reconnect');
+        checks.push('expired-session', 'password-login', 'password-reconnect');
 
         const direct = await connect({ ZENTAO_TOKEN: 'fixture-direct-token' });
         success(await direct.call());
-        await direct.close();
-        const both = await connect({ ZENTAO_PASSWORD: 'wrong-password', ZENTAO_TOKEN: 'fixture-direct-token' });
-        success(await both.call());
         assert.equal(counts.login, 2, 'Token authentication must not attempt password login');
         tokens.delete('fixture-direct-token');
-        failure(await both.call(), 'E1004');
-        assert.equal(counts.login, 2, 'Expired Tokens must not silently fall back to a password');
-        await both.close();
-        checks.push('direct-token', 'token-precedence', 'expired-token-no-fallback');
+        failure(await direct.call(), 'E1004');
+        await direct.close();
+        checks.push('direct-token', 'expired-direct-token');
+
+        const fromParent = await connect({ ZENTAO_PASSWORD: password, ZENTAO_TOKEN: 'fixture-direct-token' }, directory);
+        success(await fromParent.call());
+        assert.equal(counts.login, 3, 'A password must obtain a new Token even when the supplied Token has expired');
+        await fromParent.close();
+        checks.push('password-with-expired-token', 'password-login-from-parent-directory');
 
         tokens.add('fixture-replacement-token');
         const replaced = await connect({ ZENTAO_TOKEN: 'fixture-replacement-token' });
@@ -189,13 +196,14 @@ export async function verifyWorkbuddyLifecycle(executable: string, entry: string
         await replaced.close();
         checks.push('token-reconnect');
 
-        const wrong = await connect({ ZENTAO_PASSWORD: 'wrong-password' });
+        const wrong = await connect({ ZENTAO_PASSWORD: 'wrong-password', ZENTAO_TOKEN: 'fixture-replacement-token' });
         failure(await wrong.call(), 'E1004');
+        assert.equal(counts.login, 4, 'A rejected password must not fall back to a valid supplied Token');
         await wrong.close();
         const corrected = await connect({ ZENTAO_PASSWORD: password });
         success(await corrected.call());
         await corrected.close();
-        checks.push('invalid-password', 'corrected-password');
+        checks.push('invalid-password-with-valid-token', 'corrected-password');
 
         const loginCount = counts.login;
         for (const key of ['ZENTAO_URL', 'ZENTAO_ACCOUNT']) {

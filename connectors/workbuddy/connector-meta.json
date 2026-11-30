@@ -8,7 +8,7 @@
   "source": "zentao-mcp",
   "type": "mcp",
   "auth_mode": "token",
-  "version": "0.4.4",
+  "version": "0.5.1",
   "minWorkbuddyVersion": "5.0.0",
   "examples_zh": [
     "查看分配给我的任务和 Bug，按优先级整理待办。",

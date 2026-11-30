@@ -5,7 +5,9 @@
       "command": "npx",
       "args": [
         "--yes",
+        "--ignore-scripts",
         "zentao-cli@0.5.1",
+        "--prefer-password",
         "--config",
         "${PLUGIN_ROOT}/empty-config.json",
         "--no-input",

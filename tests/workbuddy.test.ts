@@ -19,6 +19,10 @@ test('WorkBuddy stdio authenticates, reuses sessions, isolates credentials and r
     const report = await verifyWorkbuddyLifecycle(process.execPath, resolve('src/index.ts'));
     expect(report.transport).toBe('stdio');
     expect(report.checks).toContain('password-login');
+    expect(report.checks).toContain('password-precedence');
+    expect(report.checks).toContain('password-with-expired-token');
+    expect(report.checks).toContain('invalid-password-with-valid-token');
+    expect(report.checks).toContain('password-login-from-parent-directory');
     expect(report.checks).toContain('direct-token');
     expect(report.checks).toContain('config-isolation');
     expect(report.checks).toContain('portable-config-path');
