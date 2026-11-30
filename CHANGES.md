@@ -1,5 +1,35 @@
 # Changes
 
+## 0.5.1
+
+### ✨ 新特性 (Feat)
+
+- 新增全局选项 `--prefer-password`。CLI 和 stdio MCP 同时收到同一来源的密码和 Token 时，可在本次运行中用密码换取新 Token。默认仍优先使用 Token。
+
+### 🐛 修复 (Fix)
+
+- `zentao config set` 在写入前拒绝超出安全整数范围的超时值和无效的分页大小，避免保存后无法读取配置。
+- 在 Bun 下输出 Markdown 格式的对象详情时，遵循命令实际解析到的 `--color` 设置。
+- 多个品牌并行构建文档站点时，各自使用独立的临时目录，避免混用品牌资源。
+
+### 🚀 优化与重构 (Refactor)
+
+- 大列表按行合并，终端表格逐行计算列宽，避免大页查询和表格输出触发参数个数上限。批量操作按对象 ID 匹配结果，再按输入顺序输出 JSON，减少大批次的重复查找。
+- `profile list` 和 `profile show` 仅读取一次账号配置。CLI 与 MCP 共用动作参数的别名和校验规则，Node 与 Bun 共用 HTTP MCP 的路由判定。
+
+### ✅ 测试 (Test)
+
+- 补充 15 万行列表和表格、批量操作失败、多站点同名账号、密码优先登录，以及 Node 与 Bun 的 HTTP MCP 路由回归测试。
+
+### 📝 文档 (Docs)
+
+- 修正官网命令、技能安装示例和 JSON 输出样例，模块与动作数量改为从命令参考生成。新增架构地图和模块职责说明。
+
+### 🤸 技能更新（Skill）
+
+- **zentao-cli** 补充自动化环境中 `--prefer-password` 的凭据选择规则。
+- **zentao-tour** 将开发角色指引中的详情查询修正为 `zentao task get <id>` 和 `zentao bug get <id>`。
+
 ## 0.5.0
 
 ### ✨ 新特性 (Feat)
