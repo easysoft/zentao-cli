@@ -1,6 +1,6 @@
 # 禅道MCP 连接器（WorkBuddy）
 
-接入方式为 **stdio MCP + 原生凭证表单**，连接器版本 `0.5.1`，最低 WorkBuddy 版本 `5.0.0`。WorkBuddy 通过托管的 Node.js 22 运行 `npx --yes --ignore-scripts zentao-cli@0.5.1`，并向 CLI 传入全局参数 `--prefer-password`。
+接入方式为 **stdio MCP + 原生凭证表单**，连接器版本 `0.5.1`，最低 WorkBuddy 版本 `5.0.0`。WorkBuddy 通过托管的 Node.js 22 运行 `npx --yes --ignore-scripts zentao-cli@0.5.2`，并向 CLI 传入全局参数 `--prefer-password`。
 
 规范依据：[WorkBuddy 连接器文档](https://open.workbuddy.cn/docs/connector)。
 
@@ -37,7 +37,7 @@ fnm exec --using=22 bun run build:workbuddy --local
 fnm exec --using=22 bun run build:workbuddy
 ```
 
-`--local` 输出 `release/workbuddy-preview/zentao-cli-0.5.1.tgz`、资源预览目录 `zentao-mcp/` 和 `validation.json`，不生成提交 ZIP。正式构建必须从 npm 安装 `mcp.json` 声明的精确版本，验证实际入口的 MCP 能力和认证行为后才打包；本地预览通过不能替代发布包验证。
+`--local` 输出 `release/workbuddy-preview/zentao-cli-0.5.2.tgz`、资源预览目录 `zentao-mcp/` 和 `validation.json`，不生成提交 ZIP。正式构建必须从 npm 安装 `mcp.json` 声明的精确版本，验证实际入口的 MCP 能力和认证行为后才打包；本地预览通过不能替代发布包验证。
 
 连接器 `source` 和 MCP Server 标识均为 `zentao-mcp`。正式输出路径为 `release/workbuddy/zentao-mcp-workbuddy-0.5.1.zip`。
 

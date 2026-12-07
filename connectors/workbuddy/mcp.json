@@ -6,7 +6,7 @@
       "args": [
         "--yes",
         "--ignore-scripts",
-        "zentao-cli@0.5.1",
+        "zentao-cli@0.5.2",
         "--prefer-password",
         "--config",
         "${PLUGIN_ROOT}/empty-config.json",
