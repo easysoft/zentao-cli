@@ -87,6 +87,8 @@ Agent 发起 API 操作时，通过全局 `--assistant` 标注自身，例如 `z
 
 写操作按用户授权执行，必要字段不足时只补问影响操作的信息。批量对象用 `--ids`，删除必须显式 `--yes`；部分失败分开报告成功、失败和跳过项，不能整体盲目重试。超时写入先查询是否生效。见 [写入规则](references/writes.md)。
 
+创建产品时，部分站点要求填写 `workflowGroup`。SDK 0.9.6 起支持此字段，工具版本不明时先核对创建帮助。已有本站选定的产品流程 ID 时直接使用，已知本站无需流程且用户未指定时可省略。其他情况在首次提交前查询 `workflowgroup/productOptions`。[产品流程选择与传参](references/writes.md#创建产品时选择流程)
+
 安装技能使用 `zentao skill install codex`；导出使用 `zentao skill export ./exported-skills`。MCP 安装为 `zentao mcp install codex`，服务为 `zentao mcp serve`。
 
 ## 错误处理

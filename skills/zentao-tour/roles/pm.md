@@ -10,10 +10,12 @@
 zentao product list --fields=id,name --page=1 --page-size=10
 ```
 
-只想聊点子时先聊，无需建产品。用户没有想法，可给桌面便签、内部表单等两三个贴近背景的例子。名称与简介可从用户原话整理；明确要创建后再执行：
+只想聊点子时先聊，无需建产品。用户没有想法，可给桌面便签、内部表单等两三个贴近背景的例子。名称与简介可从用户原话整理。
+
+用户明确要创建时，使用本站已选定的产品流程 ID，或先用 `zentao workflowgroup product-options --format=json` 查询。已知本站无需流程且用户未指定时，可省略下例的 `--workflow-group`。[产品流程选择与传参](../../zentao-cli/references/writes.md#创建产品时选择流程)
 
 ```bash
-zentao product create --name="<名称>" --desc="<简介>"
+zentao product create --name="<名称>" --desc="<简介>" --workflow-group="<产品流程ID>"
 ```
 
 拿到实际产品 ID 后再引用，不能用示例 ID 代替。开场点路可以是一句“先把要解决的问题说清楚，再记成两三条需求，最后选出第一版的范围”。

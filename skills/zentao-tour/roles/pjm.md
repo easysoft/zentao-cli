@@ -21,11 +21,11 @@ zentao execution list --browse-type=all --filter='project=<项目ID>' --fields=i
 
 说明项目名称、起止日期、管理方式和关联产品。`scrum` 是敏捷项目示例，不替用户已有的瀑布或看板项目改模型。数组字段用 JSON；这两个创建动作的 `products` 声明为字符串数组，下文 `"12"` 是示例产品 ID，必须替换为实际选定产品。
 
-```bash
-zentao project create --name="<项目名称>" --model=scrum --begin=<YYYY-MM-DD> --end=<YYYY-MM-DD> --workflow-group=0 --data '{"products":["12"]}'
-```
+当前 CLI 的 `project create` 要求填写 `workflowGroup`。付费版尚未确定项目流程时，用 `zentao workflowgroup list --browse-type=normal --filter='exclusive=0' --fields=id,name,projectModel,projectType --format=json` 查询已启用的非专属项目流程，选取与项目模型和类型匹配的 ID。站点不支持该查询时，使用已在本站核实的项目流程 ID。开源版未启用项目流程时填 `0`。
 
-当前 CLI 将 `workflowGroup` 定义为必填：开源版示例用 `0`；付费版应使用实际项目流程 ID，不照抄 `0`。服务器支持时可用 `zentao workflow --help`、`zentao workflow` 查看流程；不支持时使用用户提供或界面中核实的配置，不能编造 ID。
+```bash
+zentao project create --name="<项目名称>" --model=scrum --begin=<YYYY-MM-DD> --end=<YYYY-MM-DD> --workflow-group="<项目流程ID>" --data '{"products":["12"]}'
+```
 
 拿到真实项目 ID 后，创建迭代：
 
