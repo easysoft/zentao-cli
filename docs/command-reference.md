@@ -100,7 +100,7 @@ MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST
 
 ## 覆盖范围
 
-开发版本 CLI **0.5.1** / SDK **0.9.4**，15 个内置一级命令、43 个模块、365 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
+开发版本 CLI **0.5.1** / SDK **0.9.6**，15 个内置一级命令、43 个模块、366 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
 
 <a id="global-options"></a>
 
@@ -1245,22 +1245,26 @@ Usage: zentao product create [options]
 创建产品（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
 
 Options:
-  --name <value>          产品名称（必填）
-  --program <value>       所属项目集
-  --line <value>          所属产品线
-  --type <value>          类型(normal 正常 | branch 多分支 | platform 多平台)
-  --po <value>            产品负责人
-  --reviewer <value>      评审人
-  --desc <value>          产品描述 (HTML)
-  --qd <value>            测试负责人
-  --rd <value>            发布负责人
-  --acl <value>           访问控制(open 公开 | private 私有)
-  --uid <value>           预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
-                          biz14.0 / max9.0 / ipd6.0 或更新版本。
-  --data <json|@file|@->  JSON 对象、文件或显式标准输入
-  --markdown [fields]     将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部 HTML
-                          字段
-  -h, --help              显示命令帮助
+  --name <value>            产品名称（必填）
+  --program <value>         所属项目集
+  --line <value>            所属产品线
+  --workflow-group <value>  产品流程 ID，站点要求选择流程时必填。调用 workflowgroup/productOptions
+                            获取可选流程，传入选中项的 id。MCP 默认使用
+                            zentao_workflowgroup（action=productOptions），底层接口为
+                            GET /workflowgroups/product。
+  --type <value>            类型(normal 正常 | branch 多分支 | platform 多平台)
+  --po <value>              产品负责人
+  --reviewer <value>        评审人
+  --desc <value>            产品描述 (HTML)
+  --qd <value>              测试负责人
+  --rd <value>              发布负责人
+  --acl <value>             访问控制(open 公开 | private 私有)
+  --uid <value>             预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
+                            biz14.0 / max9.0 / ipd6.0 或更新版本。
+  --data <json|@file|@->    JSON 对象、文件或显式标准输入
+  --markdown [fields]       将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部
+                            HTML 字段
+  -h, --help                显示命令帮助
 ```
 
 最低版本：22.0 / biz13.0 / max8.0 / ipd5.0。
@@ -1272,6 +1276,7 @@ Options:
 | --name | name | body | string | 是 | — | 产品名称<br>{} |
 | --program | program | body | integer | 否 | — | 所属项目集<br>{"format":"int32"} |
 | --line | line | body | integer | 否 | — | 所属产品线<br>{"format":"int32"} |
+| --workflow-group | workflowGroup | body | integer | 否 | — | 产品流程 ID，站点要求选择流程时必填。调用 workflowgroup/productOptions 获取可选流程，传入选中项的 id。MCP 默认使用 zentao_workflowgroup（action=productOptions），底层接口为 GET /workflowgroups/product。<br>{"format":"int32"} |
 | --type | type | body | string | 否 | — | 类型(normal 正常 \| branch 多分支 \| platform 多平台)<br>{} |
 | --po | PO | body | string | 否 | — | 产品负责人<br>{} |
 | --reviewer | reviewer | body | array | 否 | — | 评审人<br>{"items":{"type":"string"}} |
@@ -14985,19 +14990,20 @@ Options:
 
 <a id="module-workflowgroup"></a>
 
-## 项目流程 · workflowgroup
+## 流程模板 · workflowgroup
 
 ```text
 Usage: zentao workflowgroup [options] [command]
 
-项目流程
+流程模板
 
 Options:
-  -h, --help      显示命令帮助
+  -h, --help                 显示命令帮助
 
 Commands:
-  props           返回对象字段定义（离线）
-  list [options]  获取项目流程列表（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
+  props                      返回对象字段定义（离线）
+  list [options]             获取项目流程列表（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
+  product-options [options]  获取创建产品可选的流程（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
 ```
 
 <a id="action-workflowgroup-list"></a>
@@ -15035,6 +15041,35 @@ Options:
 | --order-by | orderBy | query | string | 否 | — | 排序字段。<br>{} |
 | --page-size | recPerPage | query | number | 否 | — | 每页数量。<br>{} |
 | --page | pageID | query | number | 否 | — | 页码。<br>{} |
+
+<a id="action-workflowgroup-product-options"></a>
+
+## zentao workflowgroup product-options
+
+```text
+Usage: zentao workflowgroup product-options [options]
+
+获取创建产品可选的流程（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
+
+Options:
+  --fields <fields>         返回字段，逗号分隔
+  --html-to-markdown        显式将富文本字段转换为 Markdown
+  --max-items <number>      整次命令最多返回条数
+  --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
+  --search <keywords>       当前获取范围内搜索
+  --search-fields <fields>  本地搜索字段
+  --sort <expr>             当前获取范围内排序，如 id:asc
+  -h, --help                显示命令帮助
+```
+
+最低版本：22.7 / biz13.7 / max8.7 / ipd5.7。
+
+返回已启用且非专属的产品流程，每项包含 id 和 name。将选中项的整数 id 传给 product/create 的 workflowGroup。
+
+能力：只读；批量：不支持；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
 
 <a id="module-resourcecalendar"></a>
 

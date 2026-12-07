@@ -2,11 +2,11 @@ import { expect, test } from 'bun:test';
 import { createMcpTestClient, toolData } from './mcp-helpers.js';
 
 test('MCP aliases resolve actual paths, reject conflicts and preserve JSON write bodies', async () => {
-    const requests: Array<{ path: string; body?: unknown }> = [];
+    const requests: Array<{ method: string; path: string; body?: unknown }> = [];
     const mcp = await createMcpTestClient(async req => {
         const url = new URL(req.url);
         if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '22.5' });
-        requests.push({ path: url.pathname, ...(req.method !== 'GET' ? { body: await req.json() } : {}) });
+        requests.push({ method: req.method, path: url.pathname, ...(req.method !== 'GET' ? { body: await req.json() } : {}) });
         return Response.json({ status: 'success', tasks: [], plans: [], stories: [], docs: [], id: 1 });
     });
     try {
@@ -30,10 +30,23 @@ test('MCP aliases resolve actual paths, reject conflicts and preserve JSON write
             expect((await mcp.client.callTool({ name: 'zentao_task', arguments: args })).isError).toBe(true);
         }
         expect(requests).toHaveLength(before);
+        const help = await mcp.client.callTool({ name: 'zentao_action_help', arguments: { module: 'product', action: 'create' } });
+        const workflow = toolData(help).parameters.find((param: { name: string }) => param.name === 'workflowGroup');
+        expect(workflow).toMatchObject({ type: 'integer', required: false, role: 'body' });
+        expect(workflow.description).toContain('workflowgroup/productOptions');
+        expect(workflow.description).toContain('GET /workflowgroups/product');
         const created = await mcp.client.callTool({ name: 'zentao_product', arguments: { action: 'create', params: { name: 'Line 1\nLine 2', data: { desc: '<p>JSON body</p>' } } } });
         expect(created.isError).not.toBe(true);
         expect(toolData(created).id).toBe(1);
         expect(requests.at(-1)?.body).toMatchObject({ name: 'Line 1\nLine 2', desc: '<p>JSON body</p>' });
+        expect(requests.at(-1)?.body).not.toHaveProperty('workflowGroup');
+        const product = { name: 'Workflow product', workflowGroup: 7 };
+        for (const params of [product, { data: product }]) {
+            const requestCount = requests.length;
+            const result = await mcp.client.callTool({ name: 'zentao_product', arguments: { action: 'create', params } });
+            expect(result.isError).not.toBe(true);
+            expect(requests.slice(requestCount)).toMatchObject([{ method: 'POST', path: '/api.php/v2/products', body: product }]);
+        }
         const invalid = await mcp.client.callTool({ name: 'zentao_product', arguments: { action: 'create', params: { data: '@-' } } });
         expect(invalid.isError).toBe(true);
     } finally {
@@ -61,6 +74,8 @@ test('MCP rejects invalid fields, values and missing parameters before making HT
             { action: 'list', params: { browseType: 'invalid' } },
             { action: 'list', params: { browseTypo: 'closed' } },
             { action: 'create', params: { name: 123 } },
+            { action: 'create', params: { name: 'Name', workflowGroup: '7' } },
+            { action: 'create', params: { data: { name: 'Name', workflowGroup: 1.5 } } },
             { action: 'create', params: { data: { typo: 'value' } } },
             { action: 'create', product: 1, params: { name: 'Name' } },
         ];

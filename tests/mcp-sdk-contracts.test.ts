@@ -184,6 +184,43 @@ test('MCP unlinks by the returned relation ID and rejects legacy selectors befor
     }
 });
 
+test('read-only MCP lists selectable product workflows independently of project workflows', async () => {
+    const requests: Array<{ method: string; path: string }> = [];
+    const project = { id: 7, name: 'Project flow', type: 'project' };
+    const mcp = await createMcpTestClient(req => {
+        const url = new URL(req.url);
+        if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: 'ipd6.0' });
+        requests.push({ method: req.method, path: url.pathname });
+        if (url.pathname === '/api.php/v2/workflowgroups') return Response.json({ status: 'success', groups: [project] });
+        const page = Number(url.searchParams.get('pageID'));
+        const group = page === 1 ? { id: 3, name: 'Dedicated', exclusive: 1 } : { id: '9', name: 'Product flow', exclusive: '0' };
+        return Response.json({ status: 'success', groups: { [group.id]: { ...group, type: 'product', status: 'normal' } },
+            pager: { pageID: page, recPerPage: 1, recTotal: 2 } });
+    }, ['--read-only', '--modules', 'workflowgroup']);
+    try {
+        const name = 'zentao_workflowgroup';
+        const { tools } = await mcp.client.listTools();
+        expect(tools.find(tool => tool.name === name)?.annotations?.readOnlyHint).toBe(true);
+        const help = await mcp.client.callTool({ name: 'zentao_action_help', arguments: { module: 'workflowgroup', action: 'productOptions' } });
+        expect(toolData(help).example).toMatchObject({ name, arguments: { action: 'productOptions' } });
+        const options = await mcp.client.callTool({ name, arguments: { action: 'productOptions' } });
+        expect(options.isError).not.toBe(true);
+        expect(options.structuredContent).toEqual({
+            data: [{ id: 9, name: 'Product flow' }], resultObjectType: 'workflowgroup',
+            meta: { processingScope: 'page', returnedCount: 1 },
+        });
+        const projects = await mcp.client.callTool({ name, arguments: { action: 'list' } });
+        expect(toolData(projects).data).toEqual([project]);
+        expect(requests).toEqual([
+            { method: 'GET', path: '/api.php/v2/workflowgroups/product' },
+            { method: 'GET', path: '/api.php/v2/workflowgroups/product' },
+            { method: 'GET', path: '/api.php/v2/workflowgroups' },
+        ]);
+    } finally {
+        await mcp.close();
+    }
+});
+
 test('read-only MCP preserves deliverable option maps, new filters and detail strings', async () => {
     const requests: Array<{ path: string; query: Record<string, string> }> = [];
     const options = { 3: '开发说明', 8: '验收报告' };

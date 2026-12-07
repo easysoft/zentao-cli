@@ -10,6 +10,7 @@ describe('zentao <module> props', () => {
         const props = JSON.parse(result.stdout).data;
         expect(props.id).toBe('编号');
         expect(props.name).toBe('产品名称');
+        expect(props.desc).toBe('产品描述 (HTML)');
     });
 
     test('uses markdown output by default', async () => {

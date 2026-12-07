@@ -43,7 +43,9 @@ export function getAllModules(): ModuleDefinition[] {
 
 /** 返回模块对应对象的属性名及中文说明 */
 export function getObjectProps(moduleName: string): Record<string, string> {
-    return Object.fromEntries(Object.entries(sdkGetObjectProps(moduleName) ?? {}).map(([key, value]) => [key, brandText(value)]));
+    return Object.fromEntries(Object.entries(sdkGetObjectProps(moduleName)).map(([key, { label, textType }]) => [
+        key, brandText(textType === 'html' ? `${label} (HTML)` : label),
+    ]));
 }
 
 /** 按动作名解析 action：支持 `ls` 别名、基础 CRUD 与扩展 action */
