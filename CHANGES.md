@@ -1,5 +1,29 @@
 # Changes
 
+## 0.5.2
+
+### ✨ 新特性 (Feat)
+
+- 升级至 `zentao-api 0.9.6`。创建产品时，可先用 `zentao workflowgroup product-options` 查询已启用且非专属的产品流程，再用 `zentao product create --workflow-group <id>` 指定流程。MCP 的 `zentao_workflowgroup` 支持只读查询，`zentao_product` 的 `create` 动作可通过 `params.workflowGroup` 接收流程 ID。
+
+### 🐛 修复 (Fix)
+
+- WorkBuddy 连接器同时收到密码和 Token 时，用密码换取新 Token，解决表单中保留过期 Token 导致认证失败的问题。仅填写 Token 时仍可直接使用。
+- `zentao version` 显示实际加载的 SDK 版本。
+
+### ✅ 测试 (Test)
+
+- 新增只读 MCP 跨页查询产品流程、创建产品时校验流程 ID，以及 `props` 标注 HTML 字段的回归测试。WorkBuddy 测试覆盖密码与过期 Token、错误密码与有效 Token 同时存在的情况。
+
+### 📝 文档 (Docs)
+
+- CLI 用法补充产品流程选择示例，命令参考更新至 43 个模块、366 个业务动作。
+
+### 🤸 技能更新（Skill）
+
+- **zentao-cli** 补充创建产品时如何匹配流程名称、处理多个候选项，以及在 CLI 和 MCP 中传入流程 ID。
+- **zentao-tour** 更新产品经理和项目经理的创建示例，分别说明如何选择产品流程，以及如何按项目模型和类型选择项目流程。
+
 ## 0.5.1
 
 ### ✨ 新特性 (Feat)
