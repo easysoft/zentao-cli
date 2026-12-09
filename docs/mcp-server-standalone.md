@@ -191,7 +191,7 @@ curl -sS https://mcp.example.com/mcp \
 ```json
 {
   "mcpServers": {
-    "zentao-remote": {
+    "zentao-mcp": {
       "type": "http",
       "url": "https://mcp.example.com/mcp",
       "headers": { "token": "<your-zentao-token>" }
@@ -203,7 +203,7 @@ curl -sS https://mcp.example.com/mcp \
 重载 Agent 后发送：
 
 ```text
-请通过 zentao-remote MCP 查询我有权访问的产品列表，只显示 ID 和名称。
+请通过 zentao-mcp MCP 查询我有权访问的产品列表，只显示 ID 和名称。
 ```
 
 Agent 实际调用禅道工具并返回业务数据，才说明配置成功；显示「已连接」或能列出工具，都不能证明 Token 有效。其他 Agent 的配置格式可在接入页面的「手动配置」中查看。

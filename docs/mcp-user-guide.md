@@ -42,7 +42,7 @@ curl -X POST "https://zentao.example.com/api.php/v2/users/login" \
 ```text
 请帮我在当前使用的 Agent 中配置公司的禅道 MCP 服务。
 
-服务名称：zentao-remote
+服务名称：zentao-mcp
 禅道地址：https://zentao.example.com
 MCP 服务地址：https://mcp.example.com/mcp
 传输方式：Streamable HTTP
@@ -54,7 +54,7 @@ Token 为占位符时，由我在本机填写真实值。不要要求我在对�
 本机无需安装 zentao-cli 或启动 MCP 进程。
 Token 只用于请求头。不要在回复中显示真实 Token，也不要提交到项目仓库。
 等我在本机设置好 Token 后，再指导我重载或重启 Agent。
-最后验证连接：请通过 zentao-remote MCP 查询我有权访问的产品列表，只显示 ID 和名称。
+最后验证连接：请通过 zentao-mcp MCP 查询我有权访问的产品列表，只显示 ID 和名称。
 ```
 
 ## 手动配置 Agent
@@ -65,7 +65,7 @@ Token 只用于请求头。不要在回复中显示真实 Token，也不要提�
 | --- | --- | --- |
 | [Claude Code](https://code.claude.com/docs/en/mcp) | `claude mcp add --transport http --scope user`，或 `~/.claude.json` | `mcpServers`，`type: "http"` |
 | [Cursor](https://cursor.com/docs/mcp) | `~/.cursor/mcp.json` | `mcpServers`，`type: "http"`；在 MCP 设置中启用 |
-| [Codex](https://developers.openai.com/codex/mcp/) | `~/.codex/config.toml` | `[mcp_servers.zentao-remote]`，`url` 和 `http_headers` |
+| [Codex](https://developers.openai.com/codex/mcp/) | `~/.codex/config.toml` | `[mcp_servers.zentao-mcp]`，`url` 和 `http_headers` |
 | [VS Code Copilot](https://code.visualstudio.com/docs/agent-customization/mcp-servers) | 命令面板 `MCP: Open User Configuration` | 顶层是 `servers`，不是 `mcpServers` |
 | [Cherry Studio](https://docs.cherryai.com.cn/advanced-basic/extensions/mcp) | 「设置 → MCP → MCP 服务器 → 添加」 | 类型选 Streamable HTTP，再绑定给所用 Agent |
 | [OpenCode](https://opencode.ai/docs/mcp-servers/) | `~/.config/opencode/opencode.json` | 顶层 `mcp`，`type: "remote"`，`oauth: false` |
@@ -77,7 +77,7 @@ Token 只用于请求头。不要在回复中显示真实 Token，也不要提�
 ```json
 {
   "mcpServers": {
-    "zentao-remote": {
+    "zentao-mcp": {
       "type": "http",
       "url": "https://mcp.example.com/mcp",
       "headers": { "token": "<your-zentao-token>" }
@@ -93,7 +93,7 @@ Token 只用于请求头。不要在回复中显示真实 Token，也不要提�
 保存配置后重载 Agent，确认服务已启用，然后发送一次只读请求：
 
 ```text
-请通过 zentao-remote MCP 查询我有权访问的产品列表，只显示 ID 和名称。
+请通过 zentao-mcp MCP 查询我有权访问的产品列表，只显示 ID 和名称。
 ```
 
 Agent 必须实际调用禅道工具并返回业务数据，才说明配置成功。显示「已连接」或能列出工具，都不能证明 Token 有效。管理员没有开放产品模块时，改为查询已开放的模块。

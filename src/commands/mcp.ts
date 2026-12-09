@@ -92,7 +92,7 @@ async function runMcpCommand(options: McpCommandOptions, globalOpts: GlobalOptio
     process.stderr.write(`用户接入页面：${new URL('/start', clientUrl).href}\n`);
     const jsonConfig = {
         mcpServers: {
-            [brandText('zentao-remote')]: {
+            [brandText('zentao-mcp')]: {
                 type: 'http',
                 url: clientUrl.href,
                 headers: { token: brandText('<your-zentao-token>') },
@@ -102,7 +102,7 @@ async function runMcpCommand(options: McpCommandOptions, globalOpts: GlobalOptio
     process.stderr.write([
         brandText('\n客户端配置示例（请替换为自己的禅道 Token，并合并到已有配置）：'),
         '\nCodex（~/.codex/config.toml）：',
-        brandText('[mcp_servers.zentao-remote]'),
+        brandText('[mcp_servers.zentao-mcp]'),
         `url = ${JSON.stringify(clientUrl.href)}`,
         brandText('http_headers = { token = "<your-zentao-token>" }'),
         '\nClaude Code / Cursor（JSON）：',

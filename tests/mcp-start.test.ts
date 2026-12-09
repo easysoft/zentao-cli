@@ -240,13 +240,13 @@ test('manual configuration serializers use client-specific schemas and preserve 
     for (const guide of mcpStartGuides) {
         const config = mcpClientConfig(guide.id, url, token);
         if (guide.id === 'codex') {
-            expect(getStaticTOMLValue(parseTOML(config))).toEqual({ mcp_servers: { 'zentao-remote': { url, http_headers: { token } } } });
+            expect(getStaticTOMLValue(parseTOML(config))).toEqual({ mcp_servers: { 'zentao-mcp': { url, http_headers: { token } } } });
         } else if (guide.id === 'cherry') {
             expect(config).toContain(`URL：${url}`);
             expect(config).toContain(`token: ${token}`);
         } else {
             const parsed = JSON.parse(config);
-            const entry = (parsed.mcpServers ?? parsed.servers ?? parsed.mcp)['zentao-remote'];
+            const entry = (parsed.mcpServers ?? parsed.servers ?? parsed.mcp)['zentao-mcp'];
             expect(entry.headers).toEqual({ token });
             expect(entry.url ?? entry.httpUrl).toBe(url);
             if (guide.id === 'gemini') expect(entry.url).toBeUndefined();
@@ -255,7 +255,7 @@ test('manual configuration serializers use client-specific schemas and preserve 
         }
     }
     expect(mcpAgentPrompt('https://zentao.example.com', url, '<your-zentao-token>')).toContain('保留已有服务');
-    expect(mcpAgentPrompt('https://zentao.example.com', url, token)).toContain('请通过 zentao-remote MCP 查询我有权访问的产品列表，只显示 ID 和名称。');
+    expect(mcpAgentPrompt('https://zentao.example.com', url, token)).toContain('请通过 zentao-mcp MCP 查询我有权访问的产品列表，只显示 ID 和名称。');
     expect(mcpAgentPrompt('https://zentao.example.com', url, token, 'en')).toContain('Show only their IDs and names.');
     expect(mcpClientConfig('cherry', url, token, 'en')).toContain('Authentication: Personal token (no OAuth)');
 });

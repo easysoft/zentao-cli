@@ -195,10 +195,10 @@ test('verification is a separate step with the exact product-list prompt; copy e
     expect(p.element('zt-second-number').textContent).toBe('✓');
     expect(p.element('zt-go-verify').attrs['aria-current']).toBe('step');
     await p.element('zt-copy-verify').fire('click');
-    expect(p.clipboard.at(-1)).toBe('请通过 zentao-remote MCP 查询我有权访问的产品列表，只显示 ID 和名称。');
+    expect(p.clipboard.at(-1)).toBe('请通过 zentao-mcp MCP 查询我有权访问的产品列表，只显示 ID 和名称。');
     await p.change('zt-language', 'en');
     await p.element('zt-copy-verify').fire('click');
-    expect(p.clipboard.at(-1)).toBe('Use the zentao-remote MCP to query the products I can access. Show only their IDs and names.');
+    expect(p.clipboard.at(-1)).toBe('Use the zentao-mcp MCP to query the products I can access. Show only their IDs and names.');
     const denied = page({ copyFails: true, secure: false });
     expect(denied.element('zt-credentials').disabled).toBe(true);
     expect(denied.element('zt-insecure').hidden).toBe(false);
@@ -235,7 +235,7 @@ test('setup methods are exclusive and share token consent, client selection and 
     expect(p.clipboard.at(-1)).toContain('shared-private-token');
     await p.method('manual', 'zt-setup-method');
     await p.element('zt-copy-config').fire('click');
-    expect(p.clipboard.at(-1)).toContain('[mcp_servers.zentao-remote]');
+    expect(p.clipboard.at(-1)).toContain('[mcp_servers.zentao-mcp]');
     expect(p.clipboard.at(-1)).toContain('shared-private-token');
     expect(p.element('zt-config-feedback').textContent).toContain('Copied');
     await p.element('zt-next-verify').fire('click');

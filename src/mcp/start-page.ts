@@ -6,7 +6,7 @@ import { mcpStartScript } from './start-script.js';
 export const mcpStartGuides = [
     { id: 'claude', name: 'Claude Code', docs: 'https://code.claude.com/docs/en/mcp', steps: '将配置合并到 ~/.claude.json 的 mcpServers 中。重新打开会话，在 /mcp 中检查连接。', stepsEn: "Merge into mcpServers in ~/.claude.json. Reopen the session and check the connection with /mcp." },
     { id: 'cursor', name: 'Cursor', docs: 'https://cursor.com/docs/mcp', steps: '将配置合并到用户级 ~/.cursor/mcp.json。在设置的 MCP 页面启用服务，再打开 Agent 会话。', stepsEn: "Merge into ~/.cursor/mcp.json. Enable the server in MCP settings, then open an Agent session." },
-    { id: 'codex', name: 'Codex', docs: 'https://developers.openai.com/codex/mcp/', steps: brandText('将配置合并到 ~/.codex/config.toml。重新加载 MCP 或重启应用 / CLI，再确认 zentao-remote 已启用。'), stepsEn: brandText("Merge into ~/.codex/config.toml. Reload MCP or restart the app / CLI, then check that zentao-remote is enabled.") },
+    { id: 'codex', name: 'Codex', docs: 'https://developers.openai.com/codex/mcp/', steps: brandText('将配置合并到 ~/.codex/config.toml。重新加载 MCP 或重启应用 / CLI，再确认 zentao-mcp 已启用。'), stepsEn: brandText("Merge into ~/.codex/config.toml. Reload MCP or restart the app / CLI, then check that zentao-mcp is enabled.") },
     { id: 'vscode', name: 'VS Code Copilot', docs: 'https://code.visualstudio.com/docs/agent-customization/mcp-servers', steps: '从命令面板运行 MCP: Open User Configuration，将配置合并到用户配置。在 Agent 模式中启用该服务的工具。', stepsEn: "Run MCP: Open User Configuration from the command palette and merge into that config. Enable the server’s tools in Agent mode." },
     { id: 'cherry', name: 'Cherry Studio', docs: 'https://docs.cherryai.com.cn/advanced-basic/extensions/mcp', steps: '在「设置 → MCP → MCP 服务器 → 添加」填写下列信息。启用服务后，在「工作 → Agent 菜单 → 编辑 → MCP」绑定给当前 Agent。', stepsEn: "Open Settings → MCP → MCP Servers → Add and enter these values. Enable the server, then bind it to your Agent in Work → Agent menu → Edit → MCP." },
     { id: 'opencode', name: 'OpenCode', docs: 'https://opencode.ai/docs/mcp-servers/', steps: '将配置合并到用户级 ~/.config/opencode/opencode.json。重新打开 OpenCode，检查 MCP 服务状态。', stepsEn: "Merge into ~/.config/opencode/opencode.json. Reopen OpenCode and check the MCP server status." },
@@ -16,20 +16,20 @@ export const mcpStartGuides = [
 
 /** Self-contained so the same serializer can run in the bundled page and in tests. */
 export function mcpClientConfig(agent: string, url: string, token: string, locale: McpStartLocale = 'zh'): string {
-    if (agent === 'codex') return `[mcp_servers.zentao-remote]\nurl = ${JSON.stringify(url)}\nhttp_headers = { token = ${JSON.stringify(token)} }`;
-    if (agent === 'cherry' && locale === 'en') return `Name: zentao-remote\nType: Streamable HTTP\nURL: ${url}\nHeader: token: ${token}\nAuthentication: Personal token (no OAuth)`;
-    if (agent === 'cherry') return `名称：zentao-remote\n类型：Streamable HTTP\nURL：${url}\n请求头：token: ${token}\n认证：个人 Token（无需 OAuth）`;
+    if (agent === 'codex') return `[mcp_servers.zentao-mcp]\nurl = ${JSON.stringify(url)}\nhttp_headers = { token = ${JSON.stringify(token)} }`;
+    if (agent === 'cherry' && locale === 'en') return `Name: zentao-mcp\nType: Streamable HTTP\nURL: ${url}\nHeader: token: ${token}\nAuthentication: Personal token (no OAuth)`;
+    if (agent === 'cherry') return `名称：zentao-mcp\n类型：Streamable HTTP\nURL：${url}\n请求头：token: ${token}\n认证：个人 Token（无需 OAuth）`;
     const headers = { token };
-    if (agent === 'opencode') return JSON.stringify({ mcp: { 'zentao-remote': { type: 'remote', url, headers, oauth: false, enabled: true } } }, null, 2);
+    if (agent === 'opencode') return JSON.stringify({ mcp: { 'zentao-mcp': { type: 'remote', url, headers, oauth: false, enabled: true } } }, null, 2);
     const entry = agent === 'gemini' ? { httpUrl: url, headers }
         : { type: agent === 'cline' ? 'streamableHttp' : 'http', url, headers };
-    return JSON.stringify({ [agent === 'vscode' ? 'servers' : 'mcpServers']: { 'zentao-remote': entry } }, null, 2);
+    return JSON.stringify({ [agent === 'vscode' ? 'servers' : 'mcpServers']: { 'zentao-mcp': entry } }, null, 2);
 }
 
 export function mcpAgentPrompt(site: string, url: string, token: string, locale: McpStartLocale = 'zh'): string {
     if (locale === 'en') return [
         'Help me configure our ZenTao MCP service in the Agent I am currently using.', '',
-        'Server name: zentao-remote', `ZenTao site: ${site}`, `MCP server URL: ${url}`,
+        'Server name: zentao-mcp', `ZenTao site: ${site}`, `MCP server URL: ${url}`,
         'Transport: Streamable HTTP', `Authentication header: token: ${token}`, '',
         'Follow the official documentation for this Agent to prepare the user-level MCP configuration, preserving existing services.',
         'Tell me the full path of the MCP configuration file to edit, the field for the token request header, and how to set it. For settings managed through a UI, give me the entry point and field.',
@@ -37,11 +37,11 @@ export function mcpAgentPrompt(site: string, url: string, token: string, locale:
         'There is no need to install zentao-cli or start an MCP process locally.',
         'Use the token only in request headers. Do not display the real token in replies or commit it to a repository.',
         'Wait until I have set the token locally, then explain how to reload or restart the Agent.',
-        'Finally, verify the connection: Use the zentao-remote MCP to query the products I can access. Show only their IDs and names.',
+        'Finally, verify the connection: Use the zentao-mcp MCP to query the products I can access. Show only their IDs and names.',
     ].join('\n');
     return [
         '请帮我在当前使用的 Agent 中配置公司的禅道 MCP 服务。', '',
-        '服务名称：zentao-remote', `禅道地址：${site}`, `MCP 服务地址：${url}`,
+        '服务名称：zentao-mcp', `禅道地址：${site}`, `MCP 服务地址：${url}`,
         '传输方式：Streamable HTTP', `认证请求头：token: ${token}`, '',
         '请按当前 Agent 的官方文档准备用户级 MCP 配置，保留已有服务。',
         '请告知需要修改的 MCP 配置文件完整路径，以及设置 token 请求头的具体字段和方法；若通过界面配置，请给出入口和字段。',
@@ -49,7 +49,7 @@ export function mcpAgentPrompt(site: string, url: string, token: string, locale:
         '本机无需安装 zentao-cli 或启动 MCP 进程。',
         'Token 只用于请求头。不要在回复中显示真实 Token，也不要提交到项目仓库。',
         '等我在本机设置好 Token 后，再指导我重载或重启 Agent。',
-        '最后验证连接：请通过 zentao-remote MCP 查询我有权访问的产品列表，只显示 ID 和名称。',
+        '最后验证连接：请通过 zentao-mcp MCP 查询我有权访问的产品列表，只显示 ID 和名称。',
     ].join('\n');
 }
 
@@ -338,7 +338,7 @@ button:active:not(:disabled) { opacity: .85; }
           <div class="zt-panel-body">
             <h2 class="zt-setup-title" data-i18n="verifyTitle">在 Agent 中验证</h2>
             <p class="zt-setup-text" data-i18n="verifyIntro">重载或重启 Agent 后，发送这条提问：</p>
-            <pre id="zt-verify-prompt" class="zt-code zt-verification-prompt" data-i18n="verifyPrompt" tabindex="0">请通过 zentao-remote MCP 查询我有权访问的产品列表，只显示 ID 和名称。</pre>
+            <pre id="zt-verify-prompt" class="zt-code zt-verification-prompt" data-i18n="verifyPrompt" tabindex="0">请通过 zentao-mcp MCP 查询我有权访问的产品列表，只显示 ID 和名称。</pre>
             <button type="button" id="zt-copy-verify" class="zt-primary"><svg class="zt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span data-i18n="copyVerify">复制验证提问</span></button>
             <p id="zt-verify-feedback" class="zt-feedback zt-verify-feedback" role="status" aria-live="polite"></p>
             <p class="zt-caption zt-verify-note" data-i18n="verifyResult">检查返回的产品 ID 和名称。列表为空时，请确认账号的产品访问权限。</p>

@@ -92,8 +92,8 @@ test('minified browser serializers remain self contained and preserve user input
     expect(serializer).not.toBeNull();
     const makeConfig = new Function('return (' + serializer[1] + ')')();
     const output = JSON.parse(makeConfig('claude', 'https://zentao.example.com/', 'zentao-secret'));
-    expect(output.mcpServers['example-remote'].url).toBe('https://zentao.example.com/');
-    expect(output.mcpServers['example-remote'].headers.token).toBe('zentao-secret');
+    expect(output.mcpServers['example-mcp'].url).toBe('https://zentao.example.com/');
+    expect(output.mcpServers['example-mcp'].headers.token).toBe('zentao-secret');
 });
 
 test('brand builds reject unsafe config and output paths', () => {

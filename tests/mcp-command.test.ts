@@ -142,11 +142,11 @@ test.each([
         expect(output).toContain('Claude Code / Cursor（JSON）：');
         expect(output).toContain('Claude Code：~/.claude.json');
         expect(output).toContain('Cursor：~/.cursor/mcp.json（或项目内 .cursor/mcp.json）');
-        const codexConfig = output.match(/^\[mcp_servers\.zentao-remote\][\s\S]*?\n\n/m)?.[0];
+        const codexConfig = output.match(/^\[mcp_servers\.zentao-mcp\][\s\S]*?\n\n/m)?.[0];
         expect(codexConfig).toBeDefined();
         expect(getStaticTOMLValue(parseTOML(codexConfig!))).toEqual({
             mcp_servers: {
-                'zentao-remote': {
+                'zentao-mcp': {
                     url: endpoint.href,
                     http_headers: { token: '<your-zentao-token>' },
                 },
@@ -156,7 +156,7 @@ test.each([
         expect(jsonConfig).toBeDefined();
         expect(JSON.parse(jsonConfig!)).toEqual({
             mcpServers: {
-                'zentao-remote': {
+                'zentao-mcp': {
                     type: 'http',
                     url: endpoint.href,
                     headers: { token: '<your-zentao-token>' },
