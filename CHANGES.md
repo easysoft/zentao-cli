@@ -2,6 +2,17 @@
 
 ## 0.5.3
 
+### ✨ 新特性 (Feat)
+
+- 升级至 `zentao-api 0.9.7`。CLI 和 MCP 支持研发需求送审和记录评审结论，CLI 分别使用 `story submit-review` 和 `story review`。
+- 测试单可用 `testtask link-case` 关联指定版本的用例，再用 `testtask batch-assign` 批量指派执行人。MCP 的 `zentao_testtask` 同步支持这两个动作。
+- `zentao task update` 和 MCP 的 `zentao_task` 支持在同一项目内移动任务。只有显式指定 `execution` 时才发送目标执行 ID。
+
+### 🐛 修复 (Fix)
+
+- `baseline create` 和 `baseline update` 的基线版本参数由 `--version` 改为 `--data-version`，避免与全局版本查询冲突。通过 `--data` 或 MCP 传参时仍使用字段 `version`。
+- MCP 业务工具报错时，结构化错误和文本均保留 SDK 提供的写入状态 `writeOutcome`。批量关联用例返回 `unknown` 时，应先核对测试单，再补交尚未关联的用例。
+
 ### 🚀 优化与重构 (Refactor)
 
 - `zentao mcp serve` 的启动提示和 `/start` 接入页生成的客户端配置将服务名从 `zentao-remote` 改为 `zentao-mcp`。接入文档和中英文验证提问也使用新名称。
@@ -9,6 +20,16 @@
 ### ✅ 测试 (Test)
 
 - HTTP MCP 的认证与请求体测试显式发送 `Host` 请求头，接收超时测试在连接仍打开时校验 `408` 响应，兼容 Bun 1.3.13 和 1.4.5。
+- 新增用例 ID 与版本配对、任务更新时按需发送目标执行 ID，以及 MCP 错误保留写入状态的回归测试。
+
+### 📝 文档 (Docs)
+
+- 命令参考更新至 43 个模块、370 个业务动作，CLI 用法新增需求评审、测试单用例管理和移动任务的示例。
+
+### 🤸 技能更新（Skill）
+
+- **zentao-cli** 补充研发需求送审、记录评审结论和核对多人评审最终状态的步骤。
+- **zentao-tour** 更新测试角色指引，补充关联用例、指派执行人和批量关联出错后的核对步骤。
 
 ## 0.5.2
 
