@@ -55,7 +55,7 @@ function sseResult(text: string): any {
 
 function rawRequest(url: URL, rawHeaders: string[], body: string | string[] = '{}'): Promise<{ status: number; body: string }> {
     return new Promise((resolve, reject) => {
-        const req = request(url, { method: 'POST', headers: rawHeaders }, res => {
+        const req = request(url, { method: 'POST', headers: ['Host', url.host, ...rawHeaders] }, res => {
             let text = '';
             res.setEncoding('utf8');
             res.on('data', chunk => { text += chunk; });
@@ -270,19 +270,21 @@ function shortenDeadlines(...durations: number[]) {
 test('receive deadline rejects stalled bodies and raw mid-body disconnects do not poison the service', async () => {
     const f = await fixture();
     const timers = shortenDeadlines(30_000);
-    try {
-        const response = new Promise<number>((resolve, reject) => {
-            const req = request(f.url, { method: 'POST', headers: { token: 'valid', 'Content-Length': '100' } }, res => {
-                res.resume();
-                res.on('end', () => resolve(res.statusCode!));
-            });
-            req.on('error', reject);
-            req.write('{');
-        });
-        expect(await response).toBe(408);
+    const openPartialRequest = () => {
         const socket = connect(Number(f.url.port), f.url.hostname);
-        socket.on('error', () => {});
         socket.write('POST /mcp HTTP/1.1\r\nHost: localhost\r\nToken: valid\r\nContent-Length: 100\r\n\r\n{');
+        return socket;
+    };
+    try {
+        // Read the response headers while the upload connection is still open.
+        let response = '';
+        for await (const chunk of openPartialRequest()) {
+            response += chunk;
+            if (response.includes('\r\n\r\n')) break;
+        }
+        expect(response).toMatch(/^HTTP\/1\.1 408\b/);
+        const socket = openPartialRequest();
+        socket.on('error', () => {});
         await Bun.sleep(10);
         socket.destroy();
         await Bun.sleep(10);
