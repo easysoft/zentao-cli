@@ -66,6 +66,8 @@ $ zentao product list --format=json
 }
 ```
 
+MCP 业务工具报错时，SDK 给出的写入状态保存在 `structuredContent.error.writeOutcome`，文本错误也包含同一值。`not-sent` 表示尚未发送目标写请求，`rejected` 表示服务端明确拒绝，`confirmed` 表示写入已确认。`unknown` 表示结果待核实。例如测试单批量关联用例报错时，部分用例可能已经关联，应先核对测试单，再补交缺项。
+
 ## 配置与认证来源排查
 
 使用 `zentao auth status --format=json` 查看业务命令实际采用的来源与账号，不显示凭据、不发起登录或网络验证。`source=environment` 时不读取本地配置；`source=profile` 时，`configFile` 是实际使用的文件路径。`verified=false` 不表示 Token 无效，只表示诊断命令没有验证它。

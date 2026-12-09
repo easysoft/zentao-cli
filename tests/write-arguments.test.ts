@@ -15,7 +15,7 @@ describe('CLI write argument regressions', () => {
         directory = mkdtempSync(join(tmpdir(), 'zentao-cli-write-arguments-'));
         configFile = join(directory, 'config.json');
         requests = [];
-        task = { id: 123, name: 'Existing task', type: 'devel', story: 1, deadline: '2026-09-18', desc: 'Old description' };
+        task = { id: 123, name: 'Existing task', type: 'devel', execution: 12, story: 1, deadline: '2026-09-18', desc: 'Old description' };
         server = Bun.serve({
             hostname: '127.0.0.1', port: 0,
             async fetch(request) {
@@ -40,7 +40,10 @@ describe('CLI write argument regressions', () => {
                 }
                 if (path === '/doc/my/spaces/1/libs/2/docs' && request.method === 'POST') return Response.json({ id: 8 });
                 if (path === '/tasks/123') {
-                    if (request.method === 'PUT') task = { ...task, ...body };
+                    if (request.method === 'PUT') {
+                        task = { ...task, ...body };
+                        return Response.json({ status: 'success', task });
+                    }
                     return Response.json({ task });
                 }
                 if (/^\/(stories|requirements|epics)(\/7\/change)?$/.test(path)) {
@@ -171,9 +174,20 @@ describe('CLI write argument regressions', () => {
             { method: 'GET', path: '/tasks/123' }, { method: 'PUT', path: '/tasks/123' },
         ]);
         expect(requests[1].body).toMatchObject({ desc, story: 1794, deadline: '2026-09-19', name: 'Existing task' });
+        expect(requests[1].body).not.toHaveProperty('execution');
         const readback = await run(['task', 'get', '123', '--format=raw']);
         expect(readback.exitCode).toBe(0);
         expect(JSON.parse(readback.stdout).task).toMatchObject({ desc, story: 1794, deadline: '2026-09-19' });
+    });
+
+    test.each([
+        { source: 'flag', args: ['--execution', '34'] },
+        { source: 'JSON body', args: ['--data', '{"execution":34}', '--format=raw'] },
+    ])('moves a task to the execution specified by the $source', async ({ args }) => {
+        const result = await run(['task', 'update', '123', ...args]);
+        expect(result.exitCode, result.stderr).toBe(0);
+        expect(requests.map(req => req.method)).toEqual(['GET', 'PUT']);
+        expect(requests[1]).toMatchObject({ path: '/tasks/123', body: { name: 'Existing task', execution: 34 } });
     });
 
     test('rejects conflicting JSON descriptions and flat fields', async () => {

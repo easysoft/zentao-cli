@@ -219,7 +219,17 @@ zentao link parse 'https://zentao.example.com/bug-view-329.html' --format=json
 
 ### API 覆盖与版本兼容
 
-CLI 使用 `zentao-api 0.9.6` 的注册表，提供 43 个模块、366 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
+CLI 使用 `zentao-api 0.9.7` 的注册表，提供 43 个模块、370 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
+
+| 场景 | CLI 示例 | 使用条件 |
+| --- | --- | --- |
+| 提交研发需求评审 | `zentao story submit-review 17 --reviewer lisi` | 重新送审会替换当前版本的评审记录。 |
+| 记录评审结论 | `zentao story review 17 --result pass` | 由评审人执行。省略 `assignedTo`、`pri` 或 `estimate` 时，SDK 会读一次需求详情，沿用缺省字段的当前值。 |
+| 关联用例到测试单 | `zentao testtask link-case 17 --case 42 --case 53 --data-version 2 --data-version 1` | 用例 ID 与版本按顺序配对。只提交尚未关联的用例，重复关联会重置指派人。 |
+| 指派测试单用例 | `zentao testtask batch-assign 17 --case-id-list 42 --case-id-list 53 --assigned-to lisi` | 指派范围是该测试单中已关联的用例。 |
+| 移动任务 | `zentao task update 42 --execution 34` | 仅显式指定 `execution` 时才发送该字段。原执行和目标执行须属于同一项目，且当前账号可访问两者。 |
+
+MCP 对应使用 `zentao_story` 的 `submitReview`、`review`，`zentao_testtask` 的 `linkCase`、`batchAssign`，以及 `zentao_task` 的 `update`。关联用例时，CLI 的 `--data` 和 MCP 的 `params` 都使用原字段名，例如 `{"case":[42,53],"version":[2,1]}`。
 
 创建产品需要选择流程时，运行 `zentao workflowgroup product-options` 获取可选流程的 ID 和名称，再把选中的 ID 传给 `zentao product create --workflow-group <id>`。
 

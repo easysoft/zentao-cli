@@ -2,6 +2,7 @@ import { brandText } from '../brand.js';
 import { findCurrentUser } from '../auth/user.js';
 import { actionContract, actionIsReadOnly } from '../modules/contract.js';
 import { z } from 'zod';
+import type { WriteOutcome } from 'zentao-api';
 import { LOCAL_FILE_UPLOAD_UNAVAILABLE, withoutLocalUploads } from '../modules/file-policy.js';
 import { getModuleActionParams } from '../modules/helper.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -139,7 +140,8 @@ async function handleModuleTool(
     input: ToolInput,
     auth: AuthProvider,
     options: McpToolOptions,
-    signal?: AbortSignal,
+    signal: AbortSignal,
+    onWriteOutcome: (outcome: WriteOutcome) => void,
 ): Promise<CallToolResult> {
     const assistant = input.assistant ?? options.assistant;
     if (assistant !== undefined) validateAssistant(assistant);
@@ -178,7 +180,9 @@ async function handleModuleTool(
         format: 'json',
     };
 
-    const execute = () => executeModuleCommand(withRequestSignal(client, signal), mod, action.name, params, opts, config);
+    const execute = () => executeModuleCommand(
+        withRequestSignal(client, signal), mod, action.name, params, opts, config, onWriteOutcome,
+    );
     const execution = await (options.allowLocalFiles === false ? withoutLocalUploads(execute) : execute());
     const metadata = {
         ...(execution.fileWarnings?.length ? { fileWarnings: execution.fileWarnings } : {}),
@@ -305,12 +309,13 @@ export function registerModuleTools(server: McpServer, auth: AuthProvider, optio
 
             server.registerTool(name, { description, ...schemas, annotations }, async (raw, extra) => {
                 const input = raw as unknown as ToolInput;
+                let writeOutcome: WriteOutcome | undefined;
                 try {
                     // Keep full module metadata for autoFill, but enforce this tool's subset.
                     if (!group.actions.some(action => action.name === input.action)) throw new ZentaoError('E2006');
-                    return await handleModuleTool(source, input as ToolInput, auth, options, extra.signal);
+                    return await handleModuleTool(source, input, auth, options, extra.signal, outcome => { writeOutcome = outcome; });
                 } catch (error) {
-                    return toolError(error, { module: mod.name, action: input.action });
+                    return toolError(error, { module: mod.name, action: input.action, ...(writeOutcome && { writeOutcome }) });
                 }
             });
         }

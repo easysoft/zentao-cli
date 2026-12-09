@@ -11,7 +11,7 @@ export function kebabCase(name: string): string {
 // Reserve global and processing flags so business fields cannot be consumed by Commander.
 export function parameterFlag(name: string): string {
     const flag = kebabCase(name);
-    return `--${['deadline', 'timeout', 'profile', 'config', 'format', 'color', 'input', 'yes', 'quiet', 'insecure', 'assistant', 'data', 'ids', 'fields', 'markdown', 'all', 'max-items', 'filter', 'sort', 'search'].includes(flag) ? 'data-' : ''}${flag}`;
+    return `--${['version', 'deadline', 'timeout', 'profile', 'config', 'format', 'color', 'input', 'yes', 'quiet', 'insecure', 'assistant', 'data', 'ids', 'fields', 'markdown', 'all', 'max-items', 'filter', 'sort', 'search'].includes(flag) ? 'data-' : ''}${flag}`;
 }
 
 export function pathIdType(mod: ModuleDefinition, action: ModuleAction, name: string) {

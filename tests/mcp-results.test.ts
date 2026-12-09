@@ -35,12 +35,50 @@ test('MCP returns stable structured data, contextual errors and explicit page pr
             code: 'E1004', module: 'product', action: 'get', message: expect.any(String),
         } });
         expect(failed.structuredContent).not.toHaveProperty('resultObjectType');
+        expect(failed.structuredContent).not.toHaveProperty('error.writeOutcome');
         const invalid = await mcp.client.callTool({ name: 'zentao_product', arguments: { action: 'list', params: { browseType: 'invalid' } } });
         expect(invalid.structuredContent).toMatchObject({ error: { code: 'E2009', module: 'product', action: 'list' } });
+        expect(invalid.structuredContent).not.toHaveProperty('error.writeOutcome');
     } finally {
         await mcp.close();
     }
 }, { timeout: 10_000 });
+
+test('MCP preserves SDK write outcomes for partial links, rejected writes and unsent requests', async () => {
+    const writes: string[] = [];
+    const mcp = await createMcpTestClient(req => {
+        const url = new URL(req.url);
+        if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '22.7' });
+        writes.push(url.pathname);
+        if (url.pathname.endsWith('/linkCase')) {
+            return Response.json({ status: 'success', message: { case: ['Case already linked'] }, diagnostic: 'private-receipt' });
+        }
+        return Response.json({ message: 'Assignment rejected' }, { status: 422 });
+    }, ['--modules', 'testtask']);
+    try {
+        const name = 'zentao_testtask';
+        const cases = [
+            { action: 'linkCase', params: { case: [42, 53], version: [2, 1] }, code: 'E2008', writeOutcome: 'unknown' },
+            { action: 'batchAssign', params: { caseIdList: [42], assignedTo: 'qa' }, code: 'E2008', writeOutcome: 'rejected' },
+            { action: 'linkCase', params: { case: [42, 53], version: [2] }, code: 'E2004', writeOutcome: 'not-sent' },
+        ];
+        const results = await Promise.all(cases.map(({ action, params }) => mcp.client.callTool({ name, arguments: { action, id: 17, params } })));
+        for (const [index, result] of results.entries()) {
+            const { action, code, writeOutcome } = cases[index];
+            expect(result).toMatchObject({
+                isError: true, structuredContent: { data: null, error: { module: 'testtask', action, code, writeOutcome } },
+            });
+            expect(result.content).toEqual([expect.objectContaining({ text: expect.stringContaining(JSON.stringify({ writeOutcome })) })]);
+            expect(JSON.stringify(result)).not.toContain('private-receipt');
+        }
+        expect(writes.sort()).toEqual(['/api.php/v2/testtasks/17/batchAssign', '/api.php/v2/testtasks/17/linkCase']);
+        const { tools } = await mcp.client.listTools();
+        expect(tools.find(tool => tool.name === name)?.outputSchema)
+            .toHaveProperty('properties.error.properties.writeOutcome.enum', ['not-sent', 'rejected', 'unknown', 'confirmed']);
+    } finally {
+        await mcp.close();
+    }
+});
 
 test('MCP reports partial image uploads and preserves reconciliation details for unconfirmed saves', async () => {
     let confirmSave = true;
@@ -79,7 +117,7 @@ test('MCP reports partial image uploads and preserves reconciliation details for
         const uncertain = await call();
         expect(savedUids[1]).toEqual(expect.any(String));
         expect(uncertain).toMatchObject({
-            isError: true, structuredContent: { data: null, error: { details: { uid: savedUids[1], fileIDs: [42] } } },
+            isError: true, structuredContent: { data: null, error: { writeOutcome: 'unknown', details: { uid: savedUids[1], fileIDs: [42] } } },
         });
         expect(JSON.stringify(uncertain.content)).toContain(savedUids[1]!);
         expect(JSON.stringify(uncertain.content)).toContain('42');

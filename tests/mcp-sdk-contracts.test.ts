@@ -74,6 +74,28 @@ test('MCP rejects invalid requirement statuses and unrelated body fields before 
     }
 });
 
+test('MCP sends task execution only for an explicit move', async () => {
+    const writes: unknown[] = [];
+    const mcp = await createMcpTestClient(async req => {
+        const url = new URL(req.url);
+        if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '22.7' });
+        if (req.method === 'GET') return Response.json({ task: { id: 42, name: 'Original', execution: 12 } });
+        writes.push(await req.json());
+        return Response.json({ status: 'success' });
+    }, ['--modules', 'task']);
+    try {
+        for (const input of [
+            { params: { name: 'Renamed' } }, { execution: 34 }, { params: { data: { execution: 35 } } },
+        ]) {
+            const result = await mcp.client.callTool({ name: 'zentao_task', arguments: { action: 'update', id: 42, ...input } });
+            expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
+        }
+        expect(writes).toEqual([{ name: 'Renamed' }, { name: 'Original', execution: 34 }, { name: 'Original', execution: 35 }]);
+    } finally {
+        await mcp.close();
+    }
+});
+
 test('MCP scope shortcuts never replace array fields', async () => {
     let requests = 0;
     const mcp = await createMcpTestClient(() => { requests++; return Response.json({}); });

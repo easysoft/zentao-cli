@@ -34,6 +34,18 @@ test('typed flags preserve string values and accept space/equal syntax', async (
     expect(result.exitCode, result.stderr).toBe(0);
     expect(calls.at(-1)?.body).toMatchObject({ name: '007', desc: 'true' });
 });
+test('link-case sends paired case versions through the business flag', async () => {
+    const result = await run([
+        'testtask', 'link-case', '17', '--case', '42', '--case', '53',
+        '--data-version', '2', '--data-version', '1', '--format=json',
+    ]);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout).ok).toBe(true);
+    expect(calls.at(-1)).toMatchObject({
+        path: '/api.php/v2/testtasks/17/linkCase',
+        body: { case: [42, 53], version: [2, 1] },
+    });
+});
 test('only the parsed color option enables ANSI for a Markdown detail', async () => {
     const args = ['product', 'get', '1', '--format=markdown'];
     const plain = await run(['--assistant', '--color=always', ...args]);

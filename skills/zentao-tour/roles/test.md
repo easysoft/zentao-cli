@@ -31,11 +31,20 @@ zentao testcase create --product-id=<产品ID> --story=<需求ID> --data '{"titl
 zentao testtask create --product-id=<产品ID> --name="<测试单名称>" --build=<版本ID> --execution=<执行ID> --begin=<YYYY-MM-DD> --end=<YYYY-MM-DD>
 ```
 
-`build` 是数值版本 ID，不能用 Bug 接口的 `trunk` 值替代。当前 CLI 没有将用例关联到测试单或执行用例的动作，应在禅道界面完成这些步骤。不要把创建测试单描述为“用例已经关联并跑通”。此模块也没有 `get`，必要时通过列表核实创建结果：
+`build` 填数值版本 ID。通过产品的测试单列表核实创建结果。
 
 ```bash
-zentao testtask --product=<产品ID> --fields=id,name,status,build --page=<页码> --page-size=100 --format=json
+zentao testtask list --product=<产品ID> --fields=id,name,status,build --page=<页码> --page-size=100 --format=json
 ```
+
+`zentao testtask --help` 列出 `link-case` 和 `batch-assign` 时，可以关联指定版本的用例，再指派执行人。下例将用例 42 的第 2 版加入测试单 17，再把该用例指派给 `lisi`。
+
+```bash
+zentao testtask link-case 17 --case 42 --data-version 2
+zentao testtask batch-assign 17 --case-id-list 42 --assigned-to lisi
+```
+
+只提交尚未关联的用例。重复关联会重建执行记录并重置指派人。批量关联报错时，先在测试单中核对已关联的用例，再补交缺项。执行用例和登记结果仍在禅道界面完成。
 
 用户只想看自己负责的测试单时，可先查看 `zentao my testtasks --help`，支持当前服务器版本后调用 `zentao my testtasks --page=1 --page-size=20`；E2010 时仍使用上面的产品范围查询。
 

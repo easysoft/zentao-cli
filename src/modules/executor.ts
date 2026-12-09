@@ -53,13 +53,18 @@ export async function executeModuleCommand(
     resolvedParams: Record<string, unknown>,
     options: ModuleActionOptions,
     config: UserConfig,
+    onWriteOutcome?: RequestOptions['onWriteOutcome'],
 ): Promise<ModuleExecutionResult> {
     const action = getAction(module, actionName);
     if (!action) {
         throw new ZentaoError('E2005', { module: module.name });
     }
 
-    const params = { ...resolvedParams };
+    const requestName = `${module.name}/${action.name}`;
+    // An own undefined skips SDK autofill and JSON serialization, so an ordinary edit cannot move a task.
+    const params: Record<string, unknown> = requestName === 'task/update'
+        ? { execution: undefined, ...resolvedParams }
+        : { ...resolvedParams };
     if (module.name === 'relation' && action.name === 'unlink') {
         // Old object selectors plus an ID alias could otherwise delete an unrelated relation.
         const legacy = ['objectType', 'objectID', 'relatedObjectType', 'relatedObjectID', 'relationName'].filter(name => Object.hasOwn(params, name));
@@ -70,7 +75,6 @@ export async function executeModuleCommand(
             });
         }
     }
-    const requestName = `${module.name}/${action.name}`;
     const fields = parseFields(options.pick);
     const outputFormat = options.format ?? config.defaultOutputFormat ?? 'table';
     const rawOutput = outputFormat === 'raw';
@@ -104,6 +108,7 @@ export async function executeModuleCommand(
         actionAssistant: options.assistant,
         autoFill: canAutoFill(module, action),
         throwOnFail: true,
+        onWriteOutcome,
         continueOnFileUploadError: !localUploadsBlocked(),
         onFileError: rawOutput ? warning => { rawFileWarnings.push(warning); } : undefined,
         recPerPage: pagination ? String(getParam(pagination.size.name)) : undefined,
@@ -131,7 +136,10 @@ export async function executeModuleCommand(
     try {
         if (rawOutput) {
             let outcome: WriteOutcome | undefined;
-            const rawOptions: RequestOptions = { ...requestOptions, onWriteOutcome: value => { outcome = value; } };
+            const rawOptions: RequestOptions = { ...requestOptions, onWriteOutcome: value => {
+                outcome = value;
+                return onWriteOutcome?.(value);
+            } };
             const rawResponse = rawWithImages
                 ? (await request(requestName, params, { ...rawOptions, raw: false, throwOnFail: false })).data
                 : await request(requestName, params, { ...rawOptions, raw: true });

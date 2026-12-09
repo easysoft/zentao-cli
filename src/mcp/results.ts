@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { FileWarning } from 'zentao-api';
+import type { FileWarning, WriteOutcome } from 'zentao-api';
 import { fileRecoveryDetails, mapSdkError, ZentaoError } from '../errors.js';
 import type { ListPagerInfo } from '../types/index.js';
 
@@ -13,6 +13,7 @@ const fileWarningsSchema = z.array(z.object({
 
 const errorSchema = z.object({
     code: z.string(), message: z.string(), module: z.string().optional(), action: z.string().optional(),
+    writeOutcome: z.enum(['not-sent', 'rejected', 'unknown', 'confirmed']).optional(),
 });
 
 export const outputSchema = z.object({ data: z.unknown(), resultObjectType: z.string().optional(), error: errorSchema.optional() });
@@ -55,14 +56,15 @@ export function toolResult(data: unknown, extra?: {
     };
 }
 
-export function toolError(error: unknown, context?: { module: string; action: string }): CallToolResult {
+export function toolError(error: unknown, context?: { module: string; action: string; writeOutcome?: WriteOutcome }): CallToolResult {
     error = mapSdkError(error);
     const code = error instanceof ZentaoError ? `E${error.code}` : 'E_INTERNAL';
     const message = error instanceof Error ? error.message : String(error);
     const details = code !== 'E2009' && error instanceof Error && 'details' in error ? fileRecoveryDetails(error.details) : undefined;
+    const textDetails = context?.writeOutcome ? { writeOutcome: context.writeOutcome, ...details } : details;
     return {
         isError: true,
         structuredContent: { data: null, error: { code, message, ...context, ...(details && { details }) } },
-        content: [{ type: 'text', text: `${code}: ${message}${details ? '\n' + JSON.stringify(details) : ''}` }],
+        content: [{ type: 'text', text: `${code}: ${message}${textDetails ? '\n' + JSON.stringify(textDetails) : ''}` }],
     };
 }

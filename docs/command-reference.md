@@ -100,7 +100,7 @@ MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST
 
 ## 覆盖范围
 
-开发版本 CLI **0.5.2** / SDK **0.9.6**，15 个内置一级命令、43 个模块、366 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
+开发版本 CLI **0.5.2** / SDK **0.9.7**，15 个内置一级命令、43 个模块、370 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
 
 <a id="global-options"></a>
 
@@ -2940,6 +2940,10 @@ Commands:
   activate [options] [target]       激活需求（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
   change [options] [target]         变更需求（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
   close [options] [target]          关闭需求（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
+  submit-review [options] [target]  提交研发需求评审（最低版本：22.0 / biz13.0 / max8.0 /
+                                    ipd5.0）
+  review [options] [target]         评审研发需求（最低版本：22.7 / biz13.7 / max8.7 /
+                                    ipd5.7）
   get-grades [options]              获取需求层级选项（最低版本：22.5 / biz13.5 / max8.5 /
                                     ipd5.5）
 ```
@@ -3389,6 +3393,84 @@ Options:
 | --story-id | storyID | path | integer | 是 | — | 需求ID<br>{} |
 | --closed-reason | closedReason | body | string | 是 | — | 关闭原因(done 已完成 \| subdivided 已拆分 \| duplicate 重复 \| postponed 延期 \| willnotdo 不做 \| cancel 已取消 \| bydesign 设计如此)<br>{} |
 | --comment | comment | body | string | 否 | — | 备注<br>{} |
+
+<a id="action-story-submit-review"></a>
+
+## zentao story submit-review
+
+```text
+Usage: zentao story submit-review [options] [target]
+
+提交研发需求评审（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
+
+Arguments:
+  target                  单个 storyID；也可使用命名参数
+
+Options:
+  --story-id <value>      研发需求 ID（必填）
+  --reviewer <value>      评审人账号列表（必填）
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --ids <ids>             批量目标 ID，逗号分隔并去重
+  --batch-fail-fast       失败后跳过剩余目标
+  -h, --help              显示命令帮助
+```
+
+最低版本：22.0 / biz13.0 / max8.0 / ipd5.0。
+
+将需求交给指定评审人。重新送审会替换当前版本的评审记录。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --story-id | storyID | path | integer | 是 | — | 研发需求 ID<br>{} |
+| --reviewer | reviewer | body | array | 是 | — | 评审人账号列表<br>{"minItems":1,"items":{"type":"string"}} |
+
+<a id="action-story-review"></a>
+
+## zentao story review
+
+```text
+Usage: zentao story review [options] [target]
+
+评审研发需求（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
+
+Arguments:
+  target                     单个 storyID；也可使用命名参数
+
+Options:
+  --story-id <value>         研发需求 ID（必填）
+  --result <value>           评审结论（必填）
+  --assigned-to <value>      指派人账号
+  --pri <value>              优先级
+  --estimate <value>         预计工时
+  --reviewed-date <value>    评审时间，默认使用客户端当前本地时间（YYYY-MM-DD HH:mm:ss）
+  --closed-reason <value>    拒绝原因，result 为 reject 时必填
+  --duplicate-story <value>  重复的需求 ID，closedReason 为 duplicate 时必填
+  --comment <value>          评审意见
+  --data <json|@file|@->     JSON 对象、文件或显式标准输入
+  --ids <ids>                批量目标 ID，逗号分隔并去重
+  --batch-fail-fast          失败后跳过剩余目标
+  -h, --help                 显示命令帮助
+```
+
+最低版本：22.7 / biz13.7 / max8.7 / ipd5.7。
+
+记录当前账号的评审结论。省略指派人、优先级或预计工时时，SDK 读取一次需求详情，保留缺省字段的现值。多人评审后可用 story/get 查询最终状态。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --story-id | storyID | path | integer | 是 | — | 研发需求 ID<br>{} |
+| --result | result | body | string | 是 | — | 评审结论<br>{"options":[{"value":"pass","label":"通过"},{"value":"clarify","label":"有待明确"},{"value":"reject","label":"拒绝首版需求"},{"value":"revert","label":"撤销变更"}]} |
+| --assigned-to | assignedTo | body | string | 否 | — | 指派人账号<br>{} |
+| --pri | pri | body | integer | 否 | — | 优先级<br>{} |
+| --estimate | estimate | body | number | 否 | — | 预计工时<br>{} |
+| --reviewed-date | reviewedDate | body | string | 否 | — | 评审时间，默认使用客户端当前本地时间（YYYY-MM-DD HH:mm:ss）<br>{} |
+| --closed-reason | closedReason | body | string | 否 | — | 拒绝原因，result 为 reject 时必填<br>{} |
+| --duplicate-story | duplicateStory | body | integer | 否 | — | 重复的需求 ID，closedReason 为 duplicate 时必填<br>{} |
+| --comment | comment | body | string | 否 | — | 评审意见<br>{} |
 
 <a id="action-story-get-grades"></a>
 
@@ -5229,6 +5311,7 @@ Options:
   --module <value>         所属模块
   --story <value>          相关需求
   --desc <value>           任务描述 (HTML)
+  --execution <value>      目标执行 ID。目标执行须与任务同项目，且当前用户可访问原执行和目标执行。
   --parent <value>         父任务
   --uid <value>            预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
                            biz14.0 / max9.0 / ipd6.0 或更新版本。
@@ -5259,6 +5342,7 @@ Options:
 | --module | module | body | integer | 否 | — | 所属模块<br>{"format":"int32"} |
 | --story | story | body | integer | 否 | — | 相关需求<br>{"format":"int32"} |
 | --desc | desc | body | string | 否 | — | 任务描述 (HTML)<br>{} |
+| --execution | execution | body | integer | 否 | — | 目标执行 ID。目标执行须与任务同项目，且当前用户可访问原执行和目标执行。<br>{"format":"int32"} |
 | --parent | parent | body | integer | 否 | — | 父任务<br>{"format":"int32"} |
 | --uid | uid | body | string | 否 | — | 预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 / biz14.0 / max9.0 / ipd6.0 或更新版本。<br>{} |
 
@@ -7608,15 +7692,19 @@ Usage: zentao testtask [options] [command]
 测试单
 
 Options:
-  -h, --help                 显示命令帮助
+  -h, --help                       显示命令帮助
 
 Commands:
-  props                      返回对象字段定义（离线）
-  list [options]             获取测试单列表，支持获取产品/项目/执行下的测试单（最低版本：22.0 / biz13.0 /
-                             max8.0 / ipd5.0）
-  create [options]           创建测试单（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
-  update [options] [target]  修改测试单（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
-  delete [options] [target]  删除测试单（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
+  props                            返回对象字段定义（离线）
+  list [options]                   获取测试单列表，支持获取产品/项目/执行下的测试单（最低版本：22.0 / biz13.0
+                                   / max8.0 / ipd5.0）
+  create [options]                 创建测试单（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
+  update [options] [target]        修改测试单（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
+  delete [options] [target]        删除测试单（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
+  link-case [options] [target]     测试单关联用例（最低版本：22.2 / biz13.2 / max8.2 /
+                                   ipd5.2）
+  batch-assign [options] [target]  指派测试单用例执行人（最低版本：22.2 / biz13.2 / max8.2 /
+                                   ipd5.2）
 ```
 
 <a id="action-testtask-list"></a>
@@ -7789,6 +7877,74 @@ Options:
 | 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
 | --- | --- | --- | --- | --- | --- | --- |
 | --testtask-id | testtaskID | path | integer | 是 | — | 测试单ID<br>{} |
+
+<a id="action-testtask-link-case"></a>
+
+## zentao testtask link-case
+
+```text
+Usage: zentao testtask link-case [options] [target]
+
+测试单关联用例（最低版本：22.2 / biz13.2 / max8.2 / ipd5.2）
+
+Arguments:
+  target                  单个 testtaskID；也可使用命名参数
+
+Options:
+  --testtask-id <value>   测试单 ID（必填）
+  --case <value>          待关联的用例 ID 数组（必填）
+  --data-version <value>  对应的用例版本号，长度和顺序须与 case 一致（必填）
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --ids <ids>             批量目标 ID，逗号分隔并去重
+  --batch-fail-fast       失败后跳过剩余目标
+  -h, --help              显示命令帮助
+```
+
+最低版本：22.2 / biz13.2 / max8.2 / ipd5.2。
+
+按顺序配对用例 ID 和版本号。仅提交尚未关联的用例，重复关联会重建执行记录并重置指派人。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --testtask-id | testtaskID | path | integer | 是 | — | 测试单 ID<br>{} |
+| --case | case | body | array | 是 | — | 待关联的用例 ID 数组<br>{"minItems":1,"items":{"type":"integer","minimum":1}} |
+| --data-version | version | body | array | 是 | — | 对应的用例版本号，长度和顺序须与 case 一致<br>{"minItems":1,"items":{"type":"integer","minimum":1}} |
+
+<a id="action-testtask-batch-assign"></a>
+
+## zentao testtask batch-assign
+
+```text
+Usage: zentao testtask batch-assign [options] [target]
+
+指派测试单用例执行人（最低版本：22.2 / biz13.2 / max8.2 / ipd5.2）
+
+Arguments:
+  target                  单个 testtaskID；也可使用命名参数
+
+Options:
+  --testtask-id <value>   测试单 ID（必填）
+  --case-id-list <value>  本测试单已关联的用例 ID 数组（必填）
+  --assigned-to <value>   执行人账号（必填）
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --ids <ids>             批量目标 ID，逗号分隔并去重
+  --batch-fail-fast       失败后跳过剩余目标
+  -h, --help              显示命令帮助
+```
+
+最低版本：22.2 / biz13.2 / max8.2 / ipd5.2。
+
+把本测试单中已关联的用例指派给指定账号，同一用例可以在不同测试单中分别指派。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --testtask-id | testtaskID | path | integer | 是 | — | 测试单 ID<br>{} |
+| --case-id-list | caseIdList | body | array | 是 | — | 本测试单已关联的用例 ID 数组<br>{"minItems":1,"items":{"type":"integer","minimum":1}} |
+| --assigned-to | assignedTo | body | string | 是 | — | 执行人账号<br>{"minLength":1} |
 
 <a id="module-release"></a>
 
@@ -14503,7 +14659,7 @@ Arguments:
 Options:
   --project-id <value>    项目ID（必填）
   --title <value>         基线名称。（必填）
-  --version <value>       基线版本。（必填）
+  --data-version <value>  基线版本。（必填）
   --category <value>      纳入基线的交付物 ID 列表。（必填）
   --type <value>          基线类型。
   --status <value>        基线状态。
@@ -14520,7 +14676,7 @@ Options:
 | --- | --- | --- | --- | --- | --- | --- |
 | --project-id | projectID | path | integer | 是 | — | 项目ID<br>{} |
 | --title | title | body | string | 是 | — | 基线名称。<br>{} |
-| --version | version | body | string | 是 | — | 基线版本。<br>{} |
+| --data-version | version | body | string | 是 | — | 基线版本。<br>{} |
 | --category | category | body | array | 是 | — | 纳入基线的交付物 ID 列表。<br>{"items":{"type":"string"}} |
 | --type | type | body | string | 否 | — | 基线类型。<br>{} |
 | --status | status | body | string | 否 | — | 基线状态。<br>{} |
@@ -14569,7 +14725,7 @@ Arguments:
 Options:
   --baseline-id <value>   baselineID（必填）
   --title <value>         基线名称。（必填）
-  --version <value>       基线版本。（必填）
+  --data-version <value>  基线版本。（必填）
   --category <value>      纳入基线的交付物 ID 列表。（必填）
   --comment <value>       编辑备注。
   --data <json|@file|@->  JSON 对象、文件或显式标准输入
@@ -14588,7 +14744,7 @@ Options:
 | --- | --- | --- | --- | --- | --- | --- |
 | --baseline-id | baselineID | path | integer | 是 | — | baselineID<br>{} |
 | --title | title | body | string | 是 | — | 基线名称。<br>{} |
-| --version | version | body | string | 是 | — | 基线版本。<br>{} |
+| --data-version | version | body | string | 是 | — | 基线版本。<br>{} |
 | --category | category | body | array | 是 | — | 纳入基线的交付物 ID 列表。<br>{"items":{"type":"string"}} |
 | --comment | comment | body | string | 否 | — | 编辑备注。<br>{} |
 

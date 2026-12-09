@@ -22,7 +22,9 @@ zentao story create --product-id 1 --data @- < body.json
 
 story/requirement/epic 的 create/change：没有有效 reviewer 时跳过评审，状态默认 active；显式 status=draft 保留草稿。有有效 reviewer 时状态固定 reviewing。change 不自动保存原草稿状态，先核对业务意图。
 
-更新 autoFill 仅在存在匹配的详情操作时生效，只补动作声明的可写字段；显式空字符串不会被当成缺省。状态流转不自动补全。不要复制整份 GET 结果作为请求体。
+更新时只传本次要改的字段。存在匹配的详情操作时，autoFill 会补全动作声明的其他可写字段，并保留显式传入的空字符串。
+
+研发需求用 `zentao story submit-review 17 --reviewer lisi` 送审。重新送审会替换当前版本的评审记录。评审人用自己的账号执行 `zentao story review 17 --result pass`。省略 `assignedTo`、`pri` 或 `estimate` 时，SDK 会读取一次详情以保留现值。多人评审后用 `zentao story get 17 --fields status` 核实最终状态。
 
 用户指定本地截图时，在对应 HTML 字段的图片位置写 `file:./`、`file:../`、`file:~/` 或绝对文件 URL。相对路径以命令执行目录为准。CLI 和本地 stdio MCP 会自动上传并绑定图片。保存成功后，CLI 单项 JSON 的警告在 `meta.fileWarnings`，批量 JSON 的警告在每个成功项的 `meta.fileWarnings`，MCP 的警告在 `structuredContent.fileWarnings`。向用户指出上传失败后用文字占位的图片。
 
