@@ -27,7 +27,7 @@ test.each(['mcp', 'mcp serve'] as const)('%s shares one preferred password login
     });
     try {
         await mcp.client.listTools();
-        expect(paths).toEqual([]);
+        expect(paths.splice(0)).toEqual(['/']);
         const list = () => mcp.client.callTool({ name: 'zentao_product', arguments: { action: 'list' } });
         const results = await Promise.all([list(), list()]);
         for (const result of results) expect(result.isError).not.toBe(true);
@@ -59,7 +59,7 @@ test('read-only mode restricts discovery and rejects writes and unselected modul
         ] as const) {
             expect((await mcp.client.callTool({ name, arguments: args })).isError).toBe(true);
         }
-        expect(requests).toEqual([]);
+        expect(requests).toEqual([new URL('?mode=getconfig', mcp.siteUrl).href]);
         expect((await mcp.client.callTool({ name: 'zentao_product', arguments: { action: 'get', id: 1 } })).isError).not.toBe(true);
     } finally {
         await mcp.close();
@@ -70,11 +70,11 @@ test('split tools preserve every action exactly once and accurately mark reads a
     const requests: string[] = [];
     const mcp = await createMcpTestClient(req => {
         requests.push(req.method);
-        return Response.json({ version: '22.5', product: { id: 1, name: 'Original' }, id: 1 });
+        return Response.json({ version: '23.0', product: { id: 1, name: 'Original' }, id: 1 });
     }, ['--split-tools']);
     try {
         const { tools } = await mcp.client.listTools();
-        for (const mod of getAllModules()) {
+        for (const mod of getAllModules('23.0')) {
             const groups = tools.filter(tool => tool.name === `zentao_${mod.name}_read` || tool.name === `zentao_${mod.name}_write`);
             const actions = groups.flatMap(tool => (tool.inputSchema.properties!.action as { enum: string[] }).enum);
             expect(actions.sort()).toEqual(mod.actions.map(action => action.name).sort());
@@ -83,7 +83,7 @@ test('split tools preserve every action exactly once and accurately mark reads a
         expect(tools.find(tool => tool.name === 'zentao_risk_write')?.annotations?.destructiveHint).toBe(true);
         expect(tools.find(tool => tool.name === 'zentao_issue_write')?.annotations?.destructiveHint).toBe(false);
         expect((await mcp.client.callTool({ name: 'zentao_product_read', arguments: { action: 'update', id: 1 } })).isError).toBe(true);
-        expect(requests).toEqual([]);
+        expect(requests.splice(0)).toEqual(['GET']);
         expect((await mcp.client.callTool({ name: 'zentao_product_read', arguments: { action: 'get', id: 1 } })).isError).not.toBe(true);
         expect((await mcp.client.callTool({ name: 'zentao_product_write', arguments: { action: 'create', params: { name: 'Mock only' } } })).isError).not.toBe(true);
         expect(requests).toEqual(['GET', 'GET', 'POST']);

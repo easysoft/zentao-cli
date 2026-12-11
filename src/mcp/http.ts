@@ -8,8 +8,8 @@ import { resolveAssistant } from '../api/assistant.js';
 import { DEFAULT_CONFIG } from '../config/defaults.js';
 import { ZentaoError } from '../errors.js';
 import { createMcpServer } from './server.js';
-import { bindPageLinks } from './link-tool.js';
-import type { McpToolOptions } from './tools.js';
+import { bindMcpSite } from './site.js';
+import type { McpToolOptions, ToolListCache } from './tools.js';
 import { createMcpStartHandler, isStartRoute, START_BODY_LIMIT } from './start.js';
 
 export interface McpHttpOptions extends McpToolOptions {
@@ -138,17 +138,18 @@ export async function startMcpHttpServer(options: McpHttpOptions): Promise<McpHt
     const site = createClient(url.toString()).siteUrl;
     const config = { ...DEFAULT_CONFIG, pagers: {}, timeout: options.timeout ?? DEFAULT_CONFIG.timeout, insecure: options.insecure ?? DEFAULT_CONFIG.insecure };
     const startPage = createMcpStartHandler({ ...options, url: site, timeout: config.timeout });
-    const pageLink = bindPageLinks(() => ({ server: site }), config);
-    const authFor = (token?: string) => ({
-        pageLink,
+    const siteTools = bindMcpSite(() => ({ server: site }), config);
+    const listCache: ToolListCache = {};
+    const serverFor = (token?: string) => createMcpServer({
+        ...siteTools,
         getSiteUrl: () => site,
         async getContext() {
             return { client: createClient(site, token, { ...config, actionAssistant }), config, identity: { server: site } };
         },
-    });
+    }, options, listCache);
     // Validate tool selection at startup, rather than failing the first client request.
-    await createMcpServer(authFor(), options).close();
-    if (process.versions.bun) return startBunHttpServer(options, config.timeout, authFor, startPage);
+    await serverFor().close();
+    if (process.versions.bun) return startBunHttpServer(options, config.timeout, serverFor, startPage);
     const active = new Set<() => void>();
     const sockets = new Set<Socket>();
     const server = createServer({ requestTimeout: RECEIVE_TIMEOUT }, (req, res) => {
@@ -207,7 +208,7 @@ export async function startMcpHttpServer(options: McpHttpOptions): Promise<McpHt
                 cleanup();
             }, Math.max(60_000, config.timeout));
             deadline.unref();
-            mcp = createMcpServer(authFor(decision.token), options);
+            mcp = serverFor(decision.token);
             const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
             await mcp.connect(transport);
             if (finished) { await mcp.close(); return; }
@@ -256,7 +257,7 @@ export async function startMcpHttpServer(options: McpHttpOptions): Promise<McpHt
 async function startBunHttpServer(
     options: McpHttpOptions,
     timeout: number,
-    authFor: (token?: string) => Parameters<typeof createMcpServer>[0],
+    serverFor: (token: string) => ReturnType<typeof createMcpServer>,
     startPage: ReturnType<typeof createMcpStartHandler>,
 ): Promise<McpHttpServer> {
     const active = new Set<() => void>();
@@ -338,7 +339,7 @@ async function startBunHttpServer(
                     const { body, status: readStatus } = await readJson(MAX_BODY_BYTES);
                     if (readStatus) return error(readStatus, readStatus === 400 && (finished || req.signal.aborted) ? '请求已取消' : bodyError(readStatus));
                     reader = undefined;
-                    mcp = createMcpServer(authFor(decision.token), options);
+                    mcp = serverFor(decision.token);
                     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
                     await mcp.connect(transport);
                     if (finished) { await mcp.close(); return error(400, '请求已取消'); }

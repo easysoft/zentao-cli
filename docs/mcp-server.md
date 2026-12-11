@@ -57,6 +57,8 @@ curl http://127.0.0.1:9090/healthz   # {"status":"ok"}
 zentao --timeout 20000 mcp-server https://zentao.example.com --read-only --modules product,story,task,bug
 ```
 
+HTTP MCP 只列出固定站点的禅道版本、模块设置和只读设置都允许的动作。例如开源版 22.0 的需求工具会隐藏要求 22.5 的 `getGrades`。各客户端共用该实例的匿名版本查询缓存。
+
 HTTP MCP 不读取本地 profile。启动时的标记也用于接入页面获取 Token；业务工具可逐次覆盖，匿名服务配置探测不携带标记。详见[操作来源标记](mcp-user-guide.md#操作来源标记)。
 
 ## 2. 配置常驻运行
@@ -220,7 +222,8 @@ curl http://127.0.0.1:9090/healthz
 | 返回 HTTP 405，或 `/sse` 返回 404 | 在客户端中选择 Streamable HTTP 并使用 `/mcp` 地址。浏览器直接打开 `/mcp` 返回 405 属于正常现象 |
 | 返回 HTTP 504，或执行中断开 | 调用超过执行时限。写入操作先查询是否已生效；经常出现时调大 `--timeout` 和代理的 `proxy_read_timeout` |
 | 工具返回 `E1004` | Token 无效或已失效，用户从对应的禅道站点重新获取 |
-| 工具返回 `E2006`，或看不到某些工具 | 账号在禅道中没有权限，或启动时设置了 `--read-only`、`--modules` 限制 |
+| 工具返回 `E2006` | 检查账号在禅道中的权限 |
+| 看不到某个工具或动作 | 检查站点版本、`--modules` 和 `--read-only`，可通过 `zentao_action_help` 查看动作的最低版本 |
 | 工具返回 `E5001` / `E5002` | 服务访问禅道超时 / 证书验证失败，检查网络、`--timeout` 或[部署前确认](#部署前确认)中的证书配置 |
 | 接入页面提示请求来源不正确 | 服务已重启，用户刷新页面即可；仍出现时，检查代理是否保留了 `Host`、`Origin`、`X-Zentao-Start` 头，以及多实例的会话保持 |
 

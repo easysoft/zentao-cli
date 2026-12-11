@@ -99,7 +99,7 @@ MCP 业务工具报错时，SDK 给出的写入状态保存在 `structuredConten
 | 工具返回 `E2010` | 当前禅道版本不支持该操作 |
 | 工具返回 `E5001` | 服务访问禅道超时；检查服务器到禅道的网络，或调大全局 `--timeout`，并同步调大代理的 `proxy_read_timeout` |
 | 工具返回 `E5002` | 服务无法验证禅道证书；用 `NODE_EXTRA_CA_CERTS` 指定内部 CA，或临时使用全局 `--insecure` |
-| 看不到工具，或不能执行某个操作 | 检查服务是否已在当前 Agent 中启用，以及启动时的 `--read-only`、`--modules` 限制 |
+| 看不到工具，或不能执行某个操作 | 检查服务是否已在当前 Agent 中启用，通过 `zentao_action_help` 核对站点版本要求，并检查 `--read-only` 和 `--modules` 设置 |
 | 无法上传本地附件 | HTTP 模式禁用读取本地路径的上传操作，请使用本地 CLI 或 stdio MCP |
 | `/healthz` 正常，业务调用失败 | 健康检查只检查服务进程；继续检查禅道地址、Token、账号权限和版本要求 |
 | `zentao_profile` 返回 `account=null` | HTTP 模式通过 `my/profile` 查询当前 Token 所属账号。请检查站点是否达到对应系列的最低版本（23.0、biz14.0、max9.0、ipd6.0）。较早版本返回空账号，可调用有权限的只读业务工具验证连接 |

@@ -22,13 +22,9 @@ extendModuleAction('file', 'get', action => {
 });
 
 /** 按名称（大小写不敏感）查找模块定义；未注册时返回 undefined */
-export function getModule(name: string): ModuleDefinition | undefined {
+export function getModule(name: string, version?: string): ModuleDefinition | undefined {
     if (!name) return undefined;
-    try {
-        return brandMetadata(sdkGetModule(name));
-    } catch {
-        return undefined;
-    }
+    return brandMetadata(sdkGetModule(name, { version }));
 }
 
 /** 返回所有已注册模块名，用于生成动态子命令 */
@@ -37,8 +33,8 @@ export function getModuleNames(): string[] {
 }
 
 /** 返回所有已注册模块定义 */
-export function getAllModules(): ModuleDefinition[] {
-    return sdkGetModuleNames().map((name) => brandMetadata(sdkGetModule(name)!));
+export function getAllModules(version?: string): ModuleDefinition[] {
+    return sdkGetModuleNames().flatMap(name => getModule(name, version) ?? []);
 }
 
 /** 返回模块对应对象的属性名及中文说明 */
@@ -50,7 +46,8 @@ export function getObjectProps(moduleName: string): Record<string, string> {
 
 /** 按动作名解析 action：支持 `ls` 别名、基础 CRUD 与扩展 action */
 export function getAction(mod: ModuleDefinition, actionName: string): ModuleAction | undefined {
-    return brandMetadata(sdkGetModuleAction(mod.name, actionName));
+    const name = (actionName === 'ls' ? 'list' : actionName).toLowerCase();
+    return mod.actions.find(action => action.name.toLowerCase() === name);
 }
 
 export const getModuleActionParams: typeof sdkGetModuleActionParams = (moduleName, actionName, options) => {

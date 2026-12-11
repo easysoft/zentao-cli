@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import { getAllModules } from '../src/modules/helper.js';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,9 +51,10 @@ describe('MCP server (stdio e2e smoke)', () => {
     test(
         'discovers all module actions and provides their parameters without authentication',
         async () => {
+            const dir = mkdtempSync(join(tmpdir(), 'zentao-mcp-offline-'));
             const transport = new StdioClientTransport({
                 command: 'bun',
-                args: ['--no-env-file', 'run', join(repoRoot, 'src/index.ts'), 'mcp', 'serve'],
+                args: ['--no-env-file', 'run', join(repoRoot, 'src/index.ts'), '--config', join(dir, 'config.json'), 'mcp', 'serve'],
                 cwd: repoRoot,
             });
 
@@ -108,6 +110,7 @@ describe('MCP server (stdio e2e smoke)', () => {
                 expect(tools.find(tool => tool.name === 'zentao_my')?.annotations?.destructiveHint).toBe(true);
             } finally {
                 await client.close();
+                rmSync(dir, { recursive: true, force: true });
             }
         },
         { timeout: 20_000 },
@@ -158,9 +161,16 @@ describe('MCP server (stdio e2e smoke)', () => {
         const client = new Client({ name: 'zentao-cli-switch-test', version: '0.0.0' });
         const getProduct = () => client.callTool({ name: 'zentao_product', arguments: { action: 'get', id: 1 } });
         const getGrades = () => client.callTool({ name: 'zentao_story', arguments: { action: 'getGrades' } });
+        const listsGrades = async () => {
+            const tool = (await client.listTools()).tools.find(tool => tool.name === 'zentao_story')!;
+            return (tool.inputSchema.properties!.action as { enum: string[] }).enum.includes('getGrades');
+        };
+        let changes = 0;
+        client.setNotificationHandler(ToolListChangedNotificationSchema, () => { changes++; });
 
         try {
             await client.connect(transport);
+            expect(await listsGrades()).toBe(false);
             expect((await getProduct()).isError).not.toBe(true);
             const unsupported = await getGrades();
             expect(unsupported).toMatchObject({ isError: true, content: [{ type: 'text', text: expect.stringContaining('E2010:') }] });
@@ -170,6 +180,8 @@ describe('MCP server (stdio e2e smoke)', () => {
             expect(switched).toMatchObject({
                 content: [{ type: 'text', text: JSON.stringify({ status: 'success', currentProfile: selectedKey }, null, 2) }],
             });
+            expect(await listsGrades()).toBe(true);
+            expect(changes).toBe(1);
             const page = await client.callTool({ name: 'zentao_link', arguments: { action: 'create', module: 'story', method: 'view', vars: ['id=7'] } });
             expect(page.structuredContent).toEqual({ data: new URL('/b/story-view-7.html', server.url).href });
             const getFile = (site: string) => client.callTool({ name: 'zentao_file', arguments: { action: 'get', url: site + '/file-read-7.png' } });
@@ -185,7 +197,9 @@ describe('MCP server (stdio e2e smoke)', () => {
             expect((await getProduct()).isError).not.toBe(true);
             expect(requests).toEqual([
                 { path: '/a/', token: null },
+                { path: '/a/', token: null },
                 { path: '/a/api.php/v2/products/1', token: 'test-token-a' },
+                { path: '/b/', token: null },
                 { path: '/b/', token: null },
                 { path: '/b/api.php/v2/files/7', token: 'test-token-b' },
                 { path: '/b/api.php/v2/products/1', token: 'test-token-b' },

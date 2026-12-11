@@ -26,6 +26,48 @@ async function fixture(handler: (req: Request) => Response | Promise<Response> =
 
 const headers = { token: 'test-token', 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
 
+test.each([['22.0', false], ['biz13.5', true]] as const)('HTTP discovery uses the action minimums for %s', async (version, grades) => {
+    const visits: string[] = [];
+    const f = await fixture(async req => {
+        const url = new URL(req.url);
+        visits.push(url.pathname + url.search);
+        expect(req.headers.get('token')).toBeNull();
+        expect(req.headers.get('ZenTao-Action-Assistant')).toBeNull();
+        await Bun.sleep(10);
+        return Response.json({ version });
+    }, { modules: ['story', 'repo'], splitTools: true, readOnly: true });
+    try {
+        const [a, b] = await Promise.all([f.connect(), f.connect({ token: 'second-user' })]);
+        for (const { tools } of await Promise.all([a.client.listTools(), b.client.listTools()])) {
+            expect(tools.some(t => t.name.startsWith('zentao_repo'))).toBe(false);
+            const action = tools.find(t => t.name === 'zentao_story_read')!.inputSchema.properties!.action as { enum: string[]; description: string };
+            expect(action.enum.includes('getGrades')).toBe(grades);
+            expect(action.description.includes('getGrades:')).toBe(grades);
+            expect(action.enum).toContain('get');
+        }
+        const result = await a.client.callTool({ name: 'zentao_action_help', arguments: { module: 'story', action: 'getGrades' } });
+        expect(toolData(result)).toMatchObject({ available: grades, serverVersion: version, minVersion: expect.arrayContaining(['22.5']) });
+        if (!grades) expect(toolData(result).unavailableReason).toContain('22.0');
+        expect(visits).toEqual(['/?mode=getconfig']);
+        if (!grades) {
+            const stale = await a.client.callTool({ name: 'zentao_story_read', arguments: { action: 'getGrades' } });
+            expect(stale).toMatchObject({ isError: true, structuredContent: { error: { code: 'E2010' } } });
+            expect(visits).toEqual(['/?mode=getconfig', '/?mode=getconfig']);
+        }
+    } finally { await f.close(); }
+});
+
+test('HTTP discovery retries an unavailable version without advertising the full registry', async () => {
+    let requests = 0;
+    const f = await fixture(() => ++requests === 1 ? new Response(null, { status: 503 }) : Response.json({ version: '21.7' }));
+    try {
+        const { client } = await f.connect();
+        await expect(client.listTools()).rejects.toThrow();
+        expect((await client.listTools()).tools.map(tool => tool.name)).toEqual(['zentao_action_help', 'zentao_profile', 'zentao_link']);
+        expect(requests).toBe(2);
+    } finally { await f.close(); }
+});
+
 test('HTTP file URLs use the fixed ZenTao site and the calling user’s token', async () => {
     const requests: Array<[string, string | null]> = [];
     const f = await fixture(req => {
@@ -69,7 +111,7 @@ function rawRequest(url: URL, rawHeaders: string[], body: string | string[] = '{
     });
 }
 
-test('HTTP tool discovery is offline and profile resolves the caller Token on supported servers', async () => {
+test('HTTP tool discovery is anonymous and profile resolves the caller Token on supported servers', async () => {
     const requests: string[] = [];
     let status = 200;
     const f = await fixture(req => {
@@ -80,7 +122,7 @@ test('HTTP tool discovery is offline and profile resolves the caller Token on su
         if (status !== 200) return Response.json({ error: 'identity unavailable' }, { status });
         return Response.json({ user: { id: 17, account: 'remote', realname: 'Remote', role: 'dev', dept: 3, phone: 'private-phone' } });
     });
-    const stdio = await createMcpTestClient(() => Response.json({}), ['--modules', 'product']);
+    const stdio = await createMcpTestClient(() => Response.json({ version: '23.0' }), ['--modules', 'product']);
     try {
         const { client, transport } = await f.connect();
         expect(transport.sessionId).toBeUndefined();
@@ -88,7 +130,7 @@ test('HTTP tool discovery is offline and profile resolves the caller Token on su
         expect(tools.map(tool => tool.name)).toEqual(['zentao_action_help', 'zentao_profile', 'zentao_product', 'zentao_link']);
         const localTools = await stdio.client.listTools();
         expect(tools.find(tool => tool.name === 'zentao_product')).toEqual(localTools.tools.find(tool => tool.name === 'zentao_product'));
-        expect(requests).toEqual([]);
+        expect(requests.splice(0)).toEqual(['/?mode=getconfig']);
         const profile = await client.callTool({ name: 'zentao_profile', arguments: {} });
         expect(toolData(profile)).toEqual({
             server: f.api.url.origin, account: 'remote', userFound: true,
@@ -210,14 +252,14 @@ test('limits actual chunked body bytes and rejects invalid JSON', async () => {
 
 test('module filtering, read-only and split tools remain enforced remotely', async () => {
     let requests = 0;
-    const f = await fixture(() => { requests++; return Response.json({}); }, { readOnly: true, splitTools: true });
+    const f = await fixture(() => { requests++; return Response.json({ version: '22.0' }); }, { readOnly: true, splitTools: true });
     try {
         const { client } = await f.connect();
         expect((await client.listTools()).tools.map(tool => tool.name)).toEqual(['zentao_action_help', 'zentao_profile', 'zentao_product_read', 'zentao_link']);
         for (const [name, action] of [['zentao_product_read', 'delete'], ['zentao_product_write', 'delete'], ['zentao_bug_read', 'get']]) {
             expect((await client.callTool({ name, arguments: { action, id: 1 } })).isError).toBe(true);
         }
-        expect(requests).toBe(0);
+        expect(requests).toBe(1);
     } finally { await f.close(); }
 });
 

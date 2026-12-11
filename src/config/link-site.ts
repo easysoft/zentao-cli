@@ -1,21 +1,34 @@
 import type { LinkProfile } from 'zentao-api';
 import { brandText } from '../brand.js';
+import { getEnvCredentials } from '../auth/login.js';
 import { ZentaoError } from '../errors.js';
-import { findProfileByKey, getCurrentProfile } from './store.js';
+import { findProfileByKey, getCurrentProfile, profileKey } from './store.js';
 
-/** Select the routing information for a local CLI or stdio session without loading credentials into a client. */
+type LocalSite = LinkProfile & { timeout?: number; insecure?: boolean; loginTime?: string; profileKey?: string };
+
+/** Select site metadata without logging in or loading credentials into a client. */
+export function findLocalSite(key?: string, purpose: 'discovery' | 'link' = 'discovery'): LocalSite | undefined {
+    if (key === undefined) {
+        const env = getEnvCredentials();
+        if (env.url) return { server: env.url };
+        if (purpose === 'discovery' && (env.account || env.token || env.password)) return undefined;
+    }
+
+    const profile = key === undefined ? getCurrentProfile() : findProfileByKey(key);
+    if (!profile) {
+        if (key !== undefined) throw new ZentaoError('E1007');
+        return undefined;
+    }
+    return { server: profile.server, profileKey: profileKey(profile.account, profile.server), serverConfig: profile.serverConfig, loginTime: profile.loginTime,
+        timeout: profile.config?.timeout, insecure: profile.config?.insecure };
+}
+
 export function selectLinkSite(options: { server?: string; profile?: string } = {}): LinkProfile & { timeout?: number; insecure?: boolean } {
     if (options.server !== undefined && options.profile !== undefined) {
         throw new ZentaoError('E2009', { option: 'server/profile', reason: '--server 和 --profile 只能指定一个' });
     }
     if (options.server !== undefined) return { server: options.server };
-    const environmentSite = process.env[brandText('ZENTAO_URL')];
-    if (options.profile === undefined && environmentSite) return { server: environmentSite };
-
-    const profile = options.profile === undefined ? getCurrentProfile() : findProfileByKey(options.profile);
-    if (!profile) {
-        if (options.profile !== undefined) throw new ZentaoError('E1007');
-        throw new ZentaoError('E2009', { option: 'server', reason: brandText('请用 --server 或 ZENTAO_URL 指定站点，或选择已保存的配置') });
-    }
-    return { server: profile.server, serverConfig: profile.serverConfig, timeout: profile.config?.timeout, insecure: profile.config?.insecure };
+    const site = findLocalSite(options.profile, 'link');
+    if (site) return site;
+    throw new ZentaoError('E2009', { option: 'server', reason: brandText('请用 --server 或 ZENTAO_URL 指定站点，或选择已保存的配置') });
 }

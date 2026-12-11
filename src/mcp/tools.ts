@@ -4,10 +4,10 @@ import { actionContract, actionIsReadOnly } from '../modules/contract.js';
 import { z } from 'zod';
 import type { WriteOutcome } from 'zentao-api';
 import { LOCAL_FILE_UPLOAD_UNAVAILABLE, withoutLocalUploads } from '../modules/file-policy.js';
-import { getModuleActionParams } from '../modules/helper.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { getAction, getAllModules, getModule } from '../modules/helper.js';
+import type { McpServer, RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { toJsonSchemaCompat } from '@modelcontextprotocol/sdk/server/zod-json-schema-compat.js';
+import { ListToolsRequestSchema, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js';
+import { getAction, getAllModules, getModule, getModuleActionParams } from '../modules/helper.js';
 import type { ModuleDefinition, ModuleAction, ModuleActionOptions } from '../types/index.js';
 import { executeModuleCommand } from '../modules/executor.js';
 import { ZentaoError } from '../errors.js';
@@ -17,6 +17,7 @@ import { validateAssistant } from '../api/assistant.js';
 import { getScopeAliasTarget, normalizeActionParams, type ActionParamsInput } from '../modules/params.js';
 import { fileIdAtSite, supportsFileUrl } from '../modules/file-url.js';
 import { moduleOutputSchema, outputSchema, toolError, toolResult } from './results.js';
+import { registerLinkTool } from './link-tool.js';
 
 export interface McpToolOptions {
     /** Startup default; individual tool calls may override or disable it. */
@@ -219,7 +220,10 @@ function toolAnnotations(actions: readonly ModuleAction[]) {
     };
 }
 
-export function registerModuleTools(server: McpServer, auth: AuthProvider, options: McpToolOptions = {}): void {
+/** One immutable tool list per running service and version, independent of caller credentials. */
+export interface ToolListCache { current?: { version?: string; tools: Tool[] } }
+
+export function registerModuleTools(server: McpServer, auth: AuthProvider, options: McpToolOptions = {}, cache: ToolListCache = {}): void {
     const selectedModules = options.modules ? [...new Set(options.modules)].map(name => {
         const mod = getModule(name);
         if (!mod) throw new ZentaoError('E2001', { module: name });
@@ -227,20 +231,31 @@ export function registerModuleTools(server: McpServer, auth: AuthProvider, optio
     }) : getAllModules();
     if (!selectedModules.length) throw new ZentaoError('E2009', { option: 'modules', reason: '至少指定一个模块' });
 
-    server.registerTool(
+    const tools = new Map<string, RegisteredTool>();
+    const groupsByTool = new Map<string, ModuleDefinition>();
+    const register: McpServer['registerTool'] = (name, config, handler) => {
+        const tool = server.registerTool(name, config, handler);
+        tools.set(name, tool);
+        return tool;
+    };
+
+    register(
         brandText('zentao_action_help'),
         {
             description: brandText('查看禅道操作的路径、参数定义和最低版本要求，无需登录；调用业务工具前可按需查询'),
             inputSchema: z.object({ module: z.string().describe('模块名，如 doc、story'), action: z.string().describe('操作名，如 createMyDoc、getGrades') }).strict(),
             outputSchema,
-            annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+            annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: Boolean(auth.getVersion) },
         },
-        async ({ module, action }) => {
+        async ({ module, action }, extra) => {
             try {
                 const mod = getModule(module);
                 if (!mod) throw new ZentaoError('E2001', { module });
                 const definition = getAction(mod, action);
                 if (!definition) throw new ZentaoError('E2005', { module: mod.name });
+                const enabled = selectedModules.some(selected => selected.name === mod.name) && isActionAvailable(definition, options);
+                const version = enabled ? await auth.getVersion?.(extra.signal) : undefined;
+                const supported = !version || getModule(mod.name, version)?.actions.some(item => item.name === definition.name);
                 return toolResult({
                     ...actionContract(mod, definition),
                     ...(supportsFileUrl(mod.name, definition.name) ? {
@@ -249,7 +264,11 @@ export function registerModuleTools(server: McpServer, auth: AuthProvider, optio
                             : '获取附件元数据，params.fileID 接受数字 ID 或 Base64 gid。')
                             + '顶层 url 可代替文件 ID，接受当前站点的附件读取或下载链接。',
                     } : {}),
-                    available: selectedModules.some(selected => selected.name === mod.name) && isActionAvailable(definition, options),
+                    available: enabled && Boolean(supported),
+                    ...(version && { serverVersion: version }),
+                    ...(!supported && { unavailableReason: new ZentaoError('E2010', {
+                        action: `${mod.name}/${definition.name}`, version, minVersion: definition.minVersion.join(' / '),
+                    }).message }),
                     ...(options.allowLocalFiles === false && definition.requestBody?.mediaType === 'multipart/form-data'
                         ? { unavailableReason: LOCAL_FILE_UPLOAD_UNAVAILABLE } : {}),
                     example: actionExample(mod, definition, options.splitTools),
@@ -260,7 +279,7 @@ export function registerModuleTools(server: McpServer, auth: AuthProvider, optio
         },
     );
 
-    server.registerTool(
+    register(
         brandText('zentao_profile'),
         {
             description: '查询当前 Token 对应的账号、站点和用户资料。旧版禅道按已绑定的账号查询，未绑定时返回空账号。',
@@ -277,7 +296,7 @@ export function registerModuleTools(server: McpServer, auth: AuthProvider, optio
         },
     );
 
-    if (auth.switchProfile && !options.readOnly) server.registerTool(
+    if (auth.switchProfile && !options.readOnly) register(
         brandText('zentao_switch_profile'),
         {
             description: '切换当前 MCP 实例的登录账号，不改变 CLI 或其他 MCP 实例的账号',
@@ -287,7 +306,9 @@ export function registerModuleTools(server: McpServer, auth: AuthProvider, optio
         },
         async (input) => {
             try {
-                return await handleSwitchProfileTool(input as SwitchProfileInput, auth);
+                const result = await handleSwitchProfileTool(input as SwitchProfileInput, auth);
+                server.sendToolListChanged();
+                return result;
             } catch (error) {
                 return toolError(error);
             }
@@ -307,7 +328,8 @@ export function registerModuleTools(server: McpServer, auth: AuthProvider, optio
             const schemas = buildToolSchemas(mod);
             const annotations = toolAnnotations(mod.actions);
 
-            server.registerTool(name, { description, ...schemas, annotations }, async (raw, extra) => {
+            groupsByTool.set(name, mod);
+            register(name, { description, ...schemas, annotations }, async (raw, extra) => {
                 const input = raw as unknown as ToolInput;
                 let writeOutcome: WriteOutcome | undefined;
                 try {
@@ -320,4 +342,39 @@ export function registerModuleTools(server: McpServer, auth: AuthProvider, optio
             });
         }
     }
+    if (auth.pageLink) registerLinkTool({ registerTool: register }, auth.pageLink);
+    const getVersion = auth.getVersion;
+    if (!getVersion) return;
+
+    // Keep the execution schemas so a stale or explicit call still gets the SDK's version error.
+    // Project only discovery; never mutate a live tool while another request is executing it.
+    server.server.setRequestHandler(ListToolsRequestSchema, async (_request, extra) => {
+        const version = await getVersion(extra.signal);
+        if (cache.current && cache.current.version === version) return { tools: cache.current.tools };
+        const supported = new Map<string, Set<string>>();
+        if (version) for (const mod of selectedModules) {
+            const actions = getModule(mod.name, version)?.actions ?? [];
+            supported.set(mod.name, new Set(actions.map(action => action.name)));
+        }
+        const visible: Tool[] = [];
+        for (const [name, tool] of tools) {
+            const group = groupsByTool.get(name);
+            let { inputSchema, outputSchema, annotations } = tool;
+            if (group && version) {
+                const actions = group.actions.filter(action => supported.get(group.name)!.has(action.name));
+                if (!actions.length) continue;
+                if (actions.length !== group.actions.length) {
+                    ({ inputSchema, outputSchema } = buildToolSchemas({ ...group, actions }));
+                    annotations = toolAnnotations(actions);
+                }
+            }
+            visible.push({
+                name, description: tool.description, annotations, execution: tool.execution,
+                inputSchema: toJsonSchemaCompat(inputSchema!, { strictUnions: true, pipeStrategy: 'input' }) as Tool['inputSchema'],
+                outputSchema: toJsonSchemaCompat(outputSchema!, { strictUnions: true, pipeStrategy: 'output' }) as Tool['outputSchema'],
+            });
+        }
+        cache.current = { version, tools: visible };
+        return { tools: visible };
+    });
 }

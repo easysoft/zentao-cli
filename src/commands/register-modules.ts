@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { ZentaoError } from '../errors.js';
 import { Command, Option } from 'commander';
-import { getModuleNames, getModule, getModuleActionParams } from '../modules/helper.js';
+import { getAllModules, getModuleActionParams } from '../modules/helper.js';
 import { getScopeAliasTarget } from '../modules/params.js';
 import { actionContract, kebabCase } from '../modules/contract.js';
 import { parseCliValue, prepareCliParams } from '../modules/cli-input.js';
@@ -19,9 +19,9 @@ function collect(value: string, previous: string[] = []): string[] {
 }
 
 /** SDK actions are real commands; unknown options are rejected by Commander. */
-export function registerModuleCommands(program: Command): void {
-    for (const name of getModuleNames()) {
-        const mod = getModule(name)!;
+export function registerModuleCommands(program: Command, version?: string): void {
+    for (const mod of getAllModules(version)) {
+        const name = mod.name;
         const resource = program.command(name).description(mod.display ?? name);
         resource.action(() => resource.outputHelp());
         resource.command('props').description('返回对象字段定义（离线）').action((_options, command: Command) => {

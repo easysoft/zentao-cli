@@ -5,7 +5,7 @@ import { createMcpTestClient, toolData } from './mcp-helpers.js';
 
 test('action help examples and processing schemas match every action contract without authentication', async () => {
     let requests = 0;
-    const mcp = await createMcpTestClient(() => { requests++; return Response.json({}); }, ['--split-tools']);
+    const mcp = await createMcpTestClient(() => { requests++; return Response.json({}); }, ['--split-tools'], 'mcp serve', { ZENTAO_URL: '' });
     try {
         const { tools } = await mcp.client.listTools();
         const modules = getAllModules();
@@ -40,7 +40,7 @@ test('action help examples and processing schemas match every action contract wi
 
 test('help marks unavailable actions and rejects irrelevant data processing options', async () => {
     let requests = 0;
-    const mcp = await createMcpTestClient(() => { requests++; return Response.json({}); }, ['--read-only', '--modules', 'product']);
+    const mcp = await createMcpTestClient(() => { requests++; return Response.json({ version: '22.0' }); }, ['--read-only', '--modules', 'product']);
     try {
         const { tools } = await mcp.client.listTools();
         for (const tool of tools) expect(JSON.stringify(tool.outputSchema)).not.toContain('fileWarnings');
@@ -50,7 +50,7 @@ test('help marks unavailable actions and rejects irrelevant data processing opti
         }
         const result = await mcp.client.callTool({ name: 'zentao_product', arguments: { action: 'get', id: 1, filter: ['id=1'] } });
         expect(result).toMatchObject({ isError: true, structuredContent: { error: { code: 'E2009' } } });
-        expect(requests).toBe(0);
+        expect(requests).toBe(1);
     } finally {
         await mcp.close();
     }

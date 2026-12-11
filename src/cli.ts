@@ -12,7 +12,7 @@ function positive(value: string): number {
     }
     return Number(value);
 }
-export function createProgram(): Command {
+export function createRootCommand(): Command {
     const program = new Command();
     const localize = (text: string) => text.replace(/^Usage:/gm, '用法:').replace(/^Options:/gm, '选项:')
         .replace(/^Commands:/gm, '命令:').replace(/display help for command/g, '显示命令帮助');
@@ -33,7 +33,12 @@ export function createProgram(): Command {
         .option('--timeout <ms>', '单次 HTTP 请求超时', positive)
         .option('--deadline <ms>', '整次命令期限，含认证和预取', positive)
         .exitOverride();
-    registerAllCommands(program);
     program.action(() => program.outputHelp());
+    return program;
+}
+
+export function createProgram(): Command {
+    const program = createRootCommand();
+    registerAllCommands(program);
     return program;
 }
