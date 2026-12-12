@@ -134,3 +134,34 @@ for (const args of [['unknown'], ['product', 'list', '--paeg=2'], ['product', 'c
         expect(calls).toHaveLength(0);
     });
 }
+
+for (const flag of ['--steps', '--expects', '--step-type']) {
+    test(`rejects nested testcase ${flag} objects before HTTP`, async () => {
+        const result = await run([
+            'testcase', 'create', '--product-id=1', '--title=Example', '--type=feature',
+            `${flag}= {"1":"Example","1.1":"Example child"}`, '--format=json',
+        ]);
+        expect(result.exitCode, result.stdout).not.toBe(0);
+        expect(JSON.parse(result.stderr).error.code).toBe('2009');
+        expect(calls).toHaveLength(0);
+    });
+}
+
+test('testcase update rejects nested steps before fetching the existing case', async () => {
+    const result = await run([
+        'testcase', 'update', '7', '--title=Example', '--steps={"1":"Example"}', '--format=json',
+    ]);
+    expect(result.exitCode).not.toBe(0);
+    expect(JSON.parse(result.stderr).error.code).toBe('2009');
+    expect(calls).toHaveLength(0);
+});
+
+test('testcase create keeps braces and commas inside an explicit JSON steps array', async () => {
+    const step = '{"a":"x,y"}';
+    const result = await run([
+        'testcase', 'create', '--product-id=1', '--title=Example', '--type=feature',
+        `--steps=${JSON.stringify([step])}`, '--expects=成功', '--step-type=step', '--format=json',
+    ]);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(calls.at(-1)?.body).toMatchObject({ steps: [step], expects: ['成功'], stepType: ['step'] });
+});
