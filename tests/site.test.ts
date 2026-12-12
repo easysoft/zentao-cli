@@ -1,0 +1,91 @@
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { readCommandReference, renderCommandExplorer } from '../site/command-explorer.js';
+import { renderAgentGuides } from '../site/guide-renderer.js';
+import { agentGuides } from '../site/src/agent-guides.js';
+import { createDocumentSearch } from '../site/src/search.js';
+
+const home = renderAgentGuides(readFileSync('site/index.html', 'utf8'));
+const reference = readFileSync('docs/command-reference.html', 'utf8');
+
+test('each guide has one tab, mobile option and panel, and all controls have targets', async () => {
+    const ids = new Set<string>();
+    const targets = new Set<string>();
+    const tabs: string[] = [];
+    const options: string[] = [];
+    const panels: string[] = [];
+    const parser = new HTMLRewriter().on('*', {
+        element(element) {
+            const id = element.getAttribute('id');
+            if (id) {
+                expect(ids.has(id), 'Duplicate id ' + id).toBe(false);
+                ids.add(id);
+                if (id.startsWith('guide-panel-')) panels.push(id.slice('guide-panel-'.length));
+            }
+            const guide = element.getAttribute('data-guide');
+            if (guide) tabs.push(guide);
+            if (element.tagName === 'option') options.push(element.getAttribute('value')!);
+            for (const attribute of ['aria-labelledby', 'aria-controls', 'data-copy-target']) {
+                const names = element.getAttribute(attribute);
+                if (names) for (const name of names.split(/\s+/)) targets.add(name);
+            }
+        },
+    });
+    await parser.transform(new Response(home)).text();
+    const clients = [...agentGuides.map(guide => guide.id), 'cli'];
+    expect(tabs).toEqual(clients);
+    expect(options).toEqual(clients);
+    expect(panels).toEqual(clients);
+    expect([...targets].filter(target => !ids.has(target))).toEqual([]);
+});
+
+test('MCP recipes survive HTML rendering with their original line breaks and indentation', async () => {
+    const snippets = new Map<string, string>();
+    let current = '';
+    await new HTMLRewriter().on('code[id^="guide-mcp-"]', {
+        element(element) {
+            current = element.getAttribute('id')!.slice('guide-mcp-'.length);
+            snippets.set(current, '');
+        },
+        text(node) { snippets.set(current, snippets.get(current) + node.text); },
+    }).transform(new Response(home)).text();
+    for (const { id, mcp } of agentGuides) {
+        const snippet = snippets.get(id)?.replaceAll('&quot;', '"').replaceAll('&amp;', '&');
+        expect(snippet, id).toBe(mcp.code);
+        if (mcp.kind === 'config') expect(JSON.parse(snippet!)).toBeObject();
+    }
+});
+
+test('all homepage command links target existing entries and parameter tables precede unabridged CLI help', () => {
+    const original = readCommandReference(reference);
+    const explorer = readCommandReference(renderCommandExplorer(reference, ''));
+    const entries = new Map(explorer.entries.map(entry => [entry.id, entry]));
+    expect(entries.size).toBe(original.entries.length);
+    for (const match of home.matchAll(/command-explorer\.html#([\w-]+)/g)) {
+        expect(entries.has(match[1]), match[1]).toBe(true);
+    }
+    const actions = original.entries.filter(entry => entry.id.startsWith('action-'));
+    expect(actions).toHaveLength(original.actionCount);
+    for (const action of actions) {
+        const rendered = entries.get(action.id)!;
+        const help = action.html.match(/<pre>[\s\S]*?<\/pre>/)?.[0];
+        expect(rendered.description, action.id).not.toBe(action.title);
+        if (!action.html.includes('<table>') || !help) continue;
+        expect(rendered.html.includes(help), action.id).toBe(true);
+        expect(rendered.html, action.id).toContain('<details class="full-help">');
+        expect(rendered.html.indexOf('<table'), action.id).toBeLessThan(rendered.html.indexOf(help));
+    }
+});
+
+test('documentation search prioritizes client names and exact commands over incidental mentions', () => {
+    const find = createDocumentSearch([
+        { heading: '示例', title: '使用指南', text: 'Codex MCP 调用 zentao bug list', url: './index.html' },
+        { heading: 'zentao bug list', title: '命令查询', text: '获取 Bug 列表', url: './command-explorer.html#action-bug-list' },
+        { heading: 'Codex', title: '接入指南', text: '安装 Skill 或接入本地 MCP。', url: '../index.html?agent=codex#agents' },
+    ]);
+    expect(find(' Codex   MCP ')[0].entry.heading).toBe('Codex');
+    expect(find('bug LIST')[0].entry.heading).toBe('zentao bug list');
+    expect(find('获取 列表')).toHaveLength(1);
+    expect(find(' ')).toEqual([]);
+    expect(find('unknown token')).toEqual([]);
+});

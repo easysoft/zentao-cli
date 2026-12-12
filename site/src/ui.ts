@@ -1,46 +1,48 @@
 import arrowRight from "@phosphor-icons/core/regular/arrow-right.svg?raw";
 import arrowUpRight from "@phosphor-icons/core/regular/arrow-up-right.svg?raw";
 import bookOpen from "@phosphor-icons/core/regular/book-open.svg?raw";
-import bracketsCurly from "@phosphor-icons/core/regular/brackets-curly.svg?raw";
-import chatCircleText from "@phosphor-icons/core/regular/chat-circle-text.svg?raw";
+import bug from "@phosphor-icons/core/regular/bug.svg?raw";
+import caretRight from "@phosphor-icons/core/bold/caret-right-bold.svg?raw";
+import caretDown from "@phosphor-icons/core/regular/caret-down.svg?raw";
 import check from "@phosphor-icons/core/regular/check.svg?raw";
+import checkCircle from "@phosphor-icons/core/regular/check-circle.svg?raw";
+import circleHalf from "@phosphor-icons/core/regular/circle-half.svg?raw";
+import circleDashed from "@phosphor-icons/core/regular/circle-dashed.svg?raw";
+import circle from "@phosphor-icons/core/regular/circle.svg?raw";
 import copy from "@phosphor-icons/core/regular/copy.svg?raw";
 import fileText from "@phosphor-icons/core/regular/file-text.svg?raw";
-import funnelSimple from "@phosphor-icons/core/regular/funnel-simple.svg?raw";
 import githubLogo from "@phosphor-icons/core/regular/github-logo.svg?raw";
+import link from "@phosphor-icons/core/regular/link-simple.svg?raw";
 import list from "@phosphor-icons/core/regular/list.svg?raw";
+import listBullets from "@phosphor-icons/core/regular/list-bullets.svg?raw";
 import moon from "@phosphor-icons/core/regular/moon.svg?raw";
-import plugsConnected from "@phosphor-icons/core/regular/plugs-connected.svg?raw";
 import plus from "@phosphor-icons/core/regular/plus.svg?raw";
-import shieldCheck from "@phosphor-icons/core/regular/shield-check.svg?raw";
-import sparkle from "@phosphor-icons/core/regular/sparkle.svg?raw";
-import squaresFour from "@phosphor-icons/core/regular/squares-four.svg?raw";
 import sun from "@phosphor-icons/core/regular/sun.svg?raw";
-import terminalWindow from "@phosphor-icons/core/regular/terminal-window.svg?raw";
-import userSwitch from "@phosphor-icons/core/regular/user-switch.svg?raw";
+import terminal from "@phosphor-icons/core/bold/terminal-bold.svg?raw";
 import x from "@phosphor-icons/core/regular/x.svg?raw";
 
 const icons: Record<string, string> = {
   "arrow-right": arrowRight,
   "arrow-up-right": arrowUpRight,
   "book-open": bookOpen,
-  "brackets-curly": bracketsCurly,
-  "chat-circle-text": chatCircleText,
+  bug,
+  "caret-right": caretRight,
+  "caret-down": caretDown,
   check,
+  "check-circle": checkCircle,
+  "circle-half": circleHalf,
+  "circle-dashed": circleDashed,
+  circle,
   copy,
   "file-text": fileText,
-  "funnel-simple": funnelSimple,
   "github-logo": githubLogo,
+  link,
   list,
+  "list-bullets": listBullets,
   moon,
-  "plugs-connected": plugsConnected,
   plus,
-  "shield-check": shieldCheck,
-  sparkle,
-  "squares-four": squaresFour,
   sun,
-  "terminal-window": terminalWindow,
-  "user-switch": userSwitch,
+  terminal,
   x,
 };
 
@@ -68,8 +70,9 @@ export async function copyCommand(
   button: HTMLButtonElement,
   { multiline = false, message = "命令已复制" } = {},
 ) {
-  if (button.disabled) return;
-  button.disabled = true;
+  // Keep keyboard focus on the control while the system clipboard is pending.
+  if (button.hasAttribute("aria-busy")) return;
+  button.setAttribute("aria-busy", "true");
   try {
     if (!navigator.clipboard?.writeText)
       throw new Error("Clipboard unavailable");
@@ -81,13 +84,25 @@ export async function copyCommand(
     const icon = button.querySelector<HTMLElement>("[data-icon]");
     if (icon) {
       setIcon(icon, "check");
-      setTimeout(() => setIcon(icon, "copy"), 1800);
+      setTimeout(() => setIcon(icon, icon.dataset.icon!), 1800);
     }
     showStatus(message);
   } catch {
-    showStatus("未能复制，请选中文本手动复制。");
+    const targetId = button.dataset.copyTarget ?? button.dataset.docCopy;
+    const target = targetId ? document.getElementById(targetId) : null;
+    const selection = window.getSelection();
+    if (target?.getClientRects().length && selection) {
+      const range = document.createRange();
+      range.selectNodeContents(target);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      showStatus("请手动复制已选中的文本。");
+    } else {
+      // The share URL and natural-language prompts have no visible source.
+      window.prompt("请手动复制以下内容", value);
+    }
   } finally {
-    button.disabled = false;
+    button.removeAttribute("aria-busy");
   }
 }
 
@@ -114,7 +129,9 @@ function syncThemeButton() {
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute(
       "content",
-      getComputedStyle(document.documentElement).getPropertyValue("--page").trim(),
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--page")
+        .trim(),
     );
 }
 themeToggle.hidden = false;
@@ -168,7 +185,12 @@ document.addEventListener("keydown", (event) => {
 document.addEventListener("click", (event) => {
   // Icon replacement can detach the clicked SVG before this listener runs.
   const path = event.composedPath();
-  if (!path.includes(navigation) && !path.includes(menuToggle)) setMenu(false);
+  if (
+    navigation.classList.contains("is-open") &&
+    !path.includes(navigation) &&
+    !path.includes(menuToggle)
+  )
+    setMenu(false);
 });
 matchMedia("(min-width: 768px)").addEventListener("change", () =>
   setMenu(false),

@@ -1,4 +1,5 @@
 import { copyCommand } from "./ui.js";
+import { createDocumentSearch, type SearchEntry } from "./search.js";
 
 document
   .querySelectorAll<HTMLButtonElement>("[data-doc-copy]")
@@ -51,12 +52,6 @@ function revealAnchor() {
 revealAnchor();
 window.addEventListener("hashchange", revealAnchor);
 
-type SearchEntry = {
-  title: string;
-  heading: string;
-  url: string;
-  text: string;
-};
 const input = document.querySelector<HTMLInputElement>("#docs-search")!;
 const results = document.querySelector<HTMLUListElement>(
   "#docs-search-results",
@@ -64,7 +59,7 @@ const results = document.querySelector<HTMLUListElement>(
 const status = document.getElementById("docs-search-status")!;
 const panel = document.getElementById("docs-search-panel")!;
 const close = document.querySelector<HTMLButtonElement>("#docs-search-close")!;
-let indexPromise: Promise<SearchEntry[]> | undefined;
+let indexPromise: Promise<ReturnType<typeof createDocumentSearch>> | undefined;
 let queryGeneration = 0;
 
 function loadIndex() {
@@ -74,6 +69,7 @@ function loadIndex() {
         if (!response.ok) throw new Error("Search unavailable");
         return response.json() as Promise<SearchEntry[]>;
       })
+      .then(createDocumentSearch)
       .catch((error) => {
         indexPromise = undefined;
         throw error;
@@ -85,12 +81,12 @@ function loadIndex() {
 function closeSearch() {
   queryGeneration++;
   panel.hidden = true;
-  close.hidden = true;
+  close.hidden = !input.value;
 }
 
 async function search() {
   const generation = ++queryGeneration;
-  const query = input.value.trim().toLocaleLowerCase();
+  const query = input.value.trim().toLowerCase();
   if (!query) {
     closeSearch();
     return;
@@ -100,24 +96,11 @@ async function search() {
   status.textContent = "正在搜索…";
   results.replaceChildren();
   try {
-    const entries = await loadIndex();
+    const find = await loadIndex();
     if (generation !== queryGeneration) return;
-    const terms = query.split(/\s+/).filter(Boolean);
-    const matches = entries
-      .map((entry) => {
-        const heading = `${entry.title} ${entry.heading}`.toLocaleLowerCase();
-        const haystack = `${heading} ${entry.text}`.toLocaleLowerCase();
-        return {
-          entry,
-          matches: terms.every((term) => haystack.includes(term)),
-          score: terms.reduce(
-            (score, term) => score + (heading.includes(term) ? 2 : 0),
-            0,
-          ),
-        };
-      })
-      .filter((item) => item.matches)
-      .sort((a, b) => b.score - a.score);
+    const terms = query.split(/\s+/);
+    const matches = find(query);
+    panel.scrollTop = 0;
     status.textContent = matches.length
       ? `找到 ${matches.length} 个相关章节${matches.length > 12 ? "，显示前 12 项" : ""}`
       : "没有找到相关内容，试试命令名称或其他关键词。";
@@ -125,6 +108,14 @@ async function search() {
       const item = document.createElement("li");
       const link = document.createElement("a");
       link.href = entry.url;
+      if (
+        entry.url.startsWith("../index.html?agent=") &&
+        terms.includes("mcp")
+      ) {
+        const guide = new URL(link.href);
+        guide.searchParams.set("method", "mcp");
+        link.href = guide.href;
+      }
       const title = document.createElement("strong");
       title.textContent = entry.heading || entry.title;
       const context = document.createElement("span");
@@ -145,12 +136,32 @@ async function search() {
   }
 }
 
-input.addEventListener("input", () => void search());
+input.addEventListener("input", (event) => {
+  if (!(event instanceof InputEvent && event.isComposing)) void search();
+});
+input.addEventListener("compositionend", () => void search());
 input.addEventListener("focus", () => {
-  if (input.value.trim()) void search();
+  if (panel.hidden && input.value.trim()) void search();
 });
 input.addEventListener("keydown", (event) => {
-  if (event.key === "ArrowDown") {
+  if (event.isComposing) return;
+  if (panel.hidden && (event.key === "Enter" || event.key === "ArrowDown")) {
+    void search();
+    return;
+  }
+  if (event.key === "Enter" && !panel.hidden) {
+    event.preventDefault();
+    // A quick Enter can arrive before the first index request resolves.
+    const generation = queryGeneration;
+    void indexPromise
+      ?.then(() => {
+        if (generation === queryGeneration && document.activeElement === input)
+          results.querySelector("a")?.click();
+      })
+      .catch(() => {
+        /* The search handler displays the loading error. */
+      });
+  } else if (event.key === "ArrowDown") {
     const first = results.querySelector("a");
     if (first) {
       event.preventDefault();
@@ -182,7 +193,23 @@ close.addEventListener("click", () => {
   closeSearch();
 });
 document.addEventListener("keydown", (event) => {
+  if (
+    event.key === "/" &&
+    !event.isComposing &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    !(
+      event.target instanceof HTMLElement &&
+      event.target.closest("input, textarea, select, [contenteditable]")
+    )
+  ) {
+    event.preventDefault();
+    input.focus();
+    input.select();
+  }
   if (event.key === "Escape" && !panel.hidden) {
+    event.preventDefault();
     input.focus();
     closeSearch();
   }
@@ -195,40 +222,49 @@ document.addEventListener("click", (event) => {
     closeSearch();
 });
 
-// Keep the current section visible in the reading outline without changing history.
-const headings = Array.from(
-  document.querySelectorAll<HTMLElement>(
-    ".doc-prose h2[id], .doc-prose h3[id]",
-  ),
-);
-const tocLinks = Array.from(
+// Only track headings represented in the visible outline. Some documents
+// have hundreds of entries, so use binary search and update just two links.
+const outline = Array.from(
   document.querySelectorAll<HTMLAnchorElement>(".docs-toc-link"),
-);
+).flatMap((link) => {
+  const heading = document.getElementById(
+    decodeURIComponent(link.hash.slice(1)),
+  );
+  return heading ? [{ link, heading }] : [];
+});
+let current: HTMLAnchorElement | undefined;
 let scheduled = false;
 function updateOutline() {
-  const current = headings
-    .filter((heading) => heading.getBoundingClientRect().top <= 145)
-    .at(-1);
-  for (const link of tocLinks) {
-    let anchor = "";
-    try {
-      anchor = decodeURIComponent(link.hash.slice(1));
-    } catch {
-      /* Ignore invalid fragments. */
-    }
-    if (anchor === current?.id) link.setAttribute("aria-current", "location");
-    else link.removeAttribute("aria-current");
-  }
   scheduled = false;
+  if (!toc.open) return;
+  const top =
+    document.querySelector(".header")!.getBoundingClientRect().bottom + 48;
+  let low = 0;
+  let high = outline.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (outline[mid]!.heading.getBoundingClientRect().top <= top) low = mid + 1;
+    else high = mid;
+  }
+  const link = outline[low - 1]?.link;
+  if (link === current) return;
+  current?.removeAttribute("aria-current");
+  current = link;
+  current?.setAttribute("aria-current", "location");
+  if (current && !compact.matches) {
+    const list = current.closest("nav")!;
+    const rect = current.getBoundingClientRect();
+    const bounds = list.getBoundingClientRect();
+    if (rect.top < bounds.top || rect.bottom > bounds.bottom)
+      list.scrollTop += rect.top - bounds.top - list.clientHeight / 2;
+  }
 }
-window.addEventListener(
-  "scroll",
-  () => {
-    if (!scheduled) {
-      scheduled = true;
-      requestAnimationFrame(updateOutline);
-    }
-  },
-  { passive: true },
-);
+function scheduleOutline() {
+  if (scheduled) return;
+  scheduled = true;
+  requestAnimationFrame(updateOutline);
+}
+window.addEventListener("scroll", scheduleOutline, { passive: true });
+window.addEventListener("resize", scheduleOutline);
+toc.addEventListener("toggle", scheduleOutline);
 updateOutline();

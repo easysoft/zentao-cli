@@ -5,8 +5,15 @@ import MarkdownIt, { type Token } from "markdown-it";
 import GithubSlugger from "github-slugger";
 import sanitizeHtml from "sanitize-html";
 import type { Plugin } from "vite";
-import { commandCoverage, renderCommandExplorer } from "./command-explorer.js";
-import { loadBrand } from '../scripts/brand-config.js';
+import {
+  commandCoverage,
+  linkRepositoryReport,
+  readCommandReference,
+  renderCommandExplorer,
+} from "./command-explorer.js";
+import { loadBrand } from "../scripts/brand-config.js";
+import { agentGuides } from "./src/agent-guides.js";
+import type { SearchEntry } from "./src/search.js";
 
 const siteRoot = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = process.env.CLI_DOCUMENT_ROOT || resolve(siteRoot, "..");
@@ -28,26 +35,27 @@ export type DocumentationHeading = {
   level: number;
 };
 
-export type DocumentationSearchEntry = {
-  title: string;
-  heading: string;
-  url: string;
-  text: string;
-};
-
 export type DocumentationPage = DocumentationSource & {
   description: string;
   content: string;
   headings: DocumentationHeading[];
-  search: DocumentationSearchEntry[];
+  search: SearchEntry[];
 };
+
+const agentsDocument = `use-${selectedBrand?.commandName ?? "zentao"}-in-agents`;
+const standaloneDeployment = "mcp-server-standalone.html";
 
 const preferredDocuments: DocumentationSource[] = [
   { sourcePath: "README.md", fileName: "index.html", title: "项目概览" },
   {
-    sourcePath: "docs/use-zentao-in-agents.md",
-    fileName: "use-zentao-in-agents.html",
-    title: "在 Agents 中使用",
+    sourcePath: "README.en.md",
+    fileName: "overview.en.html",
+    title: "Overview (English)",
+  },
+  {
+    sourcePath: `docs/${agentsDocument}.md`,
+    fileName: `${agentsDocument}.html`,
+    title: "在 Agent 中使用",
   },
   {
     sourcePath: "docs/cli-usage.md",
@@ -55,11 +63,31 @@ const preferredDocuments: DocumentationSource[] = [
     title: "CLI 核心功能",
   },
   {
+    sourcePath: "docs/command-guide.md",
+    fileName: "command-guide.html",
+    title: "命令格式与示例",
+  },
+  {
     sourcePath: "docs/command-reference.md",
     fileName: "command-reference.html",
-    title: "命令与参数参考",
+    title: "完整命令参考",
   },
   { sourcePath: "docs/errors.md", fileName: "errors.html", title: "错误排查" },
+  {
+    sourcePath: "docs/mcp-user-guide.md",
+    fileName: "mcp-user-guide.html",
+    title: "接入远程 MCP",
+  },
+  {
+    sourcePath: "docs/mcp-server.md",
+    fileName: "mcp-server.html",
+    title: "部署 MCP 服务",
+  },
+  {
+    sourcePath: "docs/mcp-server-standalone.md",
+    fileName: standaloneDeployment,
+    title: "MCP 部署指南（独立版）",
+  },
   {
     sourcePath: "docs/development.md",
     fileName: "development.html",
@@ -100,13 +128,13 @@ export function getDocumentationSources(): DocumentationSource[] {
     .sort();
   const sourcePaths = new Set([
     "README.md",
+    "README.en.md",
     "CHANGES.md",
     ...names.map((name) => `docs/${name}`),
   ]);
   const sources = preferredDocuments.filter((document) =>
     sourcePaths.has(document.sourcePath),
   );
-  if (selectedBrand) sources.splice(1, 0, { sourcePath: 'README.en.md', fileName: 'overview.en.html', title: 'Overview (English)' });
   const knownSources = new Set(sources.map((document) => document.sourcePath));
   for (const name of names) {
     const sourcePath = `docs/${name}`;
@@ -165,7 +193,7 @@ export function rewriteDocumentationLink(
     (document) => document.sourcePath === repositoryPath,
   );
   if (target) return `${target.fileName}${query}${hash}`;
-  if (selectedBrand && repositoryPath === 'LICENSE') return '../LICENSE';
+  if (selectedBrand && repositoryPath === "LICENSE") return "../LICENSE";
   const encodedPath = repositoryPath
     .split("/")
     .map(encodeURIComponent)
@@ -221,6 +249,13 @@ export function renderMarkdownDocumentation(
 ): DocumentationPage {
   const md = new MarkdownIt({ html: true, linkify: true, typographer: false });
   const slugger = new GithubSlugger();
+  // Registry badges belong on the repository page. Avoid third-party image
+  // requests and late layout shifts in the static documentation.
+  if (/^README(\.en)?\.md$/.test(document.sourcePath)) {
+    source = source
+      .replace(/^# Zentao CLI$/m, "# ZenTao CLI")
+      .replace(/^!\[npm\]\(https:\/\/img\.shields\.io\/.*$/m, "");
+  }
   const tokens = md.parse(source, {});
   const headings: DocumentationHeading[] = [];
   const headingMetadata = new Map<Token, DocumentationHeading>();
@@ -352,7 +387,7 @@ export function renderMarkdownDocumentation(
     allowProtocolRelative: false,
     disallowedTagsMode: "escape",
   });
-  const search: DocumentationSearchEntry[] = [];
+  const search: SearchEntry[] = [];
   let currentHeading = "概览";
   let currentAnchor = introAnchor;
   let textParts: string[] = [];
@@ -386,7 +421,9 @@ export function renderMarkdownDocumentation(
   addSearchEntry();
   const firstParagraph = tokens.find(
     (token, index) =>
-      token.type === "inline" && tokens[index - 1]?.type === "paragraph_open",
+      token.type === "inline" &&
+      tokens[index - 1]?.type === "paragraph_open" &&
+      !/^简体中文 \| English$/.test(inlineText(token.children)),
   );
   const description = (
     firstParagraph
@@ -396,7 +433,13 @@ export function renderMarkdownDocumentation(
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 180);
-  return { ...document, description, content, headings, search };
+  return {
+    ...document,
+    description,
+    content: linkRepositoryReport(content, selectedBrand?.repository),
+    headings,
+    search,
+  };
 }
 
 export function loadDocumentation(): DocumentationPage[] {
@@ -410,6 +453,46 @@ export function loadDocumentation(): DocumentationPage[] {
   );
 }
 
+/** Route matching command headings to the interactive reader. Keep the static
+ * reference intact for bookmarks, printing and users without JavaScript. */
+export function buildSearchIndex(
+  pages: DocumentationPage[],
+  reference: string,
+): SearchEntry[] {
+  const commandIds = new Map(
+    readCommandReference(reference).entries.map(({ title, id }) => [title, id]),
+  );
+  const guideHeadings = new Set(
+    pages
+      .find((page) => page.fileName === "command-guide.html")
+      ?.search.map((entry) => entry.heading),
+  );
+  const guides = agentGuides.map((guide) => ({
+    title: "接入指南",
+    heading: guide.name,
+    url: `../index.html?agent=${guide.id}#agents`,
+    text: `${guide.summary} ${guide.skill ? "安装 Skill 或" : ""}接入本地 MCP。`,
+  }));
+  const documents = pages.flatMap((page) => {
+    // The standalone handout duplicates the administrator guide.
+    if (page.fileName === standaloneDeployment) return [];
+    if (page.fileName !== "command-reference.html") return page.search;
+    return page.search
+      .filter(({ heading }) => !guideHeadings.has(heading))
+      .map((entry) => {
+        const id = commandIds.get(entry.heading);
+        return id
+          ? {
+              ...entry,
+              title: "命令查询",
+              url: `./command-explorer.html#${id}`,
+            }
+          : entry;
+      });
+  });
+  return [...guides, ...documents];
+}
+
 export function renderDocumentationPage(
   template: string,
   page: DocumentationPage,
@@ -417,27 +500,40 @@ export function renderDocumentationPage(
 ): string {
   const usageDocuments = new Set([
     "index.html",
-    "use-zentao-in-agents.html",
+    "overview.en.html",
+    `${agentsDocument}.html`,
+    "command-guide.html",
     "cli-usage.html",
     "command-reference.html",
     "errors.html",
   ]);
+  // Retain direct links to the standalone handout without listing two copies.
+  const visiblePages = pages.filter(
+    (item) =>
+      item.fileName !== standaloneDeployment ||
+      page.fileName === standaloneDeployment,
+  );
   const navigationGroups = [
     {
       title: "使用指南",
-      pages: pages.filter((item) => usageDocuments.has(item.fileName)),
+      pages: visiblePages.filter((item) => usageDocuments.has(item.fileName)),
+    },
+    {
+      title: "远程 MCP",
+      pages: visiblePages.filter((item) => item.fileName.startsWith("mcp-")),
     },
     {
       title: "项目开发",
-      pages: pages.filter(
+      pages: visiblePages.filter(
         (item) =>
           !usageDocuments.has(item.fileName) &&
+          !item.fileName.startsWith("mcp-") &&
           item.fileName !== "changelog.html",
       ),
     },
     {
       title: "版本记录",
-      pages: pages.filter((item) => item.fileName === "changelog.html"),
+      pages: visiblePages.filter((item) => item.fileName === "changelog.html"),
     },
   ];
   const sidebar = navigationGroups
@@ -452,10 +548,12 @@ export function renderDocumentationPage(
       ? page.headings.filter((heading) => heading.level === 2)
       : page.headings;
   const toc = `<ul class="docs-toc-list">${tocHeadings.map((heading) => `<li class="docs-toc-item" data-level="${heading.level}"><a class="docs-toc-link" href="#${escapeHtml(heading.id)}" data-level="${heading.level}">${escapeHtml(heading.title)}</a></li>`).join("")}</ul>`;
-  const pageIndex = pages.findIndex((item) => item.fileName === page.fileName);
+  const pageIndex = visiblePages.findIndex(
+    (item) => item.fileName === page.fileName,
+  );
   const pagination = [
-    { page: pages[pageIndex - 1], rel: "prev", label: "上一页" },
-    { page: pages[pageIndex + 1], rel: "next", label: "下一页" },
+    { page: visiblePages[pageIndex - 1], rel: "prev", label: "上一页" },
+    { page: visiblePages[pageIndex + 1], rel: "next", label: "下一页" },
   ]
     .map((item) =>
       item.page
@@ -463,12 +561,31 @@ export function renderDocumentationPage(
         : '<span class="docs-page-placeholder" aria-hidden="true"></span>',
     )
     .join("");
+  const shortcuts =
+    page.fileName === "index.html"
+      ? '<a href="../index.html#start">安装 CLI</a><a href="../index.html#agents">接入 Agent</a><a href="./command-explorer.html">查找命令</a>'
+      : ["command-guide.html", "command-reference.html"].includes(page.fileName)
+        ? '<a href="./command-explorer.html">按模块查找命令与参数</a>'
+        : "";
   return template
+    .replace(
+      '<article id="main"',
+      page.fileName === "overview.en.html"
+        ? '<article lang="en" id="main"'
+        : '<article id="main"',
+    )
     .replaceAll("__DOC_TITLE__", () => escapeHtml(page.title))
     .replaceAll("__DOC_DESCRIPTION__", () => escapeHtml(page.description))
     .replace("<!-- docs-sidebar -->", () => sidebar)
     .replace("<!-- docs-toc -->", () => toc)
-    .replace("<!-- docs-content -->", () => page.content)
+    .replace("<!-- docs-content -->", () =>
+      shortcuts
+        ? page.content.replace(
+            "</h1>",
+            `</h1><nav class="docs-shortcuts" aria-label="快速开始">${shortcuts}</nav>`,
+          )
+        : page.content,
+    )
     .replace("<!-- docs-pagination -->", () => pagination);
 }
 
@@ -504,7 +621,8 @@ export function documentationPlugin(): Plugin {
     transformIndexHtml(html) {
       if (!html.includes("<!-- module-count -->")) return html;
       const counts = commandCoverage(readFileSync(explorerPath, "utf8"));
-      return html.replace("<!-- module-count -->", String(counts.modules))
+      return html
+        .replace("<!-- module-count -->", String(counts.modules))
         .replace("<!-- action-count -->", String(counts.actions));
     },
     buildStart() {
@@ -517,6 +635,7 @@ export function documentationPlugin(): Plugin {
     configureServer(server) {
       server.watcher.add([
         resolve(repositoryRoot, "README.md"),
+        resolve(repositoryRoot, "README.en.md"),
         resolve(repositoryRoot, "CHANGES.md"),
         docsDirectory,
         resolve(siteRoot, "src/explorer.css"),
@@ -524,6 +643,7 @@ export function documentationPlugin(): Plugin {
       const reload = (path: string) => {
         if (
           path === resolve(repositoryRoot, "README.md") ||
+          path === resolve(repositoryRoot, "README.en.md") ||
           path === resolve(repositoryRoot, "CHANGES.md") ||
           path === resolve(siteRoot, "src/explorer.css") ||
           (path.startsWith(`${docsDirectory}/`) && /\.(?:md|html)$/.test(path))
@@ -568,6 +688,7 @@ export function documentationPlugin(): Plugin {
               renderCommandExplorer(
                 readFileSync(explorerPath, "utf8"),
                 `<link rel="stylesheet" href="${server.config.base}src/styles.css">`,
+                selectedBrand?.repository,
               ),
             );
             return;
@@ -578,7 +699,11 @@ export function documentationPlugin(): Plugin {
               "Content-Type",
               "application/json; charset=utf-8",
             );
-            response.end(JSON.stringify(pages.flatMap((page) => page.search)));
+            response.end(
+              JSON.stringify(
+                buildSearchIndex(pages, readFileSync(explorerPath, "utf8")),
+              ),
+            );
             return;
           }
           const page = pages.find(
@@ -633,7 +758,9 @@ export function documentationPlugin(): Plugin {
         this.emitFile({
           type: "asset",
           fileName: "docs/search-index.json",
-          source: JSON.stringify(pages.flatMap((page) => page.search)),
+          source: JSON.stringify(
+            buildSearchIndex(pages, readFileSync(explorerPath, "utf8")),
+          ),
         });
         // The homepage links the shared stylesheet without docs-only CSS.
         const homepage = bundle["index.html"];
@@ -655,7 +782,11 @@ export function documentationPlugin(): Plugin {
           fileName: "docs/command-explorer.html",
           source: renderCommandExplorer(
             readFileSync(explorerPath, "utf8"),
-            templateForDocsDirectory(stylesheetLinks.join("\n"), configuredBase),
+            templateForDocsDirectory(
+              stylesheetLinks.join("\n"),
+              configuredBase,
+            ),
+            selectedBrand?.repository,
           ),
         });
         delete bundle["docs-template.html"];
