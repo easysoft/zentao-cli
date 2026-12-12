@@ -217,6 +217,10 @@ zentao link parse 'https://zentao.example.com/bug-view-329.html' --format=json
 
 使用 `--server`、`--profile`、`ZENTAO_URL` 或当前 Profile 选择站点。已有路由配置时可离线处理，缺少配置时向选定站点匿名获取。MCP 工具 `zentao_link` 使用绑定的站点，支持 `create` 和 `parse` 两个动作。
 
+### 测试用例步骤
+
+`zentao testcase create` 和 `zentao testcase update` 的 `--steps`、`--expects`、`--step-type` 接受字符串数组。传入 `{"1":"步骤","1.1":"子步骤"}` 这类嵌套对象时，CLI 会在发送请求前报错。若步骤正文以大括号开头或含逗号，将它作为一个字符串放在显式 JSON 数组中，例如 `--steps='["输入 {a,b}"]'`。
+
 ### API 覆盖与版本兼容
 
 CLI 使用 `zentao-api 0.9.7` 的注册表，提供 43 个模块、370 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
