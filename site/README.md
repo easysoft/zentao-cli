@@ -36,7 +36,7 @@ bun run preview
 
 [`src/agent-guides.ts`](./src/agent-guides.ts) 维护客户端名称、Skill 命令与目录、MCP 配置、验证步骤和官方文档链接。[`guide-renderer.ts`](./guide-renderer.ts) 在 Vite 开发和构建时生成桌面标签、移动选项与对应面板。公共的安装命令和演示内容在 `index.html` 中维护。禁用 JavaScript 时仍可阅读静态指南。
 
-[`src/main.ts`](./src/main.ts) 负责场景联动、接入切换、深链接和复制。复制的指南链接只包含当前选择，命令按单行复制，配置和表单字段保留缩进与换行。[`src/wave.ts`](./src/wave.ts) 负责首屏按需绘制的点阵波形。
+[`src/main.ts`](./src/main.ts) 负责场景联动、接入切换、深链接和复制。复制的指南链接只包含当前选择，命令按单行复制，配置和表单字段保留缩进与换行。[`src/wave.ts`](./src/wave.ts) 按需绘制首屏点阵波形，空闲时由 CSS 控制画布往返平移。
 
 | 地址示例 | 打开后的内容 |
 | --- | --- |
@@ -53,7 +53,7 @@ bun run preview
 主导航中“文档”打开 `docs/index.html`，“命令查询”打开 `docs/command-explorer.html`。英文概览为 `docs/overview.en.html`，更新日志为 `docs/changelog.html`。其他 Markdown 文档保持源文件名并改用 `.html` 后缀。
 
 - `docs-generator.ts` 直接读取根目录 `README.md`、`README.en.md`、`CHANGES.md` 和 `docs/` 内全部 Markdown，在开发与生产构建时生成页面。正文只在原 Markdown 中维护，新增 `docs/*.md` 会自动加入目录。
-- `docs-template.html` 定义阅读布局，`src/docs.css` 与 `src/docs.ts` 提供文档目录、页内目录、搜索和代码复制。共享的主题、图标、移动导航和复制反馈在 `src/ui.ts`，首页继续由 `src/main.ts` 处理其交互。
+- `docs-template.html` 定义阅读布局，`src/docs.css` 与 `src/docs.ts` 提供文档目录、页内目录、搜索和代码复制。首页、文档和命令查询共用 `src/theme.ts` 的主题按钮。图标、移动导航和复制反馈在 `src/ui.ts`，首页交互由 `src/main.ts` 处理。
 - 文档相对链接及本仓库 GitHub 文档链接映射为站内页面，保留原有章节锚点、表格、折叠内容和代码原文。GitHub 仓库、Issue、Release 与外部项目文档仍保留外链。
 - 文档首次搜索时才加载 `docs/search-index.json`。搜索按章节建立索引，`src/search.ts` 负责匹配和排序。搜索客户端名称会显示接入指南，加入 MCP 关键词可直达对应配置。命令标题匹配时直接打开交互式命令查询。
 - `command-explorer.ts` 从 `docs/command-reference.html` 适配站内命令查询。保留原有的模块、操作类型、参数和必填筛选。中文用途、字段约束和完整命令帮助取自同一份数据。原始 Markdown 生成的 `docs/command-reference.html` 仍可直接打开、打印和分享。

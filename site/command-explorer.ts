@@ -168,7 +168,7 @@ function adaptEntry(entry: CommandEntry) {
 /** Adapt the self-contained reference reader without replacing its search UI. */
 export function renderCommandExplorer(
   source: string,
-  stylesheetLinks: string,
+  headAssets: string,
   repository?: string | null,
 ): string {
   let html = source.replace(referenceData, (_match, opening, json, closing) => {
@@ -184,14 +184,19 @@ export function renderCommandExplorer(
     /(<input id="search"[^>]*placeholder=")[^"]*"/,
     '$1搜索命令、参数或说明"',
   );
+  // The site owns both the theme control and its event handlers.
+  html = html.replace(
+    /<div class="appearance">[\s\S]*?<\/div>/,
+    `<div class="appearance"><button class="icon-button theme-toggle" type="button" aria-label="切换深色模式" hidden></button></div>`,
+  );
   html = html.replace(
     /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/gi,
     (match, opening, script, closing) => {
       if (/\btype=["']application\/json["']/i.test(opening)) return match;
       const updated = script
         .replace(
-          /(localStorage\.(?:getItem|setItem)\(\s*)(["'])zentao-reference-theme\2/g,
-          "$1$2zentao-site-theme$2",
+          /const systemTheme = matchMedia\([^;]*;[\s\S]*?^\s*applyTheme\(\);/m,
+          "",
         )
         .replace(
           // Select the relevant module when arriving from a guide or search.
@@ -212,12 +217,12 @@ export function renderCommandExplorer(
       /:root(?:\[data-theme="dark"\])?\s*\{[^}]*\}/g,
       "",
     );
-    return `${stylesheetLinks}\n<style>${layout}\n${readFileSync(explorerStylePath, "utf8")}</style>`;
+    return `${headAssets}\n<style>${layout}\n${readFileSync(explorerStylePath, "utf8")}</style>`;
   });
   html = html.replace("<body ", '<body class="explorer-page" ');
   html = html.replace(
     "</title>",
-    `</title><link rel="icon" type="image/png" href="../brand/favicon.png"><script>
+    `</title><link rel="icon" type="image/png" href="../brand/favicon.png"><meta name="theme-color" content="#fafbfc"><script>
       try {
         const saved = localStorage.getItem("zentao-site-theme");
         document.documentElement.dataset.theme = saved === "light" || saved === "dark"

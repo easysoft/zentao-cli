@@ -1,16 +1,19 @@
-// A sampled wave surface. Render only when the viewport, theme or query changes.
+// CSS moves the painted surface between viewport, theme and query changes.
 export function createWave(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return () => {};
+  const viewport = canvas.parentElement!;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let width = 0;
   let height = 0;
+  let bleed = 0;
   let phase = -0.75;
   let target = 0;
   let frame = 0;
 
   const draw = (t: number) => {
-    ctx.clearRect(0, 0, width, height);
+    if (!width || !height) return;
+    ctx.clearRect(-bleed, 0, width + bleed * 2, height);
     const strips = width < 600 ? 24 : 42;
     // Project parallel rows with progressively wider spacing and larger dots.
     // The curved cross-section concentrates points along the central fold.
@@ -22,9 +25,9 @@ export function createWave(canvas: HTMLCanvasElement) {
         width * (0.48 - 0.085 * z + 0.053 * Math.cos(z * 3.2 + t * 0.25));
       const dot = 1.38 + z * 0.33;
       ctx.globalAlpha = 0.98 - Math.abs(depth) * 0.49;
-      for (let i = Math.floor(-shift / gap); ; i++) {
+      for (let i = Math.floor((-bleed - shift) / gap); ; i++) {
         const px = i * gap + shift;
-        if (px > width) break;
+        if (px > width + bleed) break;
         const x = (px / width) * Math.PI;
         const ridge =
           0.53 +
@@ -46,21 +49,42 @@ export function createWave(canvas: HTMLCanvasElement) {
   };
 
   const resize = () => {
-    width = canvas.clientWidth;
+    // Sample past both edges without stretching the visible wave or its dots.
+    width = viewport.clientWidth;
     height = canvas.clientHeight;
+    const surfaceWidth = canvas.clientWidth;
+    bleed = (surfaceWidth - width) / 2;
     const ratio = Math.min(2, window.devicePixelRatio);
-    canvas.width = Math.round(width * ratio);
+    canvas.width = Math.round(surfaceWidth * ratio);
     canvas.height = Math.round(height * ratio);
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.setTransform(ratio, 0, 0, ratio, bleed * ratio, 0);
     ctx.fillStyle = getComputedStyle(canvas).color;
     draw(phase);
   };
 
+  let inView = false;
+  const syncPlayback = () => {
+    canvas.classList.toggle(
+      "is-running",
+      inView && !document.hidden && !motion.matches,
+    );
+  };
+  // The sticky header covers the last strip of canvas at the setup anchor.
+  const headerHeight = document.querySelector("header")!.offsetHeight;
+  new IntersectionObserver(
+    ([entry]) => {
+      inView = entry.isIntersecting;
+      syncPlayback();
+    },
+    { rootMargin: `-${headerHeight}px 0px 0px` },
+  ).observe(viewport);
+  document.addEventListener("visibilitychange", syncPlayback);
   new ResizeObserver(resize).observe(canvas);
   new MutationObserver(resize).observe(document.documentElement, {
     attributeFilter: ["data-theme"],
   });
   motion.addEventListener("change", () => {
+    syncPlayback();
     if (motion.matches) {
       cancelAnimationFrame(frame);
       phase = target;

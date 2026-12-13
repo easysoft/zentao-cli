@@ -1,3 +1,4 @@
+import "./theme.js";
 import arrowRight from "@phosphor-icons/core/regular/arrow-right.svg?raw";
 import arrowUpRight from "@phosphor-icons/core/regular/arrow-up-right.svg?raw";
 import bookOpen from "@phosphor-icons/core/regular/book-open.svg?raw";
@@ -15,9 +16,7 @@ import githubLogo from "@phosphor-icons/core/regular/github-logo.svg?raw";
 import link from "@phosphor-icons/core/regular/link-simple.svg?raw";
 import list from "@phosphor-icons/core/regular/list.svg?raw";
 import listBullets from "@phosphor-icons/core/regular/list-bullets.svg?raw";
-import moon from "@phosphor-icons/core/regular/moon.svg?raw";
 import plus from "@phosphor-icons/core/regular/plus.svg?raw";
-import sun from "@phosphor-icons/core/regular/sun.svg?raw";
 import terminal from "@phosphor-icons/core/bold/terminal-bold.svg?raw";
 import x from "@phosphor-icons/core/regular/x.svg?raw";
 
@@ -39,9 +38,7 @@ const icons: Record<string, string> = {
   link,
   list,
   "list-bullets": listBullets,
-  moon,
   plus,
-  sun,
   terminal,
   x,
 };
@@ -105,54 +102,6 @@ export async function copyCommand(
     button.removeAttribute("aria-busy");
   }
 }
-
-const themeToggle = document.querySelector<HTMLButtonElement>(".theme-toggle")!;
-const systemTheme = matchMedia("(prefers-color-scheme: dark)");
-let manualTheme = false;
-try {
-  manualTheme = ["light", "dark"].includes(
-    localStorage.getItem("zentao-site-theme") ?? "",
-  );
-} catch {
-  /* Storage is optional. */
-}
-function syncThemeButton() {
-  const isDark = document.documentElement.dataset.theme === "dark";
-  const label = isDark ? "切换浅色模式" : "切换深色模式";
-  themeToggle.setAttribute("aria-label", label);
-  themeToggle.title = label;
-  setIcon(
-    themeToggle.querySelector<HTMLElement>("[data-icon]")!,
-    isDark ? "sun" : "moon",
-  );
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute(
-      "content",
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--page")
-        .trim(),
-    );
-}
-themeToggle.hidden = false;
-syncThemeButton();
-themeToggle.addEventListener("click", () => {
-  const theme =
-    document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = theme;
-  manualTheme = true;
-  try {
-    localStorage.setItem("zentao-site-theme", theme);
-  } catch {
-    /* The in-memory choice still works. */
-  }
-  syncThemeButton();
-});
-systemTheme.addEventListener("change", (event) => {
-  if (manualTheme) return;
-  document.documentElement.dataset.theme = event.matches ? "dark" : "light";
-  syncThemeButton();
-});
 
 const navigation = document.getElementById("navigation")!;
 const menuToggle = document.querySelector<HTMLButtonElement>(".menu-toggle")!;

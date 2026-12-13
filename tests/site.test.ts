@@ -10,6 +10,23 @@ import { createDocumentSearch } from '../site/src/search.js';
 const home = renderAgentGuides(readFileSync('site/index.html', 'utf8'));
 const reference = readFileSync('docs/command-reference.html', 'utf8');
 
+test('site headers share one theme button and keep documentation next to the setup guide', () => {
+    const docs = readFileSync('site/docs-template.html', 'utf8');
+    const explorer = renderCommandExplorer(reference, '');
+    for (const page of [home, docs]) {
+        const nav = page.match(/<nav id="navigation"[^>]*>([\s\S]*?)<\/nav>/)![1];
+        expect([...nav.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map(match => match[1]))
+            .toEqual(['接入指南', '文档', '命令查询']);
+    }
+    for (const page of [home, docs, explorer]) {
+        expect(page.match(/<button\b[^>]*\btheme-toggle\b/g)).toHaveLength(1);
+        expect(page).toContain('zentao-site-theme');
+    }
+    expect(explorer).not.toContain('id="theme"');
+    expect(explorer).not.toContain("$('theme')");
+    expect(explorer).not.toContain('zentao-reference-theme');
+});
+
 test('each guide has one tab, mobile option and panel, and all controls have targets', async () => {
     const ids = new Set<string>();
     const targets = new Set<string>();

@@ -59,8 +59,8 @@
         </a>
         <nav id="navigation" class="navigation" aria-label="主导航">
           <a href="#agents">接入指南</a>
-          <a href="%BASE_URL%docs/command-explorer.html">命令查询</a>
           <a href="%BASE_URL%docs/index.html">文档</a>
+          <a href="%BASE_URL%docs/command-explorer.html">命令查询</a>
         </nav>
         <div class="header-actions">
           <a
@@ -75,9 +75,7 @@
             type="button"
             aria-label="切换深色模式"
             hidden
-          >
-            <span data-icon="moon"></span>
-          </button>
+          ></button>
           <button
             class="icon-button menu-toggle"
             type="button"
@@ -336,7 +334,9 @@
             </div>
           </div>
         </div>
-        <canvas class="wave" aria-hidden="true"></canvas>
+        <div class="wave-viewport" aria-hidden="true">
+          <canvas class="wave"></canvas>
+        </div>
       </section>
 
       <section

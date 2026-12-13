@@ -81,8 +81,12 @@
 .explorer-page .search-box input:focus + .shortcut {
   display: none;
 }
-.explorer-page .appearance select {
-  min-height: 40px;
+/* Undo the standalone reader's generic button chrome. */
+:where(.explorer-page) .theme-toggle {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  outline-offset: 4px;
 }
 .explorer-page .scope-button {
   min-height: 40px;
@@ -232,6 +236,14 @@
   .explorer-page .search-box {
     max-width: 680px;
   }
+  .explorer-page .appearance {
+    gap: 16px;
+  }
+  .explorer-page .appearance::before {
+    content: "";
+    height: 20px;
+    border-left: 1px solid var(--strong-border);
+  }
 }
 @media (max-width: 950px) {
   .explorer-page .site-links {
@@ -240,7 +252,10 @@
 }
 @media (max-width: 700px) {
   .explorer-page .topbar {
-    padding: 10px 16px 14px;
+    padding: 8px 16px 14px;
+  }
+  .explorer-page .appearance {
+    align-self: start;
   }
   .explorer-page .site-links {
     gap: 14px;
@@ -249,6 +264,8 @@
     min-height: 32px;
   }
   .explorer-page .wordmark {
+    display: flex;
+    min-height: 40px;
     font-size: 17px;
   }
   .explorer-page .reader-top {

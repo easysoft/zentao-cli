@@ -266,7 +266,10 @@ pre {
   color: var(--ink);
   margin-right: -8px;
 }
-.theme-toggle [data-icon],
+.theme-toggle svg {
+  width: 21px;
+  height: 21px;
+}
 .menu-toggle [data-icon] {
   font-size: 21px;
 }
@@ -374,13 +377,37 @@ pre {
   font-size: clamp(15px, 1.2vw, 16px);
   padding-inline: clamp(18px, 1.9vw, 26px);
 }
-.wave {
-  display: block;
-  width: 100%;
+.wave-viewport {
+  overflow: clip;
   height: clamp(124px, min(15vw, 24vh), 228px);
   margin-block: clamp(12px, 1.45vw, 24px) 18px;
   color: var(--wave);
   pointer-events: none;
+}
+.wave {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@keyframes wave-drift {
+  from {
+    transform: translateX(calc(-1 * var(--travel)));
+  }
+  to {
+    transform: translateX(var(--travel));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wave {
+    --travel: clamp(36px, 8vw, 144px);
+    width: calc(100% + 2 * var(--travel));
+    margin-left: calc(-1 * var(--travel));
+    /* Start centered and moving right, easing into each reversal. */
+    animation: wave-drift 12s ease-in-out -6s infinite alternate paused;
+  }
+  .wave.is-running {
+    animation-play-state: running;
+  }
 }
 .terminal {
   --pad: clamp(18px, 1.8vw, 26px);
@@ -901,7 +928,7 @@ pre {
 :root:not(.js-ready) .home details[open] > summary {
   list-style-type: disclosure-open;
 }
-:root:not([data-theme]):not(.js-ready) .wave {
+:root:not([data-theme]):not(.js-ready) .wave-viewport {
   display: none;
 }
 :root:not([data-theme]):not(.js-ready) .hero-content {
@@ -1086,7 +1113,7 @@ pre {
   .hero-content {
     padding-top: clamp(38px, 7.5vh, 86px);
   }
-  .wave {
+  .wave-viewport {
     height: clamp(124px, 22vh, 218px);
   }
 }
@@ -1257,7 +1284,7 @@ pre {
     min-height: 46px;
     font-size: 14px;
   }
-  .wave {
+  .wave-viewport {
     height: clamp(94px, 19vw, 135px);
     margin-block: 16px;
   }

@@ -615,6 +615,7 @@ export function documentationPlugin(): Plugin {
             input: {
               main: resolve(siteRoot, "index.html"),
               documentation: templatePath,
+              theme: resolve(siteRoot, "src/theme.ts"),
             },
           },
         },
@@ -689,7 +690,8 @@ export function documentationPlugin(): Plugin {
             response.end(
               renderCommandExplorer(
                 readFileSync(explorerPath, "utf8"),
-                `<link rel="stylesheet" href="${server.config.base}src/styles.css">`,
+                `<link rel="stylesheet" href="${server.config.base}src/styles.css">
+                 <script type="module" src="${server.config.base}src/theme.ts"></script>`,
                 selectedBrand?.repository,
               ),
             );
@@ -779,13 +781,19 @@ export function documentationPlugin(): Plugin {
         if (!stylesheetLinks?.length) {
           throw new Error("Vite did not emit the shared site stylesheet.");
         }
+        const theme = Object.values(bundle).find(
+          (item) =>
+            item.type === "chunk" && item.isEntry && item.name === "theme",
+        );
+        if (!theme) throw new Error("Vite did not emit the theme entry.");
         this.emitFile({
           type: "asset",
           fileName: "docs/command-explorer.html",
           source: renderCommandExplorer(
             readFileSync(explorerPath, "utf8"),
             templateForDocsDirectory(
-              stylesheetLinks.join("\n"),
+              `${stylesheetLinks.join("\n")}
+               <script type="module" src="${configuredBase}${theme.fileName}"></script>`,
               configuredBase,
             ),
             selectedBrand?.repository,
