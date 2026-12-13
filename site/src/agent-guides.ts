@@ -4,6 +4,11 @@ export type AgentGuide = {
   name: string;
   icon: string;
   summary: string;
+  connector?: {
+    setup: string;
+    credentials: string;
+    verify: string;
+  };
   skill?: {
     command: string;
     path: string;
@@ -122,6 +127,34 @@ export const agentGuides: AgentGuide[] = [
         url: "https://developers.openai.com/codex/skills/",
       },
       { label: "Codex MCP", url: "https://developers.openai.com/codex/mcp/" },
+    ],
+  },
+  {
+    id: "workbuddy",
+    name: "WorkBuddy",
+    icon: "workbuddy",
+    summary:
+      "使用「禅道MCP」连接器直接登录，或通过自定义连接器接入本地 MCP，复用 CLI 账号。",
+    connector: {
+      setup:
+        "打开 WorkBuddy 5.0 或更新版本的「连接器」，点击「禅道MCP」旁的「+」。找不到时可改用本地 MCP。",
+      credentials:
+        "在表单中填写禅道地址（含部署子目录）和账号，再填密码或 Token。使用 Token 时请将密码留空。无需安装 CLI。",
+      verify: "请调用 zentao_profile 核对当前禅道站点和账号。",
+    },
+    mcp: {
+      kind: "config",
+      label: "在「连接器」中打开「自定义连接器」，编辑 MCP 配置",
+      code: standardMcp,
+      path: "~/.workbuddy/mcp.json",
+      note: "已有其他服务时，只将 zentao 条目合并到 mcpServers。",
+      verify: "保存并启用 zentao。切换本机 CLI 账号后，请重新连接。",
+    },
+    docs: [
+      {
+        label: "WorkBuddy 连接器指南",
+        url: "https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Connector",
+      },
     ],
   },
   {

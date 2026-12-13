@@ -26,9 +26,10 @@ bun run preview
 
 ## Agent 接入指南
 
-当前支持 12 个客户端。
+当前支持 13 个客户端。
 
 - Claude Code、Cursor、Codex、VS Code Copilot、OpenCode、Gemini CLI、Antigravity：优先展示 Skill 安装方法，可以切换到本地 MCP。
+- WorkBuddy 默认展示「禅道MCP」连接器的表单登录步骤，无需安装 CLI。也可切换到自定义连接器，复用本机的 CLI 登录。详见 [WorkBuddy 接入说明](../docs/use-zentao-in-agents.md#workbuddy)。
 - Claude Desktop、Cherry Studio、Windsurf / Cascade、Cline、TRAE：直接显示 MCP 方法。
 
 本地接入先在运行 Agent 的电脑上全局安装 ZenTao CLI、登录禅道，并用 `zentao product list` 验证连接。本地 MCP 通过 `zentao mcp` 复用本机登录，切换账号后应重连服务。操作权限来自禅道账号。公司已部署远程 MCP 服务的用户可以从指南标题旁的链接直接打开用户接入文档。
@@ -41,6 +42,8 @@ bun run preview
 | --- | --- |
 | `./#agents` | 默认 Claude Code 的接入步骤 |
 | `./?agent=codex&method=mcp&demo=bug#agents` | Codex 本地 MCP 和查询 Bug 的提问 |
+| `./?agent=workbuddy#agents` | WorkBuddy 的「禅道MCP」连接器及账号验证 |
+| `./?agent=workbuddy&method=mcp#agents` | WorkBuddy 自定义连接器的本地 MCP 配置 |
 | `./?install=npx#start` | 在终端用 npx 试用 CLI |
 | `./#features` | CLI 输出示例和常用模块 |
 | `./docs/command-explorer.html#action-my-tasks` | 直接查看我的任务命令及参数 |

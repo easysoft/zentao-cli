@@ -50,23 +50,45 @@ function setInstall(tab: HTMLButtonElement) {
   }
 }
 
+function setPrompt() {
+  const demo = selected("demo").dataset.demo!;
+  const panel = document.querySelector<HTMLElement>(
+    ".integration-panel:not([hidden])",
+  )!;
+  document.getElementById("guide-prompt")!.textContent =
+    (panel.dataset.verify ?? "") +
+    document.getElementById(`prompt-${demo}`)!.textContent;
+}
+
 function setDemo(tab: HTMLButtonElement, animate = true) {
   selectTab(tab);
   const demo = tab.dataset.demo!;
-  document.getElementById("guide-prompt")!.textContent =
-    document.getElementById(`prompt-${demo}`)!.textContent;
+  setPrompt();
   wave(demo === "task" ? 0 : demo === "bug" ? 1 : 2, animate);
 }
 
 function setMethod(button: HTMLButtonElement, useMcp: boolean) {
   const panel = button.closest<HTMLElement>(".integration-panel")!;
-  panel.querySelector<HTMLElement>('[data-kind="skill"]')!.hidden = useMcp;
+  const primary = panel.querySelector<HTMLElement>(
+    '[data-kind="skill"], [data-kind="connector"]',
+  )!;
+  const connector = primary.dataset.kind === "connector";
+  install.hidden = connector && !useMcp;
+  primary.hidden = useMcp;
   panel.querySelector<HTMLElement>('[data-kind="mcp"]')!.hidden = !useMcp;
   panel.querySelector<HTMLElement>(".step-title")!.textContent = useMcp
     ? "接入本地 MCP"
-    : "安装 Skill";
-  button.dataset.method = useMcp ? "mcp" : "skill";
-  button.textContent = useMcp ? "改用 Skill" : "改用 MCP";
+    : connector
+      ? "添加连接器"
+      : "安装 Skill";
+  button.dataset.method = useMcp ? "mcp" : primary.dataset.kind;
+  button.textContent = connector
+    ? useMcp
+      ? "改用连接器"
+      : "改用本地 MCP"
+    : useMcp
+      ? "改用 Skill"
+      : "改用 MCP";
 }
 
 function setGuide(tab: HTMLButtonElement, useMcp = false) {
@@ -83,6 +105,8 @@ function setGuide(tab: HTMLButtonElement, useMcp = false) {
   const panel = document.getElementById(tab.getAttribute("aria-controls")!)!;
   const method = panel.querySelector<HTMLButtonElement>("[data-method]");
   if (method) setMethod(method, useMcp);
+  else install.hidden = false;
+  setPrompt();
 
   // Place the current client's references after the shared final step.
   const docs = panel.querySelector(".guide-docs")!;
@@ -117,7 +141,8 @@ function guideUrl() {
     if (demo !== "task") url.searchParams.set("demo", demo);
   }
   const installMethod = selected("install").dataset.install!;
-  if (installMethod !== "npm") url.searchParams.set("install", installMethod);
+  if (!install.hidden && installMethod !== "npm")
+    url.searchParams.set("install", installMethod);
   return url;
 }
 
@@ -230,7 +255,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(
   "[data-method]",
 )) {
   button.addEventListener("click", () => {
-    setMethod(button, button.dataset.method === "skill");
+    setMethod(button, button.dataset.method !== "mcp");
     updateAddress();
   });
 }

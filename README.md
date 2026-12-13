@@ -155,7 +155,7 @@ CLI 默认发送带版本的操作来源标记，MCP 自动区分 stdio/HTTP。�
 | 本地 MCP | 个人使用，Agent 通过 MCP 工具调用 CLI | 需要 |
 | 远程 MCP | 公司统一部署，用户用个人 Token 接入 | 不需要 |
 
-完整说明见 [在 Agents 中使用禅道](docs/use-zentao-in-agents.md)。
+WorkBuddy 用户可通过「禅道MCP」连接器直接登录，无需手动安装 CLI。详见 [WorkBuddy 接入说明](docs/use-zentao-in-agents.md#workbuddy) 和 [在 Agents 中使用禅道](docs/use-zentao-in-agents.md)。
 
 ### 通过技能使用
 

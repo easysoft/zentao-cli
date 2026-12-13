@@ -471,7 +471,9 @@ export function buildSearchIndex(
     title: "接入指南",
     heading: guide.name,
     url: `../index.html?agent=${guide.id}#agents`,
-    text: `${guide.summary} ${guide.skill ? "安装 Skill 或" : ""}接入本地 MCP。`,
+    text: guide.connector
+      ? guide.summary
+      : `${guide.summary} ${guide.skill ? "安装 Skill 或" : ""}接入本地 MCP。`,
   }));
   const documents = pages.flatMap((page) => {
     // The standalone handout duplicates the administrator guide.

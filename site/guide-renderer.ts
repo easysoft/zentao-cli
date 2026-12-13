@@ -29,7 +29,8 @@ function copyButton(target: string, label: string, multiline = false): string {
 
 function renderPanel(guide: AgentGuide, isSelected: boolean): string {
   const id = escapeHtml(guide.id);
-  const { skill, mcp } = guide;
+  const { skill, connector, mcp } = guide;
+  const primary = connector ? "connector" : skill ? "skill" : undefined;
   const skillId = `guide-skill-${id}`;
   const mcpId = `guide-mcp-${id}`;
   const docs = guide.docs
@@ -43,12 +44,20 @@ function renderPanel(guide: AgentGuide, isSelected: boolean): string {
     })
     .join("\n");
 
-  return `<section class="step integration-panel" id="guide-panel-${id}" role="tabpanel" aria-labelledby="guide-tab-${id}"${isSelected ? "" : " hidden"}>
+  return `<section class="step integration-panel" id="guide-panel-${id}" role="tabpanel" aria-labelledby="guide-tab-${id}"${connector ? ` data-verify="${escapeHtml(connector.verify)}"` : ""}${isSelected ? "" : " hidden"}>
     <h3>${escapeHtml(guide.name)}</h3>
     <div class="step-heading">
-      <h4 class="step-title">${skill ? "安装 Skill" : "接入本地 MCP"}</h4>
-      ${skill ? `<button type="button" data-method="skill" aria-controls="${skillId}-body ${mcpId}-body">改用 MCP</button>` : ""}
+      <h4 class="step-title">${connector ? "添加连接器" : skill ? "安装 Skill" : "接入本地 MCP"}</h4>
+      ${primary ? `<button type="button" data-method="${primary}" aria-controls="guide-${primary}-${id}-body ${mcpId}-body">${connector ? "改用本地 MCP" : "改用 MCP"}</button>` : ""}
     </div>
+    ${
+      connector
+        ? `<div id="guide-connector-${id}-body" class="guide-method" data-kind="connector">
+      <p class="guide-path">${escapeHtml(connector.setup)}</p>
+      <p class="guide-note">${escapeHtml(connector.credentials)}</p>
+    </div>`
+        : ""
+    }
     ${
       skill
         ? `<div id="${skillId}-body" class="guide-method" data-kind="skill">
@@ -64,8 +73,8 @@ function renderPanel(guide: AgentGuide, isSelected: boolean): string {
     </div>`
         : ""
     }
-    <div id="${mcpId}-body" class="guide-method" data-kind="mcp"${skill ? " hidden" : ""}>
-      ${skill ? '<h4 class="step-title">接入本地 MCP</h4>' : ""}
+    <div id="${mcpId}-body" class="guide-method" data-kind="mcp"${primary ? " hidden" : ""}>
+      ${primary ? '<h4 class="step-title">接入本地 MCP</h4>' : ""}
       <p class="guide-path">${escapeHtml(mcp.label)}${mcp.path ? ` · <code>${escapeHtml(mcp.path)}</code>` : ""}</p>
       <div class="command-line${mcp.kind === "config" ? " config-block" : ""}">
         <pre><code id="${mcpId}">${escapeHtml(mcp.code)}</code></pre>
@@ -73,7 +82,10 @@ function renderPanel(guide: AgentGuide, isSelected: boolean): string {
       </div>
       <p class="guide-note">${escapeHtml(mcp.note)}${escapeHtml(mcp.verify)}</p>
     </div>
-    <div class="guide-docs">${docs}</div>
+    <div class="guide-docs">
+      ${connector ? `<a href="./docs/use-zentao-in-agents.html#${id}">详细步骤与 Skill 用法</a>` : ""}
+      ${docs}
+    </div>
   </section>`;
 }
 

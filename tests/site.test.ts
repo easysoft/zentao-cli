@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import workbuddy from '../connectors/workbuddy/connector-meta.json';
+import workbuddyForm from '../connectors/workbuddy/token-schema.json';
 import { readCommandReference, renderCommandExplorer } from '../site/command-explorer.js';
 import { renderAgentGuides } from '../site/guide-renderer.js';
 import { agentGuides } from '../site/src/agent-guides.js';
@@ -54,6 +56,24 @@ test('MCP recipes survive HTML rendering with their original line breaks and ind
         expect(snippet, id).toBe(mcp.code);
         if (mcp.kind === 'config') expect(JSON.parse(snippet!)).toBeObject();
     }
+});
+
+test('WorkBuddy documents the native sign-in form separately from the local CLI configuration', () => {
+    const guide = agentGuides.find(item => item.id === 'workbuddy')!;
+    const connector = guide.connector!;
+    expect(connector.setup).toContain(workbuddy.name);
+    expect(connector.setup).toContain(workbuddy.minWorkbuddyVersion.replace(/\.0$/, ''));
+    for (const field of workbuddyForm.fields) expect(connector.credentials).toContain(field.label);
+    expect(connector.verify).toContain('zentao_profile');
+    expect(home).toContain('data-method="connector"');
+    expect(home).toContain('href="./docs/use-zentao-in-agents.html#workbuddy"');
+
+    const article = readFileSync('docs/use-zentao-in-agents.md', 'utf8')
+        .replaceAll('\r\n', '\n').split('## WorkBuddy\n')[1].split('\n## ')[0];
+    expect(article).toContain(guide.mcp.path!);
+    const example = JSON.parse(article.match(/```json\n([\s\S]+?)\n```/)![1]);
+    expect(example).toEqual(JSON.parse(guide.mcp.code));
+    expect(example).toEqual({ mcpServers: { zentao: { command: 'zentao', args: ['mcp'] } } });
 });
 
 test('all homepage command links target existing entries and parameter tables precede unabridged CLI help', () => {
