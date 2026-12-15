@@ -1,6 +1,18 @@
 import { brandText } from '../brand.js';
-import { Command } from 'commander';
+import { Command, CommanderError } from 'commander';
 import { ZentaoError } from '../errors.js';
+import type { GlobalOptions } from '../types/index.js';
+
+/** Global options of the command being completed, excluding the unfinished word. */
+export function completionOptions(program: Command, words: string[]): GlobalOptions {
+    const parser = new Command().exitOverride().configureOutput({ outputError: () => {} });
+    for (const option of program.options) parser.addOption(option);
+    try { parser.parseOptions(words.slice(0, -1)); }
+    catch (error) {
+        if (!(error instanceof CommanderError && error.code === 'commander.optionMissingArgument')) throw error;
+    }
+    return { ...program.opts<GlobalOptions>(), ...parser.opts<GlobalOptions>() };
+}
 
 /** Walk actual commands while skipping global and action option values. */
 export function completionCandidates(program: Command, words: string[]): string[] {

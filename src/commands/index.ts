@@ -16,7 +16,7 @@ import { registerMcpCommand } from './mcp.js';
 import { registerUpgradeCommand } from './upgrade.js';
 
 /** 注册内置子命令与各动态模块子命令 */
-export function registerAllCommands(program: Command): void {
+export function registerAllCommands(program: Command, version?: string): void {
     registerHelpCommand(program);
     registerLoginCommand(program);
     registerLogoutCommand(program);
@@ -37,7 +37,7 @@ export function registerAllCommands(program: Command): void {
     const mcp = registerMcpCommand(program);
     registerAddMcpCommand(mcp);
     registerAddMcpCommand(program, 'add-mcp');
-    registerModuleCommands(program);
+    registerModuleCommands(program, version);
     const self = program.command('self').description('管理本机 CLI 安装');
     self.action(() => self.outputHelp());
     registerUpgradeCommand(self);

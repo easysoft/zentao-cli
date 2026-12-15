@@ -155,7 +155,7 @@ There are three ways to use ZenTao with AI agents:
 | Local MCP | Personal use; the agent accesses the CLI through MCP tools | Yes |
 | Remote MCP | A shared company deployment; users connect with their own tokens | No |
 
-For full instructions, see [Use ZenTao with agents](docs/use-zentao-in-agents.md).
+WorkBuddy users can sign in through the ZenTao MCP connector without installing the CLI manually. See [WorkBuddy setup](docs/use-zentao-in-agents.md#workbuddy) and [Use ZenTao with agents](docs/use-zentao-in-agents.md).
 
 ### Use skills
 

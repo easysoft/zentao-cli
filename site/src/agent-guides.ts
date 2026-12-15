@@ -4,7 +4,18 @@ export type AgentGuide = {
   name: string;
   icon: string;
   summary: string;
-  skill?: { command: string; path: string; note: string; verify: string };
+  connector?: {
+    setup: string;
+    credentials: string;
+    verify: string;
+  };
+  skill?: {
+    command: string;
+    path: string;
+    note: string;
+    before?: string;
+    verify: string;
+  };
   mcp: {
     kind: "command" | "config" | "fields";
     label: string;
@@ -13,7 +24,6 @@ export type AgentGuide = {
     note: string;
     verify: string;
   };
-  prompt: string;
   docs: { label: string; url: string }[];
 };
 
@@ -36,9 +46,8 @@ const opencodeMcp = JSON.stringify(
   null,
   2,
 );
-const taskPrompt = "列出我在禅道中的任务，显示编号、名称和状态，并按状态分组。";
 const skillNote = "同时安装 zentao-cli 操作技能与 zentao-tour 上手引导。";
-const skillVerify = "重新打开 Agent 会话，让它使用 zentao-cli 技能查询禅道。";
+const skillVerify = "新开会话后即可使用 zentao-cli 技能。";
 
 export const agentGuides: AgentGuide[] = [
   {
@@ -60,7 +69,6 @@ export const agentGuides: AgentGuide[] = [
       note: "在安装了 Claude Code 的终端运行，注册为当前用户可用的本地服务。",
       verify: "打开 Claude Code，运行 /mcp，检查 zentao 服务及其工具。",
     },
-    prompt: taskPrompt,
     docs: [
       {
         label: "Claude Code Skills",
@@ -78,7 +86,7 @@ export const agentGuides: AgentGuide[] = [
       command: "zentao skill install cursor",
       path: "~/.cursor/skills/",
       note: skillNote,
-      verify: "重新打开 Cursor 的 Agent 会话，让它使用禅道技能查询任务。",
+      verify: "在 Cursor 中新开 Agent 会话。",
     },
     mcp: {
       kind: "config",
@@ -89,7 +97,6 @@ export const agentGuides: AgentGuide[] = [
       verify:
         "在 Cursor 设置的 MCP 服务列表中启用 zentao，然后在 Agent 模式下发起查询。",
     },
-    prompt: taskPrompt,
     docs: [
       { label: "Cursor Skills", url: "https://cursor.com/docs/skills" },
       { label: "Cursor MCP", url: "https://cursor.com/docs/mcp" },
@@ -114,13 +121,40 @@ export const agentGuides: AgentGuide[] = [
       note: "在已安装 Codex CLI 的终端运行。Codex 应用和 CLI 可使用该用户配置。",
       verify: "运行 codex mcp list 检查注册结果，再开启新会话查询禅道。",
     },
-    prompt: taskPrompt,
     docs: [
       {
         label: "Codex Skills",
         url: "https://developers.openai.com/codex/skills/",
       },
       { label: "Codex MCP", url: "https://developers.openai.com/codex/mcp/" },
+    ],
+  },
+  {
+    id: "workbuddy",
+    name: "WorkBuddy",
+    icon: "workbuddy",
+    summary:
+      "使用「禅道MCP」连接器直接登录，或通过自定义连接器接入本地 MCP，复用 CLI 账号。",
+    connector: {
+      setup:
+        "打开 WorkBuddy 5.0 或更新版本的「连接器」，点击「禅道MCP」旁的「+」。找不到时可改用本地 MCP。",
+      credentials:
+        "在表单中填写禅道地址（含部署子目录）和账号，再填密码或 Token。使用 Token 时请将密码留空。无需安装 CLI。",
+      verify: "请调用 zentao_profile 核对当前禅道站点和账号。",
+    },
+    mcp: {
+      kind: "config",
+      label: "在「连接器」中打开「自定义连接器」，编辑 MCP 配置",
+      code: standardMcp,
+      path: "~/.workbuddy/mcp.json",
+      note: "已有其他服务时，只将 zentao 条目合并到 mcpServers。",
+      verify: "保存并启用 zentao。切换本机 CLI 账号后，请重新连接。",
+    },
+    docs: [
+      {
+        label: "WorkBuddy 连接器指南",
+        url: "https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Connector",
+      },
     ],
   },
   {
@@ -143,7 +177,6 @@ export const agentGuides: AgentGuide[] = [
       verify:
         "在 MCP 配置中启动 zentao，按 VS Code 提示确认服务信任，再在 Agent 模式选择其工具。",
     },
-    prompt: taskPrompt,
     docs: [
       {
         label: "Copilot Agent Skills",
@@ -174,7 +207,6 @@ export const agentGuides: AgentGuide[] = [
       note: "也支持项目级 opencode.json 或 opencode.jsonc。把 zentao 条目合并到 mcp 中，保留其他配置。",
       verify: "重新打开 OpenCode 会话，检查 MCP 服务状态，再让它调用禅道工具。",
     },
-    prompt: taskPrompt,
     docs: [
       { label: "OpenCode Skills", url: "https://opencode.ai/docs/skills/" },
       { label: "OpenCode MCP", url: "https://opencode.ai/docs/mcp-servers/" },
@@ -190,7 +222,7 @@ export const agentGuides: AgentGuide[] = [
       path: "~/.gemini/skills/",
       note: skillNote,
       verify:
-        "重新打开 Gemini CLI，通过 /skills 检查技能，并让它查询禅道任务。",
+        "重新打开 Gemini CLI，通过 /skills 检查技能，并让它查询禅道数据。",
     },
     mcp: {
       kind: "command",
@@ -201,7 +233,6 @@ export const agentGuides: AgentGuide[] = [
       verify:
         "运行 gemini mcp list，或在 Gemini CLI 中运行 /mcp 检查 zentao 服务。",
     },
-    prompt: taskPrompt,
     docs: [
       {
         label: "Gemini CLI Skills",
@@ -221,7 +252,8 @@ export const agentGuides: AgentGuide[] = [
     skill: {
       command: "zentao skill export .agents/skills",
       path: "当前项目/.agents/skills/",
-      note: "在项目根目录运行，将技能导出到 Antigravity IDE 当前支持的工作区目录。",
+      before: "在项目根目录运行。",
+      note: "导出的技能仅在当前项目的工作区内生效。",
       verify: "重新打开该项目的 Agent 会话，让它使用 zentao-cli 技能查询禅道。",
     },
     mcp: {
@@ -232,7 +264,6 @@ export const agentGuides: AgentGuide[] = [
       note: "通过 IDE 打开实际使用的配置文件，将 zentao 条目合并到 mcpServers 中。",
       verify: "保存后回到 MCP 服务面板刷新，确认 zentao 可用，再开启查询。",
     },
-    prompt: taskPrompt,
     docs: [
       {
         label: "Antigravity Skills",
@@ -255,7 +286,6 @@ export const agentGuides: AgentGuide[] = [
       verify:
         "完全退出并重启 Claude Desktop，在新会话的工具列表中检查 zentao。",
     },
-    prompt: taskPrompt,
     docs: [
       {
         label: "Claude Desktop 本地 MCP 指南",
@@ -277,7 +307,6 @@ export const agentGuides: AgentGuide[] = [
       verify:
         "启动 zentao 并检查工具，再到 工作 → Agent 菜单 → 编辑 → MCP 启用 zentao，开启对话查询。",
     },
-    prompt: taskPrompt,
     docs: [
       {
         label: "Cherry Studio MCP 配置",
@@ -298,7 +327,6 @@ export const agentGuides: AgentGuide[] = [
       note: "从 Cascade 右上角 MCPs 或 MCP Servers 设置打开 raw config，将 zentao 合并到 mcpServers。此方法用于 Cascade。",
       verify: "保存并刷新 MCP 服务，在 Cascade 中启用 zentao 后发起查询。",
     },
-    prompt: taskPrompt,
     docs: [
       {
         label: "Cascade MCP 配置",
@@ -332,7 +360,6 @@ export const agentGuides: AgentGuide[] = [
       note: "在打开的配置中合并 zentao 条目；autoApprove 为空时，不预先自动批准工具调用。",
       verify: "保存后检查 zentao 的服务状态和工具列表，再向 Cline 发起查询。",
     },
-    prompt: taskPrompt,
     docs: [
       {
         label: "Cline MCP 指南",
@@ -353,7 +380,6 @@ export const agentGuides: AgentGuide[] = [
       note: "在手动添加界面粘贴配置并确认，再为使用的智能体启用该服务。",
       verify: "检查 MCP 列表中的 zentao 服务是否可用，在会话中发送下面的提问。",
     },
-    prompt: taskPrompt,
     docs: [
       {
         label: "TRAE 添加 MCP Server",

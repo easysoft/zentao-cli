@@ -16,12 +16,14 @@ beforeEach(() => {
         return Response.json({ status: 'success', id: 1, products: [], data: [], rows: [], fields: [] });
     } });
     const url = `http://127.0.0.1:${server.port}`;
-    writeFileSync(join(dir, 'config.json'), JSON.stringify({ currentProfile: `test@${url}`, profiles: [{ server: url, account: 'test', token: 'test-token' }] }));
+    writeFileSync(join(dir, 'config.json'), JSON.stringify({ currentProfile: `test@${url}`, profiles: [{
+        server: url, account: 'test', token: 'test-token', loginTime: new Date().toISOString(), serverConfig: { version: '22.7' },
+    }] }));
 });
 afterEach(() => { server.stop(true); rmSync(dir, { recursive: true, force: true }); });
-async function run(args: string[], stdin = '') {
+async function run(args: string[], stdin = '', env: Record<string, string> = {}) {
     const child = Bun.spawn([process.execPath, '--no-env-file', 'src/index.ts', '--config', join(dir, 'config.json'), ...args], {
-        env: { ...process.env, ZENTAO_URL: '', ZENTAO_ACCOUNT: '', ZENTAO_TOKEN: '', ZENTAO_PASSWORD: '' },
+        env: { ...process.env, ZENTAO_URL: '', ZENTAO_ACCOUNT: '', ZENTAO_TOKEN: '', ZENTAO_PASSWORD: '', ...env },
         stdin: 'pipe', stdout: 'pipe', stderr: 'pipe',
     });
     child.stdin.write(stdin);
@@ -29,6 +31,53 @@ async function run(args: string[], stdin = '') {
     const [stdout, stderr, exitCode] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
     return { stdout, stderr, exitCode };
 }
+test('CLI help and shell completion use the selected site and omit empty modules', async () => {
+    const profile = (account: string, version: string) => ({ server: server.url.origin, account, token: 'test-token',
+        serverConfig: { version }, loginTime: new Date().toISOString() });
+    const config = join(dir, 'config.json');
+    writeFileSync(config, JSON.stringify({ currentProfile: `old@${server.url.origin}`, profiles: [
+        profile('old', '22.0'), profile('new', 'biz13.5'),
+    ] }));
+    const names = async (...args: string[]) => {
+        const result = await run([...args, '--format=json']);
+        expect(result.exitCode, result.stderr).toBe(0);
+        return JSON.parse(result.stdout).data.commands.map((command: { name: string }) => command.name);
+    };
+    expect(await names('help')).not.toContain('repo');
+    expect(await names('help', 'story')).not.toContain('get-grades');
+    expect((await run(['story', '--help'])).stdout).not.toContain('get-grades');
+    expect((await run(['story'])).stdout).not.toContain('get-grades');
+    expect((await run(['completion', 'candidates', '--', 'story', 'get-g'])).stdout).toBe('');
+    expect((await run(['completion', 'candidates', '--', '--profile', 'new', 'story', 'get-g'])).stdout.trim()).toBe('get-grades');
+    expect(await names('--profile=new', 'help', 'story')).toContain('get-grades');
+    const unsupported = await run(['help', 'story', 'get-grades', '--format=json']);
+    expect(JSON.parse(unsupported.stderr).error).toMatchObject({ code: '2010', message: expect.stringContaining('22.0') });
+    const flagHelp = await run(['story', 'get-grades', '--help', '--format=json']);
+    expect(JSON.parse(flagHelp.stderr).error).toMatchObject({ code: '2010' });
+    const withOptions = await run(['repo', 'list', '--page', '1', '--help', '--format=json']);
+    expect(JSON.parse(withOptions.stderr).error).toMatchObject({ code: '2010' });
+    expect(calls).toEqual([]);
+
+    const env = { ZENTAO_URL: server.url.href };
+    const live = await run(['help', 'story', '--format=json'], '', env);
+    expect(JSON.parse(live.stdout).data.commands).toContainEqual(expect.objectContaining({ name: 'get-grades' }));
+    expect((await run(['--profile=old', 'story', '--help'], '', env)).stdout).not.toContain('get-grades');
+    expect(calls).toEqual([{ path: '/', query: { mode: 'getconfig' } }]);
+});
+test('CLI refreshes old profile versions and can still use the saved version offline', async () => {
+    const url = server.url.origin;
+    writeFileSync(join(dir, 'config.json'), JSON.stringify({ currentProfile: `test@${url}`, profiles: [{
+        server: url, account: 'test', token: 'test-token', loginTime: '2000-01-01T00:00:00Z', serverConfig: { version: '22.0' },
+    }] }));
+    const connected = await run(['story', '--help']);
+    expect(connected.stdout).toContain('get-grades');
+    expect(calls).toEqual([{ path: '/', query: { mode: 'getconfig' } }]);
+    server.stop(true);
+    const offline = await run(['story', '--help']);
+    expect(offline.exitCode, offline.stderr).toBe(0);
+    expect(offline.stdout).toContain('创建');
+    expect(offline.stdout).not.toContain('get-grades');
+});
 test('typed flags preserve string values and accept space/equal syntax', async () => {
     const result = await run(['product', 'create', '--name', '007', '--desc=true', '--format=json']);
     expect(result.exitCode, result.stderr).toBe(0);

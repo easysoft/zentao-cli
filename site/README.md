@@ -1,6 +1,6 @@
-# ZenTao CLI 宣传网站
+# ZenTao CLI 官网
 
-面向 AI Agent 使用者的宣传网站，重点介绍如何在常用 Agent 中使用禅道，并保留 CLI 能力和安装入门。页面依次为 Agent 使用场景、Agent 选择与接入、CLI 能力、安装登录和常见问题。
+首页用任务、Bug 和需求三个查询示例演示如何在 Agent 中使用禅道。访客可以接入自己的客户端、单独安装 CLI、查找命令和参数，或进入站内文档。
 
 采用独立的 Vite + TypeScript 静态网站，使用 Bun 安装依赖和运行工具。网站配置和依赖均位于 `site/`，与项目根目录的 CLI 构建分开。
 
@@ -26,28 +26,40 @@ bun run preview
 
 ## Agent 接入指南
 
-当前提供 12 个客户端的接入方法：
+当前支持 13 个客户端。
 
-- Claude Code、Cursor、Codex、VS Code Copilot、OpenCode、Gemini CLI、Antigravity：优先显示 AI Skill 安装方法，MCP 方法可展开查看。
+- Claude Code、Cursor、Codex、VS Code Copilot、OpenCode、Gemini CLI、Antigravity：优先展示 Skill 安装方法，可以切换到本地 MCP。
+- WorkBuddy 默认展示「禅道MCP」连接器的表单登录步骤，无需安装 CLI。也可切换到自定义连接器，复用本机的 CLI 登录。详见 [WorkBuddy 接入说明](../docs/use-zentao-in-agents.md#workbuddy)。
 - Claude Desktop、Cherry Studio、Windsurf / Cascade、Cline、TRAE：直接显示 MCP 方法。
 
-接入步骤要求先在 Agent 所在电脑全局安装 ZenTao CLI、完成禅道登录，并用 `zentao product list` 确认能够查询。页面中的本地 MCP 服务执行 `zentao mcp`，复用本机的登录信息；Agent 必须能够找到 `zentao` 命令。切换账号后应重连 MCP 服务，操作权限仍由禅道账号决定。安装区中的 `npx` 方式用于体验 CLI，执行本页 Agent 接入命令前仍需完成全局安装。
+本地接入先在运行 Agent 的电脑上全局安装 ZenTao CLI、登录禅道，并用 `zentao product list` 验证连接。本地 MCP 通过 `zentao mcp` 复用本机登录，切换账号后应重连服务。操作权限来自禅道账号。公司已部署远程 MCP 服务的用户可以从指南标题旁的链接直接打开用户接入文档。
 
-[`src/agent-guides.ts`](./src/agent-guides.ts) 是接入指南的唯一数据源，统一维护客户端名称、Skill 命令与目录、MCP 命令或配置、验证步骤、示例提问和官方来源链接。[`guide-renderer.ts`](./guide-renderer.ts) 将这些数据转成 HTML，由 `vite.config.ts` 的 `transformIndexHtml` 替换 `index.html` 中的 `<!-- agent-guides -->`。开发和生产构建使用同一渲染器；所有文本和属性均做 HTML 转义。
+[`src/agent-guides.ts`](./src/agent-guides.ts) 维护客户端名称、Skill 命令与目录、MCP 配置、验证步骤和官方文档链接。[`guide-renderer.ts`](./guide-renderer.ts) 在 Vite 开发和构建时生成桌面标签、移动选项与对应面板。公共的安装命令和演示内容在 `index.html` 中维护。禁用 JavaScript 时仍可阅读静态指南。
 
-`src/main.ts` 只负责指南切换和复制交互，不再维护另一份接入内容。默认选择 Claude Code；禁用 JavaScript 时仍可阅读全部静态指南。命令按单行复制，JSON 配置和表单字段保留换行。
+[`src/main.ts`](./src/main.ts) 负责场景联动、接入切换、深链接和复制。复制的指南链接只包含当前选择，命令按单行复制，配置和表单字段保留缩进与换行。[`src/wave.ts`](./src/wave.ts) 按需绘制首屏点阵波形，空闲时由 CSS 控制画布往返平移。
+
+| 地址示例 | 打开后的内容 |
+| --- | --- |
+| `./#agents` | 默认 Claude Code 的接入步骤 |
+| `./?agent=codex&method=mcp&demo=bug#agents` | Codex 本地 MCP 和查询 Bug 的提问 |
+| `./?agent=workbuddy#agents` | WorkBuddy 的「禅道MCP」连接器及账号验证 |
+| `./?agent=workbuddy&method=mcp#agents` | WorkBuddy 自定义连接器的本地 MCP 配置 |
+| `./?install=npx#start` | 在终端用 npx 试用 CLI |
+| `./#features` | CLI 输出示例和常用模块 |
+| `./docs/command-explorer.html#action-my-tasks` | 直接查看我的任务命令及参数 |
 
 ## 站内文档
 
-首页“文档”“使用文档”和“全部命令”进入网站内的文档区。`docs/index.html` 为项目概览，其余文档保持源文件名并使用 `.html` 后缀；`CHANGES.md` 对应 `docs/changelog.html`。
+主导航中“文档”打开 `docs/index.html`，“命令查询”打开 `docs/command-explorer.html`。英文概览为 `docs/overview.en.html`，更新日志为 `docs/changelog.html`。其他 Markdown 文档保持源文件名并改用 `.html` 后缀。
 
-- `docs-generator.ts` 直接读取根目录 `README.md`、`CHANGES.md` 和 `docs/` 内全部 Markdown，在开发与生产构建时生成页面。正文只在原 Markdown 中维护，新增 `docs/*.md` 会自动加入目录。
-- `docs-template.html` 定义阅读布局，`src/docs.css` 与 `src/docs.ts` 提供文档目录、页内目录、搜索和代码复制。共享的主题、图标、移动导航和复制反馈在 `src/ui.ts`，首页继续由 `src/main.ts` 处理其交互。
+- `docs-generator.ts` 直接读取根目录 `README.md`、`README.en.md`、`CHANGES.md` 和 `docs/` 内全部 Markdown，在开发与生产构建时生成页面。正文只在原 Markdown 中维护，新增 `docs/*.md` 会自动加入目录。
+- `docs-template.html` 定义阅读布局，`src/docs.css` 与 `src/docs.ts` 提供文档目录、页内目录、搜索和代码复制。首页、文档和命令查询共用 `src/theme.ts` 的主题按钮。图标、移动导航和复制反馈在 `src/ui.ts`，首页交互由 `src/main.ts` 处理。
 - 文档相对链接及本仓库 GitHub 文档链接映射为站内页面，保留原有章节锚点、表格、折叠内容和代码原文。GitHub 仓库、Issue、Release 与外部项目文档仍保留外链。
-- 全文搜索按章节索引，首次搜索时才加载 `docs/search-index.json`；结果可直接定位章节。原 `docs/command-reference.html` 的模块、操作类型和参数筛选功能在 `docs/command-explorer.html` 保留，由 `command-explorer.ts` 增加站内返回入口及品牌资源，`src/explorer.css` 将原阅读器变量映射到共享主题；开发与构建均加载首页的共享样式，不另维护配色和字体。
+- 文档首次搜索时才加载 `docs/search-index.json`。搜索按章节建立索引，`src/search.ts` 负责匹配和排序。搜索客户端名称会显示接入指南，加入 MCP 关键词可直达对应配置。命令标题匹配时直接打开交互式命令查询。
+- `command-explorer.ts` 从 `docs/command-reference.html` 适配站内命令查询。保留原有的模块、操作类型、参数和必填筛选。中文用途、字段约束和完整命令帮助取自同一份数据。原始 Markdown 生成的 `docs/command-reference.html` 仍可直接打开、打印和分享。
 - Markdown 解析与 HTML 清理仅在开发服务器和构建时运行，不进入浏览器脚本。输出的所有文档页可在普通静态服务器直接打开、刷新和分享，无需 SPA 回退配置。
 
-维护时运行 `bun run build`，检查所有文档、内链与锚点、全文搜索和无结果状态、代码复制、折叠示例及手机布局。对部署子路径的改动，还需用 `BASE_PATH=/zentao-cli/` 构建核对资源与文档地址。首页与文档共用主题和品牌资源。
+从仓库根目录运行 `bun test tests/site.test.ts tests/skill-contract.test.ts` 检查选项和面板、复制目标、命令示例、参数帮助和搜索排序。用 `bun run build:site` 构建网站，`bun run scripts/verify-site-build.ts` 检查自定义品牌构建。页面验收步骤见 [DESIGN.md](./DESIGN.md#验收)。
 
 ## 部署
 
@@ -61,7 +73,7 @@ BASE_PATH=/zentao-cli/ bun run build
 
 ## 品牌与资源
 
-品牌资源来自 `/Users/hao/Projects/logo-factory/zentao-cli/pixel-logo-final`，复制到 `public/brand/`，保留 SVG 和主版 512 PNG 的原文件名。`favicon.png` 使用原始 flat 32 PNG。字体通过 Fontsource 随站点构建，图标使用 Phosphor Icons，不依赖远程字体服务。
+`public/brand/` 保存现有的 Pixel Tao SVG 和 512 PNG。`favicon.png` 使用原始 flat 32 PNG。字体通过 Fontsource 随站点构建，图标使用 Phosphor Icons，不依赖远程字体服务。
 
 Agent 客户端 LOGO 使用 [lobe-icons](https://github.com/lobehub/lobe-icons) 的单色 SVG，按需保存在 `public/brand/agents/`。`src/agent-guides.ts` 的 `icon` 指定文件名，指南渲染器在构建时内联到选择项和标题中，以继承浅深主题颜色；页面不需要额外下载图标库或访问 CDN。版本、来源和 MIT 许可证见 `public/licenses/`。
 
@@ -69,7 +81,7 @@ Manrope 与 JetBrains Mono 使用 SIL Open Font License 1.1，Phosphor Icons 使
 
 ## 维护
 
-- 页面结构和宣传内容在 `index.html`，Agent 指南数据在 `src/agent-guides.ts`，交互在 `src/main.ts`；视觉方向见 [`DESIGN.md`](./DESIGN.md)，样式和语义 tokens 统一维护在 `src/styles.css`。
+- 首页结构和演示内容在 `index.html`，Agent 指南数据在 `src/agent-guides.ts`，交互在 `src/main.ts`；视觉方向见 [`DESIGN.md`](./DESIGN.md)，样式和语义 tokens 统一维护在 `src/styles.css`。
 - 修改接入方法时，核对指南 `docs` 中对应客户端的官方文档，以及项目 [`skill install / export`](../src/commands/add-skill.ts)、[`add-mcp`](../src/commands/add-mcp.ts) 命令的实际行为。注意个人与项目目录、客户端配置格式和重启或刷新步骤的差异；保留可追溯的官方来源链接，不将静态构建通过等同于客户端接入已实测。
 - 模块数和操作数由命令参考自动生成。更新示例时用实际 CLI 验证，保留演示数据标识，不引入真实账号或项目数据。
 - 更新字体、图标依赖后，同步 `bun.lock`、对应许可证及第三方资源清单中的版本信息。

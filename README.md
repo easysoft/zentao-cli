@@ -21,7 +21,7 @@
 * Node.js 18 或更高版本
 * 禅道开源版 22.0、企业版 biz13.0、旗舰版 max8.0 或 IPD 版 ipd5.0 及以上
 
-部分操作要求更高的禅道版本，CLI 会在发送请求前检查并提示。详见 [API 覆盖与版本兼容](docs/cli-usage.md#api-覆盖与版本兼容)。
+CLI 帮助、自动补全和 MCP 工具列表会按所选禅道站点的版本显示可用操作。执行时仍会检查接口的最低版本要求。详见 [API 覆盖与版本兼容](docs/cli-usage.md#api-覆盖与版本兼容)。
 
 ## 快速开始
 
@@ -155,7 +155,7 @@ CLI 默认发送带版本的操作来源标记，MCP 自动区分 stdio/HTTP。�
 | 本地 MCP | 个人使用，Agent 通过 MCP 工具调用 CLI | 需要 |
 | 远程 MCP | 公司统一部署，用户用个人 Token 接入 | 不需要 |
 
-完整说明见 [在 Agents 中使用禅道](docs/use-zentao-in-agents.md)。
+WorkBuddy 用户可通过「禅道MCP」连接器直接登录，无需手动安装 CLI。详见 [WorkBuddy 接入说明](docs/use-zentao-in-agents.md#workbuddy) 和 [在 Agents 中使用禅道](docs/use-zentao-in-agents.md)。
 
 ### 通过技能使用
 

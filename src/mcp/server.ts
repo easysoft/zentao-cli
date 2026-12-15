@@ -3,15 +3,15 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { ensureAuth, resolveAuthSource, type AuthContext } from '../auth/flow.js';
 import { findProfileByKey, getProfile, getProfileConfig, profileKey } from '../config/store.js';
-import { selectLinkSite } from '../config/link-site.js';
+import { findLocalSite } from '../config/link-site.js';
 import { getEnvCredentials } from '../auth/login.js';
 import { ZentaoError } from '../errors.js';
-import { registerModuleTools, type McpToolOptions } from './tools.js';
+import { registerModuleTools, type McpToolOptions, type ToolListCache } from './tools.js';
 import { getCliVersion } from '../utils/version.js';
 import type { GlobalOptions, UserConfig } from '../types/index.js';
 import type { ZentaoClient } from '../api/index.js';
 import { resolveAssistant } from '../api/assistant.js';
-import { bindPageLinks, registerLinkTool, type PageLinkHandler } from './link-tool.js';
+import { bindMcpSite, type PageLinkHandler } from './site.js';
 
 export interface McpAuthContext {
     client: ZentaoClient;
@@ -23,6 +23,7 @@ export interface AuthProvider {
     getContext(signal?: AbortSignal): Promise<McpAuthContext>;
     /** Inspect the selected site before making a login request. */
     getSiteUrl?(): string;
+    getVersion?(signal?: AbortSignal): Promise<string | undefined>;
     switchProfile?(key: string): Promise<McpAuthContext>;
     pageLink?: PageLinkHandler;
 }
@@ -44,16 +45,20 @@ export function createAuthProvider(options?: StdioAuthOptions): AuthProvider {
     let flight: { promise: Promise<AuthContext>; controller: AbortController; pending: boolean; waiters: number } | undefined;
     const env = getEnvCredentials();
     let environmentPinned = Boolean(!options?.profile && env.url && env.account && (env.token || env.password));
-    let linkProfile = options?.profile;
+    let selectedProfile = options?.profile;
 
     return {
-        getSiteUrl: () => resolveAuthSource(linkProfile).server,
-        pageLink: bindPageLinks(() => selectLinkSite({ profile: linkProfile }), options),
+        getSiteUrl: () => resolveAuthSource(selectedProfile).server,
+        ...bindMcpSite(purpose => {
+            const site = findLocalSite(selectedProfile, purpose);
+            if (purpose === 'discovery' && site?.profileKey) selectedProfile = site.profileKey;
+            return site;
+        }, options),
         async getContext(signal?: AbortSignal): Promise<McpAuthContext> {
             if (signal?.aborted) throw new ZentaoError('E5003');
             if (!context) {
                 const controller = new AbortController();
-                const initial = ensureAuth({ ...authOptions, signal: controller.signal });
+                const initial = ensureAuth({ ...authOptions, profile: selectedProfile, signal: controller.signal });
                 const attempt = { promise: initial, controller, pending: true, waiters: 0 };
                 flight = attempt;
                 context = initial;
@@ -84,7 +89,7 @@ export function createAuthProvider(options?: StdioAuthOptions): AuthProvider {
 
             const current = getProfile(cached.profile.account, cached.profile.server);
             if (!current?.token) throw new ZentaoError('E1006');
-            if (context === selected) linkProfile = profileKey(current.account, current.server);
+            if (context === selected) selectedProfile = profileKey(current.account, current.server);
             const currentConfig = getProfileConfig(current);
             const cachedConfig = getProfileConfig(cached.profile);
             if (current.token === cached.profile.token
@@ -104,20 +109,19 @@ export function createAuthProvider(options?: StdioAuthOptions): AuthProvider {
             const selected = await ensureAuth({ ...authOptions, profile });
             context = Promise.resolve(selected);
             environmentPinned = false;
-            linkProfile = profileKey(profile.account, profile.server);
+            selectedProfile = profileKey(profile.account, profile.server);
             return toMcpContext(selected);
         },
     };
 }
 
-export function createMcpServer(auth: AuthProvider, options?: McpToolOptions): McpServer {
+export function createMcpServer(auth: AuthProvider, options?: McpToolOptions, listCache?: ToolListCache): McpServer {
     const server = new McpServer(
         { name: brandText('zentao-cli'), version: getCliVersion() },
         { capabilities: { tools: {} } },
     );
 
-    registerModuleTools(server, auth, options);
-    if (auth.pageLink) registerLinkTool(server, auth.pageLink);
+    registerModuleTools(server, auth, options, listCache);
     return server;
 }
 

@@ -10,6 +10,7 @@
 
 支持在所有支持技能或 MCP 的 Agents 工具中使用，下面以上手难度从易到难列举可以使用的工具：
 
+- [WorkBuddy](#workbuddy)，可通过「禅道MCP」连接器直接登录
 - Cherry Studio，可配置国内模型 API，智能体能力稍弱
 - Cursor，可免费使用，推荐新手使用
 - VS Code Copilot，可免费试用，推荐
@@ -21,6 +22,54 @@
 - OpenCode，可配置国内模型 API，推荐开发者使用
 - Claude Code，可配置国内模型 API，推荐开发者使用
 - Codex CLI，可配置国内模型 API
+
+## WorkBuddy
+
+WorkBuddy 5.0 及以上版本可通过「禅道MCP」连接器独立登录，无需手动安装 CLI。
+
+1. 打开 WorkBuddy 的[连接器](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Connector)，找到「禅道MCP」，点击卡片上的「+」。如果列表中没有该连接器，可改用[自定义连接器](#workbuddy-自定义连接器)。
+2. 在表单里填写禅道地址和账号。站点部署在子目录时，地址要保留子目录，例如 `https://example.com/zentao/`。
+3. 填写密码或 Token，再连接。要使用已有 Token，请将密码留空。凭据只填在表单中，不要发到对话里。
+4. 点击「去对话」，发送下面的提问来验证登录。
+
+> 请调用 zentao_profile，告诉我当前的禅道站点和账号。
+
+显示「已连接」后，首次调用工具时才会验证凭据。切换站点、账号或更新 Token 时，修改连接器表单并重新连接。
+
+### WorkBuddy 自定义连接器
+
+本地 MCP 会复用 CLI 的当前账号。在运行 WorkBuddy 的电脑上执行以下命令。已登录的用户只需运行最后一条确认账号。
+
+```sh
+npm install -g zentao-cli
+zentao login
+zentao auth status --verify
+```
+
+打开「连接器 → 自定义连接器」，编辑 `~/.workbuddy/mcp.json`。已有其他服务时，只把 `zentao` 条目合并到现有的 `mcpServers` 中。
+
+```json
+{
+  "mcpServers": {
+    "zentao": {
+      "command": "zentao",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+保存并启用 `zentao`，新开对话，用上面的提问核对站点和账号。切换 CLI 账号后需重连服务。
+
+### 安装 WorkBuddy Skill
+
+想让 WorkBuddy 直接运行 CLI 命令，可以在[技能](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market)中搜索「禅道 CLI」并安装。也可以在本机安装并登录 CLI 后，导出内置技能。
+
+```sh
+zentao skill export ~/.workbuddy/skills
+```
+
+新开对话，发送「用 zentao-cli 技能列出分配给我的任务」。这种方式无需配置 MCP。
 
 ## 安装方式
 

@@ -17,7 +17,7 @@ export async function createMcpTestClient(
     handler: (req: Request) => Response | Promise<Response>,
     args: string[] = [],
     entrypoint: 'mcp' | 'mcp serve' = 'mcp serve',
-    credentials: { ZENTAO_PASSWORD?: string; ZENTAO_TOKEN?: string } = {},
+    credentials: { ZENTAO_PASSWORD?: string; ZENTAO_TOKEN?: string; ZENTAO_URL?: string } = {},
 ) {
     const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: handler });
     const dir = mkdtempSync(join(tmpdir(), 'zentao-cli-mcp-test-'));

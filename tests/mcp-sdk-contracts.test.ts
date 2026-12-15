@@ -98,7 +98,7 @@ test('MCP sends task execution only for an explicit move', async () => {
 
 test('MCP scope shortcuts never replace array fields', async () => {
     let requests = 0;
-    const mcp = await createMcpTestClient(() => { requests++; return Response.json({}); });
+    const mcp = await createMcpTestClient(() => { requests++; return Response.json({ version: '22.7' }); });
     try {
         const { tools } = await mcp.client.listTools();
         expect(tools.find(tool => tool.name === 'zentao_repo')!.inputSchema.properties).not.toHaveProperty('product');
@@ -112,7 +112,7 @@ test('MCP scope shortcuts never replace array fields', async () => {
             expect(() => normalizeActionParams(mod, getAction(mod, actionName)!, { ...alias, params })).toThrow();
             expect((await mcp.client.callTool({ name: `zentao_${name}`, arguments: { action: actionName, ...alias, params } })).isError).toBe(true);
         }
-        expect(requests).toBe(0);
+        expect(requests).toBe(1);
     } finally {
         await mcp.close();
     }

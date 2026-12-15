@@ -21,16 +21,16 @@ Source: https://github.com/phosphor-icons/phosphor-core
 License: MIT; see phosphor-MIT.txt
 
 Lobe Icons — Agent logos
-Package: @lobehub/icons-static-svg 1.95.0
+Package: @lobehub/icons-static-svg 1.107.0
 Copyright (c) 2023 LobeHub
 Source: https://github.com/lobehub/lobe-icons
-Commit: 53ead06d734cc6c003db5a87860907c4bbadfbc0
-Distribution: https://registry.npmjs.org/@lobehub/icons-static-svg/-/icons-static-svg-1.95.0.tgz
-Distribution SHA-1: 6b330b35069187a3b8ca8dd6b654fa60317d3bfa
+Commit: 979a584b5e04a0354532c3ec296092ce57d9a9c9
+Distribution: https://registry.npmjs.org/@lobehub/icons-static-svg/-/icons-static-svg-1.107.0.tgz
+Distribution SHA-1: 898a14d4cb24ddb49a1217e3983d33b536dab38d
 License: MIT; see lobe-icons-MIT.txt
-License source: https://github.com/lobehub/lobe-icons/blob/53ead06d734cc6c003db5a87860907c4bbadfbc0/LICENSE
-Assets: brand/agents/{antigravity,cherrystudio,claude,claudecode,cline,codex,cursor,geminicli,githubcopilot,opencode,trae,windsurf}.svg
-The 12 monochrome SVG files are copied without modification from package/icons/.
+License source: https://github.com/lobehub/lobe-icons/blob/979a584b5e04a0354532c3ec296092ce57d9a9c9/LICENSE
+Assets: brand/agents/{antigravity,cherrystudio,claude,claudecode,cline,codex,cursor,geminicli,githubcopilot,opencode,trae,windsurf,workbuddy}.svg
+The 13 monochrome SVG files are copied without modification from package/icons/.
 Brand names and logos remain the property of their respective owners.
 
 Full license texts and copyright notices are copied without modification

@@ -59,11 +59,11 @@ bun run build:sf -- --targets=linux-x64,darwin-arm64 --outdir ./artifacts
 # 单目标构建时指定完整输出文件
 bun run build:sf -- --targets=linux-x64 --outfile ./release/zentao
 
-# 生成 WorkBuddy 的 CLI + Skill 连接器资源包
+# 生成 WorkBuddy 的禅道MCP 连接器资源包
 bun run build:workbuddy
 ```
 
-WorkBuddy 连接器的浏览器登录、本地预览与发布前校验见 [连接器说明](../connectors/workbuddy/README.md)。
+WorkBuddy 用户可查看[接入说明](use-zentao-in-agents.md#workbuddy)。原生凭证表单、本地预览与发布前校验见[连接器说明](../connectors/workbuddy/README.md)。
 
 ## 更多技术文档
 

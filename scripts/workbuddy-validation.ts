@@ -148,10 +148,10 @@ export async function verifyWorkbuddyLifecycle(executable: string, entry: string
         const tools = (await empty.client.listTools()).tools.map(tool => tool.name);
         assert.ok(tools.includes('zentao_product') && tools.includes('zentao_profile') && tools.includes('zentao_action_help'));
         assert.notEqual((await empty.call('zentao_action_help', { module: 'product', action: 'list' })).isError, true);
-        assert.deepEqual(counts, { login: 0, config: 0, products: 0 });
+        assert.deepEqual(counts, { login: 0, config: 1, products: 0 });
         failure(await empty.call(), 'E1001');
         await empty.close();
-        checks.push('offline-discovery', 'missing-credentials');
+        checks.push('anonymous-discovery', 'missing-credentials');
 
         const blank = await connect({ ZENTAO_URL: '', ZENTAO_ACCOUNT: '', ZENTAO_PASSWORD: '', ZENTAO_TOKEN: '' });
         failure(await blank.call(), 'E1006');
@@ -163,7 +163,7 @@ export async function verifyWorkbuddyLifecycle(executable: string, entry: string
         for (const result of await Promise.all([authenticated.call(), authenticated.call()])) success(result);
         success(await authenticated.call());
         durations.passwordQueries = Math.round(performance.now() - started);
-        assert.deepEqual(counts, { login: 1, config: 1, products: 3 }, 'Reuse one login and server configuration across requests');
+        assert.deepEqual(counts, { login: 1, config: 2, products: 3 }, 'Reuse one login and server configuration across authenticated requests');
         checks.push('password-precedence', 'concurrent-login-sharing', 'cached-authentication');
 
         tokens.delete('fixture-login-token-1');

@@ -147,7 +147,7 @@ MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST
 ```text
 Usage: zentao help [options] [command] [action]
 
-离线文本或 JSON 命令定义
+查看命令定义与当前站点支持的操作
 
 Options:
   -h, --help  显示命令帮助
