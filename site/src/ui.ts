@@ -4,7 +4,6 @@ import arrowRight from "@phosphor-icons/core/regular/arrow-right.svg?raw";
 import arrowUpRight from "@phosphor-icons/core/regular/arrow-up-right.svg?raw";
 import bug from "@phosphor-icons/core/regular/bug.svg?raw";
 import fileText from "@phosphor-icons/core/regular/file-text.svg?raw";
-import githubLogo from "@phosphor-icons/core/fill/github-logo-fill.svg?raw";
 import link from "@phosphor-icons/core/regular/link-simple.svg?raw";
 import list from "@phosphor-icons/core/regular/list.svg?raw";
 import listBullets from "@phosphor-icons/core/regular/list-bullets.svg?raw";
@@ -34,7 +33,9 @@ const icons: Record<string, string> = {
     "M5 1h9v1h1v9h-3v3h-1v1H2v-1H1V5h1V4h3zM7 3v1h4v1h1v4h1V3zM3 6v7h7V6z",
   ),
   "file-text": fileText,
-  "github-logo": githubLogo,
+  "github-logo": pixelIcon(
+    "M5 0h6v1h2v1h1v1h1v2h1v6h-1v2h-1v1h-1v1h-2v1h-1v-4H9v-1h2v-1h1V9h1V6h-1V3h-1v1h-1v1H6V4H5V3H4v3H3v3h1v1h1v1h2v1H6v1H4v-1H3v-1H2v1h1v1h1v1h2v2H5v-1H3v-1H2v-1H1v-2H0V5h1V3h1V2h1V1h2z",
+  ),
   link,
   list,
   "list-bullets": listBullets,

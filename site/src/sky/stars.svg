@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 232" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="dust" width="181" height="113" patternUnits="userSpaceOnUse">
+      <path fill="#72d5ff" opacity=".6" d="M7 13h1v1H7zM15 80h2v1h-2zM32 23h1v2h-1zM21 50h1v1h-1zM28 97h1v1h-1zM61 68h1v1h-1zM51 6h1v1h-1zM72 80h1v1h-1zM83 111h1v1h-1zM86 23h1v1h-1zM115 10h1v1h-1zM107 99h1v1h-1zM132 75h1v1h-1zM151 28h1v1h-1zM146 59h2v1h-2zM170 96h1v1h-1z"/>
+      <path fill="#d5f8ff" opacity=".8" d="M2 61h1v1H2zM49 46h1v1h-1zM18 102h1v1h-1zM88 58h1v1h-1zM63 21h1v1h-1zM113 36h1v1h-1zM127 100h1v1h-1zM154 84h1v1h-1zM170 18h1v1h-1z"/>
+    </pattern>
+    <path id="spark" d="M0-3h1v2h1v1h2v1H2v1H1v2H0V2h-1V1h-2V0h2v-1h1z"/>
+  </defs>
+  <path fill="url(#dust)" d="M0 0h512v232H0z"/>
+  <path fill="#8cdcff" d="M14 29h2v2h-2zM25 133h2v2h-2zM57 211h2v2h-2zM100 61h2v2h-2zM147 152h2v2h-2zM173 44h2v2h-2zM205 209h2v2h-2zM233 70h2v2h-2zM272 111h2v2h-2zM321 31h2v2h-2zM368 46h2v2h-2zM377 172h2v2h-2zM418 93h2v2h-2zM445 77h2v2h-2zM462 192h2v2h-2zM507 53h2v2h-2z"/>
+  <g fill="#e9fcff">
+    <use href="#spark" x="32" y="168"/>
+    <use href="#spark" x="147" y="23"/>
+    <use href="#spark" x="268" y="186"/>
+    <use href="#spark" x="399" y="119"/>
+    <use href="#spark" x="498" y="81"/>
+    <path d="M37 73h2v2h-2zM90 141h2v2h-2zM194 126h2v2h-2zM279 29h2v2h-2zM335 223h2v2h-2zM477 148h2v2h-2z"/>
+  </g>
+</svg>

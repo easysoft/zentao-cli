@@ -1,0 +1,315 @@
+/* Keep the scenery, sailboat and reflection on the same waterline. */
+.lake {
+  overflow: clip;
+  pointer-events: none;
+  user-select: none;
+}
+.lake-scene {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 2172 / 400;
+  background: url("./lake.webp") center bottom / 100% 100% no-repeat;
+}
+[data-theme="dark"] .hero:not([data-shore]) .lake-scene,
+.hero[data-shore="night"] .lake-scene:not(.has-day) {
+  background-image: url("./lake-night.webp");
+}
+.night-shore,
+.night-shore :is(img, canvas),
+.lake-scene [data-house],
+.twin-towers,
+.roof-birds,
+.roof-birds i,
+.lake-breeze,
+.mainsail {
+  position: absolute;
+}
+.night-shore {
+  inset: 0;
+  opacity: 0;
+}
+.night-shore img,
+.mainsail {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hero[data-shore="night"] .night-shore {
+  opacity: 1;
+}
+.hill-reflection {
+  position: absolute;
+  left: 13.3%;
+  top: 89.5%;
+  width: 2.1%;
+  height: 6.2%;
+  background:
+    linear-gradient(#ffd58766 0 0) 50% 0 / 29% 11%,
+    linear-gradient(#ffca6a52 0 0) 100% 19% / 38% 14%,
+    linear-gradient(#ffd58772 0 0) 36% 43% / 47% 12%,
+    linear-gradient(#ffca6a54 0 0) 13% 64% / 33% 16%,
+    linear-gradient(#ffd58733 0 0) 61% 100% / 60% 10%;
+  background-repeat: no-repeat;
+}
+.night-shore canvas,
+.hill-reflection.unlit {
+  opacity: 0;
+}
+.night-shore canvas.unlit {
+  opacity: 1;
+}
+.lake-scene button:enabled {
+  pointer-events: auto;
+}
+.lake-scene button:focus-visible {
+  outline: 2px dashed var(--ink);
+  outline-offset: 2px;
+}
+/* Expand touch targets behind the artwork so adjacent targets keep their edges. */
+.lake-scene [data-house]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 24px);
+  height: max(100%, 24px);
+  translate: -50% -50%;
+}
+.roof-birds {
+  width: max(28px, 4.8%);
+  aspect-ratio: 2.6;
+  opacity: 0;
+}
+.roof-birds.flying,
+.twin-towers.sweeping svg {
+  animation: shore-glimpse 320ms ease-out;
+}
+.roof-birds i {
+  width: 38%;
+  aspect-ratio: 2;
+  background: url("./sky/gull.svg") 0 0 / 300% 100% no-repeat;
+}
+.roof-birds i + i {
+  width: 28%;
+  right: 4%;
+  bottom: 0;
+}
+/* The orbit's viewBox uses the original panorama's coordinates. */
+.twin-towers {
+  left: 81.0313%;
+  top: 8%;
+  width: 11.7864%;
+  height: 67%;
+  color: #427b95;
+}
+.twin-towers svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-dasharray: 13 87;
+}
+.hero[data-shore="night"] .twin-towers {
+  color: #16e3ff;
+}
+.hero[data-shore="night"] .twin-towers svg {
+  filter: drop-shadow(0 0 3px #18dbff);
+}
+.lake-breeze {
+  top: 0;
+  left: 0;
+  translate: -50% -50%;
+  width: max(42px, 6.6%);
+  color: white;
+  filter: drop-shadow(0 1px #52abce66);
+  opacity: 0;
+}
+.hero[data-shore="night"] .lake-breeze {
+  color: #afe3f6;
+}
+.mainsail {
+  overflow: visible;
+}
+.mainsail path {
+  opacity: 0;
+}
+/* Anchor the mast in the shrubs at (204, 196) in the 2172 × 400 panorama. */
+.wind-turbine {
+  position: absolute;
+  left: 5.16%;
+  top: 0;
+  width: 8.47%;
+  color: #2d6586;
+  --shade: #78b9d2;
+  --face: #f6fcff;
+}
+.wind-turbine svg {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+[data-theme="dark"] .hero:not([data-shore]) .wind-turbine,
+.hero[data-shore="night"] .wind-turbine {
+  color: #154e6b;
+  --shade: #276487;
+  --face: #81bcd6;
+}
+.rotor {
+  transform: rotate(-18deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .has-day .night-shore {
+    transition: opacity 720ms ease-in-out;
+  }
+  .night-shore :is(canvas, .hill-reflection) {
+    transition: opacity 220ms ease-out;
+  }
+  .wind-turbine {
+    transition: color 480ms;
+  }
+  .sailboat-art {
+    transition: filter 480ms;
+  }
+  .roof-birds.flying {
+    animation: leave-roof 1.65s ease-out;
+  }
+  .roof-birds.flying i {
+    animation: flap 630ms steps(1, end) infinite;
+  }
+  .roof-birds.flying i + i {
+    animation-delay: -220ms;
+  }
+  .twin-towers.sweeping svg {
+    animation: circle-towers 1.45s linear;
+  }
+  .lake-scene:not(.in-view) :is(.flying, .flying i, .sweeping svg) {
+    animation-play-state: paused;
+  }
+  .rotor {
+    animation: turbine-turn 26s linear infinite;
+    animation-play-state: paused;
+  }
+  .lake-scene.in-view .rotor {
+    animation-play-state: running;
+  }
+}
+@keyframes shore-glimpse {
+  45% {
+    opacity: 0.85;
+  }
+}
+@keyframes leave-roof {
+  from {
+    opacity: 0;
+    transform: translate(-20%, 0);
+  }
+  16%,
+  60% {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+    transform: translate(125%, -235%);
+  }
+}
+@keyframes circle-towers {
+  from {
+    stroke-dashoffset: 10;
+    opacity: 0;
+  }
+  12%,
+  80% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: -90;
+    opacity: 0;
+  }
+}
+@keyframes turbine-turn {
+  to {
+    transform: rotate(342deg);
+  }
+}
+.lake-water {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 16%;
+}
+.lake-water::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 24px;
+  z-index: -2;
+}
+.lake-water canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.lake-scene :is(.lake-water, .wind-turbine):focus-visible {
+  outline-offset: -2px;
+}
+.sailboat {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  translate: -50% 0;
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: end center;
+}
+.sailboat:disabled {
+  visibility: hidden;
+}
+.wind-turbine::before,
+.sailboat::before {
+  content: "";
+  position: absolute;
+  inset: -6px -6px 0;
+}
+.wind-turbine::before {
+  z-index: -1;
+}
+.sailboat-art {
+  position: relative;
+  width: clamp(44px, 5.6vw, 192px);
+  pointer-events: none;
+}
+.sailboat-emblem {
+  position: absolute;
+  left: 39%;
+  top: 50%;
+  width: max(16px, 36%);
+  aspect-ratio: 1;
+  object-fit: contain;
+  translate: -50% -50%;
+}
+/* Mirror the boat and counter-mirror the mark on its mainsail. */
+.sailboat.facing-left :is(.sailboat-art, .sailboat-emblem) {
+  scale: -1 1;
+}
+.hero[data-shore="night"] .sailboat-art {
+  filter: brightness(0.9) drop-shadow(0 1px 1px #7ee4ff80);
+}
+@media (max-width: 600px) {
+  .lake-scene {
+    margin-inline: -2%;
+  }
+  #turbine-blade path:first-child {
+    stroke: currentColor;
+  }
+  .wind-turbine::before {
+    inset: -9px -9px -2px;
+  }
+}

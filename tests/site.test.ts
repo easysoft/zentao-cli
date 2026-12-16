@@ -5,12 +5,183 @@ import workbuddyForm from '../connectors/workbuddy/token-schema.json';
 import { readCommandReference, renderCommandExplorer } from '../site/command-explorer.js';
 import { renderAgentGuides } from '../site/guide-renderer.js';
 import { agentGuides } from '../site/src/agent-guides.js';
+import { BoatMotion, rippleOrigin, TurbineMotion } from '../site/src/lake.js';
 import { createDocumentSearch, searchExcerpt } from '../site/src/search.js';
 import { ALL_MAINSTREAM_TARGETS, archiveName, CHECKSUMS } from '../scripts/standalone-assets.js';
 import { brandDocument } from '../scripts/brand-config.js';
 
 const home = renderAgentGuides(readFileSync('site/index.html', 'utf8'));
 const reference = readFileSync('docs/command-reference.html', 'utf8');
+
+test('a gust spins up, coasts and hands rotation back to the base animation without a jump', () => {
+    const wind = new TurbineMotion();
+    const step = () => {
+        const previous = wind.angle;
+        wind.advance(0.05, false);
+        return (wind.angle - previous + 360) % 360;
+    };
+    expect(step()).toBe(0);
+    wind.accelerate();
+    const turns = Array.from({ length: 90 }, step);
+    expect(turns[0]).toBeGreaterThan(0);
+    expect(turns[0]).toBeLessThan(turns[10]!);
+    expect(turns[40]).toBeCloseTo(turns[10]!);
+    expect(turns[65]).toBeLessThan(turns[40]!);
+    expect(turns[65]).toBeGreaterThan(0);
+    expect(turns[82]).toBe(0);
+    expect(Math.max(...turns)).toBeLessThan(10);
+    expect(turns.reduce((a, b) => a + b, 0)).toBeGreaterThan(360);
+    expect(wind.boost).toBe(0);
+});
+
+test('tapping the turbine again extends the gust without multiplying speed', () => {
+    const wind = new TurbineMotion();
+    wind.accelerate();
+    for (let i = 0; i < 40; i++) wind.advance(0.05, false);
+    const before = wind.angle;
+    wind.advance(0.05, false);
+    const step = wind.angle - before;
+    for (let i = 0; i < 60; i++) {
+        const start = wind.angle;
+        wind.accelerate();
+        wind.advance(0.05, false);
+        expect((wind.angle - start + 360) % 360).toBeCloseTo(step);
+    }
+    expect(wind.boost).toBeGreaterThan(0);
+});
+
+test('reduced motion limits the turbine to a short nudge', () => {
+    const wind = new TurbineMotion();
+    wind.accelerate();
+    for (let i = 0; i < 10; i++) wind.advance(0.05, true);
+    const rest = wind.angle;
+    expect(rest).toBeGreaterThan(0);
+    expect(rest).toBeLessThan(15);
+    expect(wind.boost).toBe(0);
+    wind.advance(0.1, true);
+    expect(wind.angle).toBe(rest);
+});
+
+test('one gust crosses the lake before filling the sail, even with repeated taps', () => {
+    const wind = new TurbineMotion();
+    const boat = new BoatMotion();
+    wind.accelerate();
+    let arrivals = 0;
+    const step = () => {
+        if (wind.advance(0.05, false)) {
+            arrivals++;
+            boat.catchWind();
+        }
+        boat.advance(0.05, false);
+    };
+    for (let i = 0; i < 20; i++) {
+        wind.accelerate();
+        step();
+    }
+    expect(wind.travel).toBeGreaterThan(0.9);
+    expect(boat.x).toBeCloseTo(0.505, 6);
+    expect(boat.sailPower).toBe(0);
+    for (let i = 0; i < 4; i++) step();
+    expect(wind.travel).toBe(0);
+    expect(boat.sailPower).toBeGreaterThan(0);
+    expect(boat.sailPower).toBeLessThan(1);
+    for (let i = 0; i < 13; i++) step();
+    expect(boat.sailPower).toBe(1);
+    const start = boat.x;
+    step();
+    const sailing = boat.x - start;
+    expect(sailing).toBeGreaterThan(0.005 * 0.05);
+    expect(sailing).toBeLessThan(0.081 * 0.05);
+    for (let i = 0; i < 50; i++) step();
+    expect(arrivals).toBe(1);
+    expect(boat.sailPower).toBe(0);
+    const end = boat.x;
+    step();
+    expect(boat.x - end).toBeCloseTo(0.005 * 0.05, 8);
+});
+
+test('wind and boat taps share a speed limit and respect reduced motion mid-gust', () => {
+    const boat = new BoatMotion();
+    boat.direction = -1;
+    boat.catchWind();
+    for (let i = 0; i < 6; i++) boat.advance(0.1, false);
+    expect(boat.sailPower).toBe(1);
+    const before = boat.x;
+    boat.accelerate();
+    boat.catchWind();
+    boat.advance(0.1, false);
+    expect(before - boat.x).toBeCloseTo(0.0081, 8);
+    const wind = new TurbineMotion();
+    wind.accelerate();
+    wind.advance(0.1, false);
+    expect(wind.travel).toBeGreaterThan(0);
+    expect(wind.advance(0.1, true)).toBe(false);
+    expect(wind.travel).toBe(0);
+    boat.advance(0.1, true);
+    expect(boat.sailPower).toBe(0);
+    expect(boat.breeze).toBe(0);
+});
+
+test('ripples start where the water was tapped, including on a cropped mobile panorama', () => {
+    const water = { left: -8, top: 660, width: 400, height: 12 };
+    expect(rippleOrigin({ clientX: 92, clientY: 669, detail: 1 }, water)).toEqual({ x: 0.25, y: 0.75 });
+    expect(rippleOrigin({ clientX: 312, clientY: 666, detail: 2 }, water)).toEqual({ x: 0.8, y: 0.5 });
+    expect(rippleOrigin({ clientX: 152, clientY: 651, detail: 1 }, water)).toEqual({ x: 0.4, y: 0.25 });
+    expect(rippleOrigin({ clientX: 0, clientY: 0, detail: 0 }, water)).toEqual({ x: 0.5, y: 0.6 });
+});
+
+test('the lake boat briefly accelerates and eases back into its original pace', () => {
+    const boat = new BoatMotion();
+    boat.advance(0.1, false);
+    const drift = boat.x - 0.5;
+    expect(drift).toBeGreaterThan(0);
+    boat.accelerate();
+    const start = boat.x;
+    boat.advance(0.1, false);
+    const sprint = boat.x - start;
+    expect(sprint).toBeGreaterThan(10 * drift);
+    for (let i = 0; i < 14; i++) boat.advance(0.1, false);
+    const middle = boat.x;
+    boat.advance(0.1, false);
+    expect(boat.x - middle).toBeLessThan(sprint);
+    expect(boat.x - middle).toBeGreaterThan(drift);
+    for (let i = 0; i < 7; i++) boat.advance(0.1, false);
+    const end = boat.x;
+    boat.advance(0.1, false);
+    expect(boat.x - end).toBeCloseTo(drift, 8);
+});
+
+test('even repeated clicks keep the boat in open water and turn it around at both shores', () => {
+    const boat = new BoatMotion();
+    let turns = 0;
+    let distance = 0;
+    let largestStep = 0;
+    for (let i = 0; i < 200; i++) {
+        const { x, direction } = boat;
+        boat.accelerate();
+        boat.advance(0.05, false);
+        if (boat.direction !== direction) turns++;
+        distance = Math.max(distance, Math.abs(boat.x - 0.5));
+        largestStep = Math.max(largestStep, Math.abs(boat.x - x));
+    }
+    expect(turns).toBeGreaterThanOrEqual(2);
+    expect(distance).toBeCloseTo(0.15, 2);
+    expect(distance).toBeLessThanOrEqual(0.15);
+    expect(largestStep).toBeLessThan(0.005);
+});
+
+test('reduced motion keeps the boat still except for a short user-initiated trip', () => {
+    const boat = new BoatMotion();
+    boat.advance(0.1, true);
+    expect(boat.x).toBe(0.5);
+    boat.accelerate();
+    for (let i = 0; i < 30; i++) boat.advance(0.1, true);
+    const stopped = boat.x;
+    expect(stopped).toBeGreaterThan(0.5);
+    expect(stopped).toBeLessThan(0.53);
+    boat.advance(0.1, true);
+    expect(boat.x).toBe(stopped);
+});
 
 test('both installers link every release asset directly and omit downloads for custom brands', async () => {
     const latest = 'https://github.com/easysoft/zentao-cli/releases/latest/download/';

@@ -78,7 +78,15 @@ BASE_PATH=/zentao-cli/ bun run build
 
 ## 品牌与资源
 
-`public/brand/` 保存现有的 Pixel Tao SVG 和 512 PNG。`favicon.png` 使用原始 flat 32 PNG。字体通过 Fontsource 随站点构建。界面使用 Phosphor Icons 和基于 `src/pixels.ts` 的像素图标。首页按主题加载 `src/lake.webp` 或 `src/lake-night.webp`，两幅背景均为本地静态资源。
+`public/brand/` 保存现有的 Pixel Tao SVG 和 512 PNG。`favicon.png` 使用原始 flat 32 PNG。字体通过 Fontsource 随站点构建。默认品牌的字标由 `src/pixel-wordmark.svg` 蒙版绘制，链接保留文字名称。界面使用 Phosphor Icons 和基于 `src/pixels.ts` 的像素图标。
+
+首页天空与示例终端共用同一行网格，上沿延伸到导航背后。`src/sky.css` 用 `src/sky/` 中的像素 SVG 绘制昼夜天空。首屏移出视口后暂停动画，开启系统的减少动态效果后使用静态画面。
+
+首页按主题加载 `src/lake.webp` 或 `src/lake-night.webp`。两幅 2172 × 400 的湖景共用相同的岸线，左岸风机的塔底位于图中 (204, 196) 处的树丛里。`index.html` 中的风机 SVG 以 (46, 46) 为轮毂中心。`src/lake.css` 控制叶片匀速旋转，点击后 `src/lake.ts` 在当前角度上叠加转动，沿用湖面的动画循环。
+
+`src/lake.css` 将品牌 SVG 定位在 `src/sailboat.webp` 的主帆上，船身转向时保持标志正向。`src/lake.ts` 让风从轮毂移向船帆，到达后改变帆缘曲线和船速。水面波纹和船尾波纹独立触发，只在底部的 1086 × 32 画布上重绘。湖景移出视口或标签页隐藏时暂停运动。
+
+`src/shore.ts` 以原图坐标定位住宅，首次加载夜景时提取三处窗灯和倒影，生成局部遮罩。日间点住宅触发飞鸟，夜间切换对应的遮罩。双塔外环沿 `index.html` 中的 `tower-orbit` 路径反光，`orbit-visible` 遮挡塔身背后的部分。更换湖景素材时需同步校准这些坐标，并检查日夜交界处的天空颜色。
 
 Agent 客户端 LOGO 使用 [lobe-icons](https://github.com/lobehub/lobe-icons) 的单色 SVG，按需保存在 `public/brand/agents/`。`src/agent-guides.ts` 的 `icon` 指定文件名，指南渲染器在构建时内联到选择项和标题中，以继承浅深主题颜色；页面不需要额外下载图标库或访问 CDN。版本、来源和 MIT 许可证见 `public/licenses/`。
 

@@ -33,6 +33,9 @@
   --border: #cbdfe8;
   --strong-border: #88acbe;
   --sky: #dff4fc;
+  --day-horizon: #caf0fe;
+  --night-horizon: #011a29;
+  --horizon: var(--day-horizon);
   --terminal: #092a40;
   --terminal-top: #11374f;
   --terminal-ink: #f5fbff;
@@ -129,6 +132,7 @@
   --border: #243f50;
   --strong-border: #52798e;
   --sky: #051424;
+  --horizon: var(--night-horizon);
   --terminal: #0b283e;
   --terminal-edge: #245e80;
   --shadow: 0 20px 70px -15px rgb(0 0 0 / 56%);
@@ -242,14 +246,28 @@ pre {
 
 /* Navigation */
 .header {
+  --header-tint: var(--page);
   border-bottom: 1px solid var(--border);
-  background: var(--page);
+  background-color: var(--header-tint);
   position: sticky;
   top: 0;
   z-index: 10;
 }
 .header.over-hero {
-  background: var(--sky);
+  --header-tint: var(--sky);
+}
+/* Keep solid navigation when backdrop filters or transparency are disabled. */
+@supports (backdrop-filter: blur(1px)) {
+  @media not (prefers-reduced-transparency: reduce) {
+    .header:not(.at-top) {
+      background-color: color-mix(in srgb, var(--header-tint) 74%, transparent);
+      border-color: color-mix(in srgb, var(--strong-border) 36%, transparent);
+      backdrop-filter: blur(16px) saturate(140%);
+    }
+    .header:not(.at-top) a:is([aria-current], :hover) {
+      color: color-mix(in srgb, var(--accent) 60%, var(--ink));
+    }
+  }
 }
 .header-inner {
   min-height: calc(var(--header-height) - 1px);
@@ -271,6 +289,18 @@ pre {
 .wordmark img {
   flex: none;
   width: 40px;
+}
+/* The drawn wordmark belongs to the default brand. Keep other names as text. */
+@supports (mask-image: linear-gradient(black, black)) {
+  @media (forced-colors: none) {
+    .wordmark[aria-label$="ZenTao CLI 首页"] > span {
+      height: 0.85em;
+      aspect-ratio: 74 / 10;
+      overflow: hidden;
+      background: currentColor;
+      mask: url("./pixel-wordmark.svg") center / contain no-repeat;
+    }
+  }
 }
 .navigation,
 .header-actions,
@@ -419,29 +449,20 @@ pre {
 
 /* Query playground */
 .hero {
-  --lake: url("./lake.webp");
-  --landscape: clamp(136px, 13.8vw, 232px);
-  background: var(--sky);
-}
-/* The transparent sky edge blends just the empty area above the peaks. */
-.hero::after {
-  content: "";
-  display: block;
-  height: var(--landscape);
-  background: var(--lake) no-repeat center bottom / 100% 250%;
-  mask-image: linear-gradient(transparent, black 5%);
-  pointer-events: none;
-}
-[data-theme="dark"] .hero {
-  --lake: url("./lake-night.webp");
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  isolation: isolate;
+  background: var(--horizon);
 }
 .hero-content {
+  grid-area: 1 / 1;
+  z-index: 2;
   max-width: 1264px;
   display: grid;
   grid-template-columns: 42% 53%;
   align-items: center;
   justify-content: space-between;
-  padding-block: clamp(44px, min(4.4vw, 7vh), 76px) 18px;
+  padding-block: clamp(44px, min(4.4vw, 7vh), 76px) 4px;
 }
 .hero-copy h1 {
   font-size: clamp(40px, 5.15vw, 76px);
@@ -1117,7 +1138,9 @@ pre {
 
 /* A blocked script does not activate <noscript>. Keep the guides readable
    until the module has initialized, including when it fails to load. */
-:root:not(.js-ready) .home :is(button, [role="tablist"], .guide-heading),
+:root:not(.js-ready)
+  .home
+  :is(button:not(.wind-turbine), [role="tablist"], .guide-heading),
 :root:not(.js-ready) .home .step::before,
 :root:not(.js-ready) .home .step::after,
 :root:not(.js-ready) .github-link::after {
@@ -1602,9 +1625,6 @@ pre {
   .js-ready .navigation.is-open {
     display: flex;
   }
-  .hero {
-    --landscape: clamp(64px, 16vw, 120px);
-  }
   .hero-demo::after {
     transform: translate(5px, 5px);
   }
@@ -1612,7 +1632,7 @@ pre {
     grid-template-columns: minmax(0, 1fr);
     padding-top: clamp(28px, 7vw, 44px);
     gap: 24px;
-    padding-bottom: 14px;
+    padding-bottom: 10px;
   }
   .hero-copy h1 {
     font-size: clamp(38px, 11.8vw, 54px);

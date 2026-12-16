@@ -1,0 +1,357 @@
+import { setupShore } from "./shore.js";
+
+const smoothstep = (t: number) => t * t * (3 - 2 * t);
+const crossingTime = 1.1;
+
+// Position and speed are fractions of the panorama, independent of screen size.
+export class BoatMotion {
+  x = 0.5;
+  direction = 1;
+  boost = 0;
+  breeze = 0;
+  private pressure = 0;
+
+  get sailPower() {
+    return smoothstep(this.pressure);
+  }
+
+  catchWind() {
+    this.breeze = 2.4;
+  }
+
+  accelerate() {
+    this.boost = 2.2;
+  }
+
+  advance(seconds: number, reduced: boolean) {
+    // Ease back into the current over the last 1.4 seconds.
+    const t = Math.min(1, this.boost / 1.4);
+    const power = smoothstep(t);
+    this.breeze = reduced ? 0 : Math.max(0, this.breeze - seconds);
+    this.pressure = Math.min(
+      1,
+      this.pressure + seconds / 0.32,
+      this.breeze / 1.12,
+    );
+    // A tap and a gust can overlap, but their velocities never add up.
+    const speed = reduced
+      ? power * 0.015
+      : 0.005 + Math.max(power * 0.076, this.sailPower * 0.036);
+    this.boost = Math.max(0, this.boost - seconds);
+    this.x += this.direction * speed * seconds;
+
+    // Leave room for the bow between the two piers.
+    if (this.x > 0.65 || this.x < 0.35) {
+      const shore = this.direction > 0 ? 0.65 : 0.35;
+      this.x = 2 * shore - this.x;
+      this.direction *= -1;
+    }
+  }
+}
+
+// Only add the gust's rotation. The slow CSS animation keeps its phase.
+export class TurbineMotion {
+  angle = 0;
+  boost = 0;
+  private power = 0;
+  private gust = 0;
+
+  get travel() {
+    return this.gust ? 1 - this.gust / crossingTime : 0;
+  }
+
+  accelerate() {
+    this.boost = 4;
+    if (!this.gust) this.gust = crossingTime;
+  }
+
+  advance(seconds: number, reduced: boolean) {
+    const traveling = this.gust > 0;
+    this.gust = reduced ? 0 : Math.max(0, this.gust - seconds);
+    if (reduced) this.boost = Math.min(this.boost, 0.4);
+    this.boost = Math.max(0, this.boost - seconds);
+    // A second tap extends the gust without stacking speeds or restarting it.
+    this.power = Math.min(
+      1,
+      this.power + seconds / (reduced ? 0.1 : 0.35),
+      this.boost / (reduced ? 0.3 : 1.6),
+    );
+    const speed = (reduced ? 45 : 144) * smoothstep(this.power);
+    this.angle = (this.angle + speed * seconds) % 360;
+    return !reduced && traveling && this.gust === 0;
+  }
+}
+
+// Keep taps on the enlarged hit area below the shoreline. Keyboard clicks
+// have no pointer coordinates, so they ripple the middle of the lake.
+export function rippleOrigin(
+  event: Pick<MouseEvent, "clientX" | "clientY" | "detail">,
+  bounds: Pick<DOMRect, "left" | "top" | "width" | "height">,
+) {
+  if (!event.detail) return { x: 0.5, y: 0.6 };
+  return {
+    x: Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)),
+    y: Math.min(
+      1,
+      Math.max(0.25, (event.clientY - bounds.top) / bounds.height),
+    ),
+  };
+}
+
+export function setupLake(
+  scene: HTMLElement,
+  viewport: IntersectionObserverInit,
+) {
+  const turbine = scene.querySelector<HTMLButtonElement>(".wind-turbine")!;
+  const rotor = turbine.querySelector<SVGGElement>(".rotor")!;
+  const breeze = scene.querySelector<SVGSVGElement>(".lake-breeze")!;
+  const surface = scene.querySelector<HTMLButtonElement>(".lake-water")!;
+  const boat = scene.querySelector<HTMLButtonElement>(".sailboat")!;
+  const sprite = boat.querySelector("img")!;
+  const sail = boat.querySelector<SVGPathElement>(".mainsail path")!;
+  const emblem = boat.querySelector<HTMLImageElement>(".sailboat-emblem")!;
+  const canvas = surface.querySelector("canvas")!;
+  const water = canvas.getContext("2d");
+  if (!water) return;
+  const { width, height } = canvas;
+  const motion = new BoatMotion();
+  const wind = new TurbineMotion();
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  setupShore(scene, reduced);
+  const ripples: { x: number; y: number; start: number; tap: boolean }[] = [];
+  const rippleLifetime = 1.4;
+  let lastWake = -Infinity;
+  let scale = 0;
+  let pixel = 1;
+  let hull = 0;
+  let emblemWidth = 0;
+  let emblemOffset = 0;
+  let visible = false;
+  let frame = 0;
+  let previous = 0;
+  let lastTurn = 0;
+  let time = 0;
+  let sailPower = 0;
+
+  function blowAcrossLake() {
+    const t = wind.travel;
+    breeze.style.opacity = String(0.8 * Math.min(1, t / 0.18, (1 - t) / 0.24));
+    if (!t) return;
+    // The target follows the sail, including when the boat turns mid-gust.
+    const x = (0.105 + (motion.x - 0.105) * t) * width;
+    const y = 43 + (133 - hull * 0.46) * smoothstep(t);
+    breeze.style.transform = `translate3d(${x * scale}px, ${y * scale}px, 0)`;
+  }
+
+  function trimSail() {
+    if (sailPower === motion.sailPower) return;
+    sailPower = motion.sailPower;
+    // Bend just the free edge. The mast, hull and printed mark stay fixed.
+    const bow = Math.round(sailPower * 22);
+    sail.setAttribute("d", `M113 20 C${43 - bow} 36 ${18 - bow} 80 3 131 H114`);
+    sail.style.opacity = String(Math.min(1, sailPower * 4));
+  }
+
+  function addRipple(x: number, y: number, tap: boolean) {
+    if (ripples.length >= 16) ripples.shift();
+    ripples.push({ x, y, start: time, tap });
+  }
+
+  const ring = (
+    x: number,
+    y: number,
+    rx: number,
+    ry: number,
+    alpha: number,
+  ) => {
+    water.globalAlpha = alpha;
+    for (let offset = 1; offset >= 0; offset--) {
+      water.beginPath();
+      water.ellipse(x, y + offset * pixel, rx, ry, 0, 0, 2 * Math.PI);
+      water.strokeStyle = offset ? "#137899" : "#eaffff";
+      water.stroke();
+    }
+  };
+
+  const reflectBoat = (x: number, line: number, waves: number) => {
+    // Reflect the sails in short, independently displaced bands of water.
+    water.save();
+    water.translate(x, line);
+    water.scale(motion.direction, -1);
+    const depth = height - height / 4;
+    const strip = sprite.naturalHeight / (depth / 2);
+    for (let y = 0; y < depth; y += 2) {
+      const shift = Math.sin(y * 1.8 + waves * 3) * (1 + y / 8);
+      water.globalAlpha = 0.48 * (1 - y / depth);
+      water.drawImage(
+        sprite,
+        0,
+        sprite.naturalHeight - (y / 2 + 1) * strip,
+        sprite.naturalWidth,
+        strip,
+        shift - hull / 2,
+        -y - 2,
+        hull,
+        2,
+      );
+    }
+    // The mark stays upright on either tack, including in the reflection.
+    if (emblem.naturalWidth) {
+      water.scale(motion.direction, 1);
+      water.globalAlpha = 0.16;
+      const center = motion.direction * emblemOffset + Math.sin(waves * 3) * 2;
+      water.drawImage(
+        emblem,
+        center - emblemWidth / 2,
+        -depth * 0.7,
+        emblemWidth,
+        depth * 0.4,
+      );
+    }
+    water.restore();
+  };
+
+  // Only the bottom 32 rows of the scene are repainted.
+  const paint = () => {
+    const x = motion.x * width;
+    const waves = reduced.matches ? 0 : time;
+    const bob = Math.sin(waves * 2.1);
+    water.clearRect(0, 0, width, height);
+    if (!boat.disabled) {
+      trimSail();
+      boat.style.transform = `translate3d(${(x - width / 2) * scale}px,${bob * scale}px,0)`;
+      boat.classList.toggle("facing-left", motion.direction < 0);
+      reflectBoat(x, height / 4 + bob, waves);
+    }
+
+    // Stagger the glints so the lake never flashes as a single surface.
+    water.fillStyle = "#edffff";
+    for (let i = 0; i < 32; i++) {
+      const light =
+        ((1 + Math.sin(waves * (1.4 + (i % 5) * 0.37) + i * 7)) / 2) ** 4;
+      if (light < 0.08) continue;
+      const cx = (17 + i * 83) % width;
+      const cy = 12 + ((i * 7) % 18);
+      const size = Math.round((3 + (i % 8)) * light);
+      water.globalAlpha = light * 0.73;
+      water.fillRect(cx - size, cy, size * 2, Math.max(pixel, 1 + (i % 2)));
+      if (i % 4 === 0 && light > 0.8)
+        water.fillRect(cx - 1, cy - 2, pixel + 1, 5);
+    }
+
+    // Clip the rings at the shoreline, just above the boat's waterline.
+    water.globalAlpha = 1;
+    if (!ripples.length) return;
+    water.save();
+    water.beginPath();
+    water.rect(0, 6, width, height - 6);
+    water.clip();
+    water.lineWidth = Math.max(1.6, 1 / scale);
+    for (const { x, y, start, tap } of ripples) {
+      const age = (time - start) / rippleLifetime;
+      if (!tap) {
+        ring(x, y, 10 + age * 74, 1.5 + age * 10, 1 - age);
+        continue;
+      }
+      // A tap sends out concentric crests from the same point.
+      for (let i = 0; i < (reduced.matches ? 1 : 3); i++) {
+        const t = age - i * 0.13;
+        if (t < 0) break;
+        const radius = 5 + t * (2 - t) * (reduced.matches ? 22 : 92 - i * 18);
+        ring(x, y, radius, 1 + radius * 0.15, (1 - age) * (1 - i * 0.16));
+      }
+    }
+    water.restore();
+  };
+
+  function schedule() {
+    if (
+      !reduced.matches ||
+      wind.boost ||
+      motion.boost ||
+      motion.breeze ||
+      ripples.length
+    )
+      frame = requestAnimationFrame(tick);
+  }
+
+  function tick(now: number) {
+    frame = 0;
+    if (wind.boost && now > lastTurn) {
+      const traveling = wind.travel;
+      const arrived = wind.advance(
+        Math.min((now - lastTurn) / 1000, 0.1),
+        reduced.matches,
+      );
+      if (traveling || wind.travel) blowAcrossLake();
+      if (arrived) motion.catchWind();
+      rotor.style.rotate = `${wind.angle}deg`;
+    }
+    lastTurn = now;
+    const elapsed = now - previous;
+    if (
+      elapsed >= (motion.boost || motion.breeze || ripples.length ? 15 : 65)
+    ) {
+      const seconds = Math.min(elapsed / 1000, 0.1);
+      previous = now;
+      time += seconds;
+      motion.advance(seconds, reduced.matches);
+      while (ripples.length && time - ripples[0]!.start >= rippleLifetime)
+        ripples.shift();
+      const sprint = motion.boost > 0.45;
+      if (
+        (sprint || motion.sailPower > 0.4) &&
+        time - lastWake >= (sprint ? 0.26 : 0.38)
+      ) {
+        lastWake = time;
+        addRipple(motion.x * width - motion.direction * hull * 0.28, 10, false);
+      }
+      paint();
+    }
+    schedule();
+  }
+
+  function sync() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    scene.classList.toggle("in-view", visible && !document.hidden);
+    boat.disabled = !sprite.naturalWidth;
+    if (!visible || document.hidden || !scale) return;
+    lastTurn = previous = performance.now();
+    paint();
+    schedule();
+  }
+
+  turbine.disabled = surface.disabled = false;
+  turbine.addEventListener("click", () => {
+    wind.accelerate();
+    if (!frame) sync();
+  });
+  surface.addEventListener("click", (event) => {
+    const { x, y } = rippleOrigin(event, canvas.getBoundingClientRect());
+    addRipple(x * width, y * height, true);
+    if (!frame) sync();
+  });
+  boat.addEventListener("click", () => {
+    motion.accelerate();
+    if (!frame) sync();
+  });
+  new ResizeObserver(([entry]) => {
+    scale = entry!.contentRect.width / width;
+    if (scale) {
+      pixel = Math.max(1, Math.round(1 / scale));
+      hull = sprite.clientWidth / scale;
+      emblemWidth = emblem.clientWidth / scale;
+      emblemOffset = emblem.offsetLeft / scale - hull / 2;
+    }
+    sync();
+  }).observe(scene);
+  new IntersectionObserver(([entry]) => {
+    visible = entry!.isIntersecting;
+    sync();
+  }, viewport).observe(scene);
+  sprite.addEventListener("load", sync);
+  emblem.addEventListener("load", sync);
+  document.addEventListener("visibilitychange", sync);
+  reduced.addEventListener("change", sync);
+}

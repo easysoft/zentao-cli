@@ -1,4 +1,5 @@
 import { copyCommand } from "./ui.js";
+import { setupLake } from "./lake.js";
 
 const picker = document.querySelector<HTMLSelectElement>("#agent-picker")!;
 const install = document.querySelector<HTMLDetailsElement>(".install")!;
@@ -302,7 +303,14 @@ applyRoute(true);
 window.addEventListener("hashchange", () => applyRoute(false));
 
 // Update the sticky header only when a section crosses its edge.
+const rootMargin = "-72px 0px 0px";
 const header = document.querySelector<HTMLElement>(".header")!;
+// Let the sky show through only while the entire header is still over it.
+new IntersectionObserver(
+  ([entry]) =>
+    header.classList.toggle("at-top", entry!.intersectionRatio >= 0.99),
+  { threshold: 0.99 },
+).observe(document.querySelector(".sky-top")!);
 const sections = Array.from(document.querySelectorAll("main > section"));
 const visible = new Set<Element>();
 const navigation = document.querySelectorAll<HTMLAnchorElement>(
@@ -324,6 +332,7 @@ const observer = new IntersectionObserver(
     }
   },
   // Keep the observed edge just below both header sizes, even after rotation.
-  { rootMargin: "-72px 0px 0px" },
+  { rootMargin },
 );
 sections.forEach((section) => observer.observe(section));
+setupLake(document.querySelector<HTMLElement>(".lake-scene")!, { rootMargin });

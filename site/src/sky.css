@@ -1,0 +1,387 @@
+/* Share the first grid row with the demo, from the page top to the lake. */
+.sky {
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: 1;
+  margin-top: calc(-1 * var(--header-height));
+  overflow-x: clip;
+  pointer-events: none;
+  user-select: none;
+  background: linear-gradient(#a5defa, var(--horizon) 98%);
+}
+/* Fade the horizon in step with the lake. Keep the copy on a high-contrast sky. */
+.sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--horizon);
+  mask-image: linear-gradient(
+    #0003,
+    #0002 48%,
+    #0003 72%,
+    #0006 84%,
+    #000b 93%,
+    #000 100%
+  );
+}
+.hero[data-shore="day"] .sky::before {
+  background-color: var(--day-horizon);
+}
+.hero[data-shore="night"] .sky::before {
+  background-color: var(--night-horizon);
+}
+.sky-top {
+  position: relative;
+  height: var(--header-height);
+}
+.js-ready .header.over-hero.at-top {
+  background-color: transparent;
+  border-color: transparent;
+}
+.sky span,
+.sky i,
+.flock,
+.stars {
+  position: absolute;
+}
+.cloud {
+  width: clamp(180px, 20vw, 224px);
+  aspect-ratio: 4;
+  background: url("./sky/cloud.svg") center / contain no-repeat;
+  opacity: 0.78;
+}
+.cloud-west {
+  left: max(-5%, -88px);
+  bottom: -44px;
+}
+.cloud-east {
+  right: max(-6%, -110px);
+  width: clamp(250px, 28vw, 440px);
+  top: 88%;
+  background-image: url("./sky/cloud-bank.svg");
+}
+.wisp,
+.cloud-low {
+  aspect-ratio: 6;
+  background-image: url("./sky/wisp.svg");
+  opacity: 0.58;
+}
+.wisp {
+  top: 2%;
+  left: max(22%, 50% - 400px);
+  width: clamp(90px, 10vw, 148px);
+}
+.cloud-low {
+  top: calc(100% + 1vw);
+  left: 9%;
+  width: 18vw;
+}
+.airplane {
+  top: calc(100% + 14px);
+  left: 35%;
+  width: clamp(36px, 3.3vw, 48px);
+  aspect-ratio: 32 / 14;
+  background: url("./sky/airplane.svg") center / contain no-repeat;
+  opacity: 0.88;
+}
+.airplane::before {
+  content: "";
+  position: absolute;
+  top: 56%;
+  right: 98%;
+  height: 2px;
+  width: 260%;
+  background: linear-gradient(to right, transparent, white);
+}
+.flock {
+  top: calc(100% + max(22px, 2.3vw));
+  left: 41%;
+  width: clamp(60px, 6.5vw, 108px);
+  aspect-ratio: 5 / 2;
+  opacity: 0.8;
+}
+.flock i {
+  width: 30%;
+  aspect-ratio: 2;
+  background: url("./sky/gull.svg") 0 0 / 300% 100% no-repeat;
+}
+.flock i:nth-child(2) {
+  top: 62%;
+  left: 38%;
+  width: 23%;
+}
+.flock i:nth-child(3) {
+  left: 74%;
+  top: 20%;
+  width: 19%;
+}
+
+/* Night sky. Keep the brightest details out of the reading area. */
+.stars,
+.moon,
+[data-theme="dark"] :is(.airplane, .flock i) {
+  opacity: 0;
+  visibility: hidden;
+}
+[data-theme="dark"] :is(.stars, .moon) {
+  opacity: 1;
+  visibility: visible;
+}
+[data-theme="dark"] .sky {
+  background: linear-gradient(#06152b, #081e38 46%, var(--horizon) 98%);
+}
+[data-theme="dark"] .cloud {
+  opacity: 0.07;
+}
+.moon {
+  left: max(37.5%, 50% - 154px);
+  top: calc(100% + 34px);
+  width: clamp(36px, 3.8vw, 58px);
+  aspect-ratio: 1;
+  background: url("./sky/moon.svg") center / contain no-repeat;
+  filter: drop-shadow(0 0 16px #75d8ff60);
+}
+.moon::after {
+  content: "";
+  position: absolute;
+  width: 186%;
+  aspect-ratio: 6;
+  bottom: -3%;
+  right: 10%;
+  background: url("./sky/wisp.svg") center / contain no-repeat;
+  opacity: 0.34;
+}
+.stars {
+  inset: 0 0 -5vw;
+}
+/* Mask only the static star field. The four glints animate independently. */
+.stars::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("./sky/stars.svg") 0 0 / clamp(480px, 50vw, 690px) auto;
+  mask-image: radial-gradient(ellipse 34% 48% at 18% 53%, #0001 42%, #000c 100%),
+    linear-gradient(
+      #000 0,
+      #0002 18px,
+      #0002 calc(var(--header-height) - 18px),
+      #000 calc(var(--header-height) + 6px),
+      #000 76%,
+      transparent
+    );
+  mask-composite: intersect;
+}
+.stars i {
+  width: 2px;
+  height: 2px;
+  background: #fff;
+  box-shadow:
+    0 -2px #c4f5ff,
+    0 2px #c4f5ff,
+    2px 0 #c4f5ff,
+    -2px 0 #c4f5ff,
+    0 0 7px 1px #74d7ff;
+}
+.stars i:first-child {
+  left: 24%;
+  top: calc(var(--header-height) + 20px);
+}
+.stars i:nth-child(2) {
+  left: 70%;
+  top: calc(var(--header-height) + 12px);
+}
+.stars i:nth-child(3) {
+  left: max(41%, 50% - 142px);
+  top: 68%;
+}
+.stars i:last-child {
+  left: 78%;
+  top: 8px;
+}
+
+@media (max-width: 767px) {
+  .cloud-west {
+    width: clamp(146px, 24vw, 184px);
+    bottom: -26px;
+    left: max(-16%, -62px);
+  }
+  .cloud-east {
+    width: clamp(170px, 30vw, 225px);
+    right: max(-13%, -62px);
+    top: 86%;
+  }
+  .wisp {
+    left: 42%;
+    top: 1px;
+    width: 84px;
+  }
+  .cloud-low {
+    top: calc(var(--header-height) + 108px);
+    left: 79%;
+    width: min(32vw, 174px);
+  }
+  .airplane {
+    width: 30px;
+    top: calc(100% + 7px);
+  }
+  .flock {
+    top: calc(var(--header-height) + 66px);
+    left: 82%;
+    width: 44px;
+  }
+  .moon {
+    left: 82%;
+    top: calc(100% + 36px);
+    width: 38px;
+  }
+  .stars {
+    inset: 0;
+  }
+  .stars::before {
+    mask-image: linear-gradient(
+      #0001 39px,
+      #000c 64px,
+      #0002 92px,
+      #0003 42%,
+      #0009 55%,
+      transparent
+    );
+  }
+  .stars i:nth-child(3) {
+    left: 90%;
+    top: calc(var(--header-height) + 148px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sky::before {
+    transition: background-color 720ms ease-in-out;
+  }
+  .stars,
+  .moon,
+  .cloud,
+  .airplane,
+  .flock i {
+    transition:
+      opacity 460ms ease-in-out,
+      visibility 460ms;
+  }
+  [data-theme="dark"] :is(.stars, .moon) {
+    transition-delay: 160ms;
+  }
+  .home .header {
+    transition:
+      background-color 160ms,
+      border-color 160ms;
+  }
+  .cloud {
+    animation: drift 38s ease-in-out -14s infinite alternate;
+  }
+  .cloud-east {
+    animation-delay: -52s;
+    animation-duration: 32s;
+  }
+  .wisp {
+    animation-delay: -27s;
+    animation-duration: 48s;
+  }
+  .cloud-low {
+    animation-delay: -27s;
+  }
+  .airplane {
+    animation: fly 84s linear -32s infinite;
+  }
+  .flock {
+    animation: glide 37s linear -12s infinite;
+  }
+  .flock i {
+    animation: flap 2.8s steps(1, end) infinite;
+  }
+  .flock i:nth-child(2) {
+    animation-delay: -0.9s;
+  }
+  .flock i:nth-child(3) {
+    animation-delay: -2.3s;
+  }
+  .stars i {
+    animation: glimmer 4s ease-in-out infinite alternate;
+  }
+  .stars i:nth-child(2) {
+    animation-delay: -2s;
+  }
+  .stars i:nth-child(3) {
+    animation-delay: -5s;
+  }
+  .stars i:last-child {
+    animation-delay: -7s;
+  }
+  [data-theme="dark"] :is(.airplane, .flock, .flock i),
+  :root:not([data-theme="dark"]) .stars i,
+  .header:not(.over-hero) + main .sky * {
+    animation-play-state: paused;
+  }
+  @media (max-width: 767px) {
+    .airplane {
+      animation-duration: 55s;
+    }
+    .flock {
+      animation: drift 16s ease-in-out infinite alternate;
+    }
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(-15%);
+  }
+  to {
+    transform: translateX(15%);
+  }
+}
+@keyframes fly {
+  from {
+    transform: translateX(-47vw);
+  }
+  to {
+    transform: translateX(88vw);
+  }
+}
+@keyframes glide {
+  0% {
+    transform: translate(-17vw, 5px);
+    opacity: 0;
+  }
+  12%,
+  88% {
+    opacity: 0.8;
+  }
+  48% {
+    transform: translate(4vw, -7px);
+  }
+  100% {
+    transform: translate(27vw, 2px);
+    opacity: 0;
+  }
+}
+@keyframes flap {
+  0%,
+  50%,
+  100% {
+    background-position: 0 0;
+  }
+  57%,
+  72% {
+    background-position: 50% 0;
+  }
+  64% {
+    background-position: 100% 0;
+  }
+}
+@keyframes glimmer {
+  from {
+    opacity: 0.16;
+  }
+  to {
+    opacity: 1;
+  }
+}
