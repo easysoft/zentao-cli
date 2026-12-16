@@ -12,26 +12,57 @@ import { brandDocument } from '../scripts/brand-config.js';
 const home = renderAgentGuides(readFileSync('site/index.html', 'utf8'));
 const reference = readFileSync('docs/command-reference.html', 'utf8');
 
-test('the standalone tab links every release asset directly and is omitted for custom brands', () => {
-    const links = [...home.matchAll(/href="https:\/\/github\.com\/easysoft\/zentao-cli\/releases\/latest\/download\/([^"]+)"/g)];
-    expect(links.map(match => match[1]).sort()).toEqual([...ALL_MAINSTREAM_TARGETS.map(archiveName), CHECKSUMS].sort());
-    expect(home).toContain('data-install="standalone"');
+test('both installers link every release asset directly and omit downloads for custom brands', async () => {
+    const latest = 'https://github.com/easysoft/zentao-cli/releases/latest/download/';
+    const expected = [...ALL_MAINSTREAM_TARGETS.map(archiveName), CHECKSUMS].sort();
+    for (const prefix of ['', 'deploy-']) {
+        const links: string[] = [];
+        await new HTMLRewriter().on(`#${prefix}panel-standalone a`, {
+            element(element) {
+                const href = element.getAttribute('href')!;
+                if (href.startsWith(latest)) links.push(href.slice(latest.length));
+            },
+        }).transform(new Response(home)).text();
+        expect(links.sort()).toEqual(expected);
+        expect(home).toContain(`data-${prefix}install="standalone"`);
+    }
     expect(home.match(/href="\?install=standalone#start"/g)).toHaveLength(2);
     const brand = { displayName: 'Example', commandName: 'example', packageName: 'example-cli',
         homepage: 'https://example.com/', repository: 'https://github.com/example/cli' };
     const branded = brandDocument(home, brand);
-    expect(branded).not.toMatch(/tab-standalone|panel-standalone|install=standalone|releases\/latest\/download/);
+    expect(branded).not.toMatch(/tab-standalone|panel-standalone|(?:install|deploy)=standalone|releases\/latest\/download/);
     expect(branded).toContain('data-install="npm"');
+    expect(branded).toContain('data-deploy-install="npm"');
+    expect(branded).toContain('example mcp-server https://');
     expect(branded).toContain(brand.repository);
 });
 
-test('site headers share one theme button and keep documentation next to the setup guide', () => {
+test('the server guide starts MCP without running personal CLI setup', () => {
+    const deployment = home.split('id="deploy"')[1]!.split('aria-labelledby="faq-title"')[0]!;
+    expect([...deployment.matchAll(/data-deploy-install="([^"]+)"/g)].map(match => match[1]))
+        .toEqual(['npm', 'bun', 'standalone']);
+    expect(deployment).not.toMatch(/data-cli-command|data-install=|npx|zentao login|zentao product list/);
+    expect(deployment).toContain('zentao mcp-server https://zentao.example.com');
+    expect(deployment).toContain('curl http://127.0.0.1:9090/healthz');
+    expect(deployment).toContain('https://mcp.example.com/start');
+    expect(deployment).toContain('/start/token');
+    expect(deployment).toContain('docs/mcp-server.html');
+    expect(deployment).toContain('docs/mcp-user-guide.html');
+    for (const file of ['docs/mcp-server.md', 'docs/mcp-server-standalone.md', 'docs/mcp-server.html']) {
+        const guide = readFileSync(file, 'utf8');
+        expect(guide, file).toContain('https://zentao-cli.catou.se/?deploy=standalone#deploy');
+        expect(guide, file).not.toContain('?install=standalone#start');
+    }
+});
+
+test('site headers share one theme button and link to both setup guides', () => {
     const docs = readFileSync('site/docs-template.html', 'utf8');
     const explorer = renderCommandExplorer(reference, '');
     for (const page of [home, docs]) {
         const nav = page.match(/<nav id="navigation"[^>]*>([\s\S]*?)<\/nav>/)![1];
         expect([...nav.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map(match => match[1]))
-            .toEqual(['接入指南', '文档', '命令查询']);
+            .toEqual(['接入指南', '部署 MCP', '文档', '命令查询']);
+        expect(nav).toContain(page === home ? 'href="#deploy"' : 'href="../index.html#deploy"');
     }
     for (const page of [home, docs, explorer]) {
         expect(page.match(/<button\b[^>]*\btheme-toggle\b/g)).toHaveLength(1);

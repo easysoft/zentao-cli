@@ -34,7 +34,9 @@ bun run preview
 
 本地接入先在运行 Agent 的电脑上全局安装 ZenTao CLI，或将离线版所在目录加入 `PATH`。登录禅道后用 `zentao product list` 验证连接。本地 MCP 通过 `zentao mcp` 复用本机登录，切换账号后应重连服务。操作权限来自禅道账号。公司已部署远程 MCP 服务的用户可以从指南标题旁的链接直接打开用户接入文档。
 
-[`src/agent-guides.ts`](./src/agent-guides.ts) 维护客户端名称、Skill 命令与目录、MCP 配置、验证步骤和官方文档链接。[`guide-renderer.ts`](./guide-renderer.ts) 在 Vite 开发和构建时生成桌面标签、移动选项与对应面板。公共的安装命令和演示内容在 `index.html` 中维护。禁用 JavaScript 时仍可阅读静态指南。
+管理员在首页「部署 MCP」中安装服务端 CLI、启动并检查服务，再通过 HTTPS 向团队提供接入页。服务器无需登录。完整配置见[部署指南](../docs/mcp-server.md)。
+
+[`src/agent-guides.ts`](./src/agent-guides.ts) 维护客户端名称、Skill 命令与目录、MCP 配置、验证步骤和官方文档链接。[`guide-renderer.ts`](./guide-renderer.ts) 在 Vite 开发和构建时生成桌面标签、移动选项与对应面板。个人安装与服务器部署共用安装命令和离线下载清单，分别记录安装方式。禁用 JavaScript 时仍可阅读静态指南。
 
 [`src/main.ts`](./src/main.ts) 负责场景联动、接入切换、深链接和复制。复制的指南链接只包含当前选择，命令按单行复制，配置和表单字段保留缩进与换行。[`src/wave.ts`](./src/wave.ts) 按需绘制首屏点阵波形，空闲时由 CSS 控制画布往返平移。
 
@@ -46,6 +48,8 @@ bun run preview
 | `./?agent=workbuddy&method=mcp#agents` | WorkBuddy 自定义连接器的本地 MCP 配置 |
 | `./?install=npx#start` | 在终端用 npx 试用 CLI |
 | `./?install=standalone#start` | 按系统和架构下载离线版及 SHA256 校验文件 |
+| `./#deploy` | 管理员部署 MCP Server 的快捷指南 |
+| `./?deploy=standalone#deploy` | 下载服务器离线版并查看启动与健康检查命令 |
 | `./#features` | CLI 输出示例和常用模块 |
 | `./docs/command-explorer.html#action-my-tasks` | 直接查看我的任务命令及参数 |
 

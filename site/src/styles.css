@@ -763,35 +763,35 @@ pre {
   background: var(--highlight);
   color: var(--on-highlight);
 }
-#runtime {
+.runtime {
   color: var(--muted);
   font-size: 13px;
 }
-#panel-standalone {
+.standalone-downloads {
   margin-bottom: 12px;
 }
-#panel-standalone dl {
+.standalone-downloads dl {
   display: grid;
   grid-template-columns: max-content 1fr;
   align-items: baseline;
   column-gap: clamp(18px, 4vw, 48px);
   margin: 0;
 }
-#panel-standalone dt {
+.standalone-downloads dt {
   font-weight: 600;
 }
-#panel-standalone small {
+.standalone-downloads small {
   color: var(--muted);
   font-weight: 400;
 }
-#panel-standalone dd,
+.standalone-downloads dd,
 .download-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 0 20px;
   margin: 0;
 }
-#panel-standalone a {
+.standalone-downloads a {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -799,7 +799,7 @@ pre {
   font-weight: 600;
   color: var(--accent);
 }
-#panel-standalone a:hover {
+.standalone-downloads a:hover {
   color: var(--accent-hover);
   text-decoration: underline;
 }
@@ -943,7 +943,7 @@ pre {
 }
 :root:not(.js-ready)
   .home
-  :is(.integration-layout, .integration-panel, .guide-method, #panel-standalone) {
+  :is(.integration-layout, .integration-panel, .guide-method, .standalone-downloads) {
   display: block !important;
 }
 :root:not(.js-ready) .step {
@@ -979,12 +979,13 @@ pre {
   padding-bottom: 52px;
 }
 
-/* CLI and FAQ */
+/* CLI, deployment and FAQ */
 .cli-section {
   background: color-mix(in srgb, var(--page), var(--accent) 4%);
   border-block: 1px solid var(--border);
 }
 .cli-layout,
+.deploy-section,
 .faq-section {
   display: grid;
   grid-template-columns: 38% minmax(0, 1fr);
@@ -994,7 +995,8 @@ pre {
 .cli-layout > :first-child {
   padding-top: 6px;
 }
-.cli-layout p {
+.cli-layout p,
+.deploy-intro p {
   font-size: 16px;
   color: var(--muted);
   margin-block: 12px 24px;
@@ -1053,6 +1055,28 @@ pre {
 }
 .full-json[open] summary {
   margin-bottom: 14px;
+}
+.deploy-section {
+  border-bottom: 1px solid var(--border);
+}
+.deploy-intro p {
+  max-width: 24em;
+  line-height: 1.75;
+  margin-bottom: 8px;
+}
+.deploy-section .guide-path {
+  margin-block: 10px;
+}
+.deploy-section .guide-note a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.deploy-section .guide-note a:hover {
+  text-decoration: underline;
+}
+.deploy-section .standalone-downloads {
+  margin-bottom: 0;
 }
 .faq-section {
   grid-template-columns: 30% minmax(0, 1fr);
@@ -1186,7 +1210,8 @@ pre {
   .step {
     padding-left: calc(var(--marker) + 14px);
   }
-  .cli-layout {
+  .cli-layout,
+  .deploy-section {
     grid-template-columns: 35% minmax(0, 1fr);
   }
 }
@@ -1367,6 +1392,7 @@ pre {
   }
   .integration-layout,
   .cli-layout,
+  .deploy-section,
   .faq-section {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
@@ -1448,10 +1474,10 @@ pre {
     min-width: 44px;
     padding-inline: clamp(6px, 2vw, 12px);
   }
-  #panel-standalone dd {
+  .standalone-downloads dd {
     column-gap: 14px;
   }
-  #panel-standalone a {
+  .standalone-downloads a {
     min-height: 40px;
   }
   .command-line {
@@ -1481,6 +1507,7 @@ pre {
     gap: 8px;
   }
   .faq-list summary,
+  .deploy-intro p,
   .cli-layout p {
     font-size: 15px;
   }
@@ -1575,6 +1602,19 @@ pre {
   }
   .step {
     padding-left: 32px;
+  }
+  /* Leave the full line available for server URLs on narrow phones. */
+  .deploy-section .step {
+    padding-left: 0;
+  }
+  .deploy-section .step-title {
+    padding-left: 32px;
+  }
+  .deploy-section .step::after {
+    display: none;
+  }
+  .deploy-section .command-line code {
+    font-size: clamp(12px, 3.75vw, 13px);
   }
   .step-heading button {
     gap: 8px;

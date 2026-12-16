@@ -111,8 +111,60 @@ function renderDownloads() {
   </div>`;
 }
 
-/** Keep installation and the example prompt shared by all clients. */
+// Share the installation commands and assets, but keep tab state and copy targets independent.
+function installer(scope: "personal" | "server") {
+  const server = scope === "server";
+  const prefix = server ? "deploy-" : "";
+  const methods = [
+    { id: "npm", label: "npm", command: "npm install -g zentao-cli" },
+    { id: "bun", label: "Bun", command: "bun install -g zentao-cli" },
+  ];
+  if (!server)
+    methods.push({
+      id: "npx",
+      label: "npx 试用",
+      command: "npx zentao-cli --version",
+    });
+
+  function tab(id: string, label: string) {
+    return `<button type="button" id="${prefix}tab-${id}" role="tab"
+      aria-selected="${id === "npm"}" aria-controls="${prefix}panel-${id}"
+      data-${prefix}install="${id}" tabindex="${id === "npm" ? 0 : -1}"${id === "npx" ? " hidden" : ""}>${label}</button>`;
+  }
+
+  const options = `<div class="install-options">
+    <div class="install-tabs" role="tablist" aria-label="${server ? "服务器安装方式" : "安装方式"}">
+      ${methods.map(({ id, label }) => tab(id, label)).join("\n")}
+      <!-- standalone:start -->${tab("standalone", "离线版")}<!-- standalone:end -->
+    </div>
+    <span id="${prefix}runtime" class="runtime">Node.js ≥ ${server ? "18.14.1" : "18"}</span>
+  </div>
+  <!-- standalone:start -->
+  <div id="${prefix}panel-standalone" class="standalone-downloads" role="tabpanel" aria-labelledby="${prefix}tab-standalone" hidden>
+    ${renderDownloads()}
+    <p class="guide-note">${server
+      ? "按服务器的系统和架构下载，拷贝到服务器解压。将 <code>zentao</code> 或 <code>zentao.exe</code> 所在目录加入服务账号的 <code>PATH</code>。"
+      : "解压后，将 <code>zentao</code>（Windows 为 <code>zentao.exe</code>）所在目录加入 <code>PATH</code>，重新打开终端。"
+    }</p>
+  </div>
+  <!-- standalone:end -->`;
+  const commands = methods
+    .map(({ id, label, command }) => {
+      const target = `${prefix}install-${id}`;
+      const action = id === "npx" ? label : `${label} 安装`;
+      return `<div id="${prefix}panel-${id}" class="command-line" role="tabpanel" aria-labelledby="${prefix}tab-${id}"${id === "npm" ? "" : " hidden"}>
+      <code id="${target}">${command}</code>
+      ${copyButton(target, `复制${server ? "服务器" : ""} ${action}命令`)}
+    </div>`;
+    })
+    .join("\n");
+  return { options, commands };
+}
+
+/** Render independent installers and the common client guide. */
 export function renderAgentGuides(html: string): string {
+  const personal = installer("personal");
+  const deployment = installer("server");
   const clients = [
     ...agentGuides.map((guide) => ({
       id: guide.id,
@@ -140,7 +192,10 @@ export function renderAgentGuides(html: string): string {
     )
     .join("\n");
   return html
-    .replace("<!-- standalone-downloads -->", renderDownloads)
+    .replace("<!-- install-options -->", personal.options)
+    .replace("<!-- install-commands -->", personal.commands)
+    .replace("<!-- deploy-options -->", deployment.options)
+    .replace("<!-- deploy-commands -->", deployment.commands)
     .replace(
       "<!-- agent-selector -->",
       () =>

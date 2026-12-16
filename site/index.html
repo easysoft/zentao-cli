@@ -59,6 +59,7 @@
         </a>
         <nav id="navigation" class="navigation" aria-label="主导航">
           <a href="#agents">接入指南</a>
+          <a href="#deploy">部署 MCP</a>
           <a href="%BASE_URL%docs/index.html">文档</a>
           <a href="%BASE_URL%docs/command-explorer.html">命令查询</a>
         </nav>
@@ -377,119 +378,9 @@
                   <span class="step-title">安装并登录 CLI</span
                   ><span data-icon="caret-down"></span>
                 </summary>
-                <div class="install-options">
-                  <div
-                    class="install-tabs"
-                    role="tablist"
-                    aria-label="安装方式"
-                  >
-                    <button
-                      id="tab-npm"
-                      role="tab"
-                      aria-selected="true"
-                      aria-controls="panel-npm"
-                      data-install="npm"
-                    >
-                      npm
-                    </button>
-                    <button
-                      id="tab-bun"
-                      role="tab"
-                      aria-selected="false"
-                      aria-controls="panel-bun"
-                      data-install="bun"
-                      tabindex="-1"
-                    >
-                      Bun
-                    </button>
-                    <button
-                      id="tab-npx"
-                      role="tab"
-                      aria-selected="false"
-                      aria-controls="panel-npx"
-                      data-install="npx"
-                      tabindex="-1"
-                      hidden
-                    >
-                      npx 试用
-                    </button>
-                    <!-- standalone:start -->
-                    <button
-                      id="tab-standalone"
-                      role="tab"
-                      aria-selected="false"
-                      aria-controls="panel-standalone"
-                      data-install="standalone"
-                      tabindex="-1"
-                    >
-                      离线版
-                    </button>
-                    <!-- standalone:end -->
-                  </div>
-                  <span id="runtime">Node.js ≥ 18</span>
-                </div>
-                <!-- standalone:start -->
-                <div
-                  id="panel-standalone"
-                  role="tabpanel"
-                  aria-labelledby="tab-standalone"
-                  hidden
-                >
-                  <!-- standalone-downloads -->
-                  <p class="guide-note">
-                    解压后，将 <code>zentao</code>（Windows 为 <code>zentao.exe</code>）所在目录加入
-                    <code>PATH</code>，重新打开终端。
-                  </p>
-                </div>
-                <!-- standalone:end -->
+                <!-- install-options -->
                 <div class="command-group">
-                  <div
-                    id="panel-npm"
-                    class="command-line"
-                    role="tabpanel"
-                    aria-labelledby="tab-npm"
-                  >
-                    <code id="install-npm">npm install -g zentao-cli</code>
-                    <button
-                      class="icon-button"
-                      data-copy-target="install-npm"
-                      aria-label="复制 npm 安装命令"
-                    >
-                      <span data-icon="copy"></span>
-                    </button>
-                  </div>
-                  <div
-                    id="panel-bun"
-                    class="command-line"
-                    role="tabpanel"
-                    aria-labelledby="tab-bun"
-                    hidden
-                  >
-                    <code id="install-bun">bun install -g zentao-cli</code>
-                    <button
-                      class="icon-button"
-                      data-copy-target="install-bun"
-                      aria-label="复制 Bun 安装命令"
-                    >
-                      <span data-icon="copy"></span>
-                    </button>
-                  </div>
-                  <div
-                    id="panel-npx"
-                    class="command-line"
-                    role="tabpanel"
-                    aria-labelledby="tab-npx"
-                    hidden
-                  >
-                    <code id="install-npx">npx zentao-cli --version</code>
-                    <button
-                      class="icon-button"
-                      data-copy-target="install-npx"
-                      aria-label="复制 npx 试用命令"
-                    >
-                      <span data-icon="copy"></span>
-                    </button>
-                  </div>
+                  <!-- install-commands -->
                   <div class="command-line">
                     <code id="login-command" data-cli-command
                       >zentao login</code
@@ -698,6 +589,80 @@
               </details>
             </div>
           </div>
+        </div>
+      </section>
+      <section
+        id="deploy"
+        class="section container deploy-section"
+        aria-labelledby="deploy-title"
+      >
+        <div class="deploy-intro">
+          <h2 id="deploy-title">部署 MCP Server</h2>
+          <p>
+            管理员在一台能访问禅道的服务器上部署。团队成员用自己的禅道 Token
+            接入，无需在个人电脑上安装 CLI。
+          </p>
+          <a class="inline-link" href="%BASE_URL%docs/mcp-server.html"
+            >完整部署指南 <span data-icon="arrow-up-right"></span
+          ></a>
+        </div>
+        <div class="guide-steps">
+          <section class="step">
+            <h3 class="step-title">在服务器上安装 CLI</h3>
+            <!-- deploy-options -->
+            <!-- deploy-commands -->
+          </section>
+          <section class="step">
+            <h3 class="step-title">启动服务</h3>
+            <p class="guide-path">
+              将示例地址换成你的禅道站点地址。服务器无需登录或配置共享 Token。
+            </p>
+            <div class="command-line">
+              <code id="deploy-start"
+                >zentao mcp-server https://zentao.example.com</code
+              >
+              <button
+                class="icon-button"
+                data-copy-target="deploy-start"
+                aria-label="复制 MCP 服务启动命令"
+              >
+                <span data-icon="copy"></span>
+              </button>
+            </div>
+            <p class="guide-path">
+              在服务器上另开终端，运行以下命令。返回
+              <code>{"status":"ok"}</code> 表示进程已启动。
+            </p>
+            <div class="command-line">
+              <code id="deploy-health">curl http://127.0.0.1:9090/healthz</code>
+              <button
+                class="icon-button"
+                data-copy-target="deploy-health"
+                aria-label="复制健康检查命令"
+              >
+                <span data-icon="copy"></span>
+              </button>
+            </div>
+          </section>
+          <section class="step">
+            <h3 class="step-title">让团队接入</h3>
+            <p class="guide-note">
+              配置<a href="%BASE_URL%docs/mcp-server.html#2-配置常驻运行"
+                >常驻运行</a
+              >和<a
+                href="%BASE_URL%docs/mcp-server.html#3-配置-https-反向代理"
+                >HTTPS 反向代理</a
+              >，转发 <code>/mcp</code>、<code>/start</code> 和
+              <code>/start/token</code>。<a
+                href="%BASE_URL%docs/mcp-server.html#4-验证并发布"
+                >验证通过</a
+              >后，将接入页地址（如
+              <code>https://mcp.example.com/start</code>）发给团队。
+            </p>
+            <a class="inline-link" href="%BASE_URL%docs/mcp-user-guide.html"
+              >用户接入指南 <span data-icon="arrow-up-right"></span
+            ></a>
+          </section>
         </div>
       </section>
       <section

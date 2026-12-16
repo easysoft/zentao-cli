@@ -161,6 +161,9 @@ export function rewriteDocumentationLink(
   const parts = href.match(/^([^?#]*)(\?[^#]*)?(#.*)?$/);
   if (!parts) return href;
   const [, rawPath, query = "", hash = ""] = parts;
+  // Keep homepage shortcuts on the current site, including subdirectory deployments.
+  if (rawPath === "https://zentao-cli.catou.se/" && hash)
+    return `../index.html${query}${hash}`;
   let repositoryPath: string;
   try {
     if (/^(?:[a-z][a-z\d+.-]*:)?\/\//i.test(rawPath)) {

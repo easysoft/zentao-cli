@@ -27,13 +27,21 @@ function selectTab(tab: HTMLButtonElement) {
     });
 }
 
-function setInstall(tab: HTMLButtonElement) {
+function showInstaller(tab: HTMLButtonElement) {
   selectTab(tab);
-  const method = tab.dataset.install;
-  const runtime = document.getElementById("runtime")!;
+  const method = tab.dataset.deployInstall ?? tab.dataset.install;
+  const runtime = tab
+    .closest(".install-options")!
+    .querySelector<HTMLElement>(".runtime")!;
+  runtime.dataset.node ??= runtime.textContent!;
   runtime.hidden = method === "bun";
   runtime.textContent =
-    method === "standalone" ? "无需安装 Node.js 或 Bun" : "Node.js ≥ 18";
+    method === "standalone" ? "无需安装 Node.js 或 Bun" : runtime.dataset.node;
+}
+
+function setInstall(tab: HTMLButtonElement) {
+  showInstaller(tab);
+  const method = tab.dataset.install;
   install.querySelector(".step-title")!.textContent =
     method === "npx" ? "试用并登录 CLI" : "安装并登录 CLI";
   installNote.textContent =
@@ -128,9 +136,15 @@ function setGuide(tab: HTMLButtonElement, useMcp = false) {
 }
 
 // Only copy the current guide's settings, never unrelated location parameters.
-function guideUrl() {
+function guideUrl(deploy = false) {
   const url = new URL(location.href);
   url.search = "";
+  if (deploy) {
+    url.hash = "deploy";
+    const method = selected("deploy-install").dataset.deployInstall!;
+    if (method !== "npm") url.searchParams.set("deploy", method);
+    return url;
+  }
   if (picker.value === "cli") {
     url.hash = "start";
   } else {
@@ -151,15 +165,15 @@ function guideUrl() {
   return url;
 }
 
-function updateAddress(guide = true) {
+function updateAddress(section: "guide" | "deploy" | "demo" = "guide") {
   if (location.protocol === "file:") return;
   const url = new URL(location.href);
-  const settings = guideUrl();
-  if (guide) url.hash = settings.hash;
-  for (const key of ["agent", "method", "demo", "install"]) {
+  const settings = guideUrl(section === "deploy");
+  if (section !== "demo") url.hash = settings.hash;
+  for (const key of ["agent", "method", "demo", "install", "deploy"])
     url.searchParams.delete(key);
-    const value = settings.searchParams.get(key);
-    if (value && (guide || key !== "agent" || value !== "claude-code"))
+  for (const [key, value] of settings.searchParams) {
+    if (section !== "demo" || key !== "agent" || value !== "claude-code")
       url.searchParams.set(key, value);
   }
   history.replaceState(history.state, "", url);
@@ -167,6 +181,13 @@ function updateAddress(guide = true) {
 
 function applyRoute(initial: boolean) {
   const query = new URLSearchParams(location.search);
+  if (location.hash === "#deploy") {
+    const method = Array.from(
+      document.querySelectorAll<HTMLButtonElement>("[data-deploy-install]"),
+    ).find((tab) => tab.dataset.deployInstall === query.get("deploy"));
+    if (method) showInstaller(method);
+    if (!initial) return updateAddress("deploy");
+  }
   if (initial) {
     const demo = Array.from(
       document.querySelectorAll<HTMLButtonElement>("[data-demo]"),
@@ -187,10 +208,12 @@ function applyRoute(initial: boolean) {
       (tab) =>
         tab.dataset.guide !== "cli" && tab.dataset.guide === query.get("agent"),
     );
-    setGuide(
-      agent ?? document.querySelector<HTMLButtonElement>("[data-guide]")!,
-      query.get("method") === "mcp",
-    );
+    // Returning from the server guide should keep the chosen client and method.
+    if (initial || agent || picker.value === "cli")
+      setGuide(
+        agent ?? document.querySelector<HTMLButtonElement>("[data-guide]")!,
+        query.get("method") === "mcp",
+      );
   } else {
     return;
   }
@@ -198,6 +221,7 @@ function applyRoute(initial: boolean) {
     document.querySelectorAll<HTMLButtonElement>("[data-install]"),
   ).find((tab) => !tab.hidden && tab.dataset.install === query.get("install"));
   if (method) setInstall(method);
+  if (!initial) updateAddress();
 }
 
 function activate(tab: HTMLButtonElement) {
@@ -207,10 +231,14 @@ function activate(tab: HTMLButtonElement) {
     updateAddress();
   } else if (tab.dataset.demo) {
     setDemo(tab);
-    if (picker.value !== "cli") updateAddress(false);
+    if (picker.value !== "cli" && location.hash !== "#deploy")
+      updateAddress("demo");
   } else if (tab.dataset.install) {
     setInstall(tab);
     updateAddress();
+  } else if (tab.dataset.deployInstall) {
+    showInstaller(tab);
+    updateAddress("deploy");
   } else if (tab.dataset.format) {
     selectTab(tab);
     const output = document.getElementById("output-command")!;

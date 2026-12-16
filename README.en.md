@@ -218,12 +218,18 @@ For the generated configuration format and all startup options, see [MCP service
 
 `zentao mcp-server` is designed for a shared deployment managed by a company administrator. Users need only the service URL and their own ZenTao tokens, without installing zentao-cli. ZenTao handles requests according to each account's permissions.
 
+<!-- standalone:start -->
+
+Start with the [MCP deployment quickstart](https://zentao-cli.catou.se/#deploy). For servers without internet access, [download the standalone CLI](https://zentao-cli.catou.se/?deploy=standalone#deploy) on a connected computer, then transfer the archive to the server and extract it.
+
+<!-- standalone:end -->
+
 ```bash
 # On the server, start the service with a fixed ZenTao site URL
 zentao mcp-server https://zentao.example.com
 ```
 
-After startup, open `http://127.0.0.1:9090/start`. Users can obtain their personal tokens on this page and copy the connection instructions for an agent to help with setup. Administrators must expose both `/start` and `/mcp` through an HTTPS reverse proxy.
+After startup, open `http://127.0.0.1:9090/start` on the server. Expose `/start`, `/start/token`, and `/mcp` through an HTTPS reverse proxy. Share the HTTPS URL for `/start` so users can obtain their own tokens and setup instructions.
 
 * For administrators: [ZenTao MCP deployment guide](docs/mcp-server.md)
 * For users: [Connect an agent to the ZenTao MCP service](docs/mcp-user-guide.md)

@@ -218,12 +218,18 @@ zentao mcp --split-tools --modules product,story,task,bug
 
 `zentao mcp-server` 适合由公司管理员统一部署。用户只需服务地址和自己的禅道 Token，无需安装 zentao-cli；禅道按各自账号的权限处理请求。
 
+<!-- standalone:start -->
+
+管理员可从[部署 MCP 快捷指南](https://zentao-cli.catou.se/#deploy)开始。服务器不能访问外网时，可在联网电脑上[下载服务器离线版](https://zentao-cli.catou.se/?deploy=standalone#deploy)，拷贝到服务器解压。
+
+<!-- standalone:end -->
+
 ```bash
 # 管理员在服务器上启动服务，固定连接一个禅道站点
 zentao mcp-server https://zentao.example.com
 ```
 
-启动后打开 `http://127.0.0.1:9090/start`，用户可在页面上获取个人 Token，并复制接入说明让 Agent 协助配置。管理员需通过 HTTPS 反向代理同时提供 `/start` 和 `/mcp`。
+启动后可在服务器上打开 `http://127.0.0.1:9090/start`。管理员通过 HTTPS 反向代理提供 `/start`、`/start/token` 和 `/mcp`，再将 `/start` 的 HTTPS 地址发给用户，供他们获取个人 Token 和接入说明。
 
 * 管理员部署：[禅道 MCP 服务部署指南](docs/mcp-server.md)
 * 用户接入：[在 Agent 中接入禅道 MCP 服务](docs/mcp-user-guide.md)

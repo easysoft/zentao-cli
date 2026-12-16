@@ -30,8 +30,10 @@ try {
         const output = join(directory, brand);
         assert.equal(readFileSync(join(output, 'brand/logo.svg'), 'utf8'), readFileSync(join(directory, brand + '.svg'), 'utf8'));
         assert.ok(readFileSync(join(output, 'docs/index.html'), 'utf8').includes(brand + ' product list'));
-        for (const file of ['index.html', 'docs/index.html', 'docs/overview.en.html', 'docs/development.html']) {
-            assert.doesNotMatch(readFileSync(join(output, file), 'utf8'), /tab-standalone|panel-standalone|install=standalone|releases\/latest\/download|zentao-cli\.catou\.se/);
+        assert.ok(readFileSync(join(output, 'index.html'), 'utf8').includes(brand + ' mcp-server https://'));
+        for (const file of ['index.html', 'docs/index.html', 'docs/overview.en.html', 'docs/development.html',
+            'docs/mcp-server.html', 'docs/mcp-server-standalone.html']) {
+            assert.doesNotMatch(readFileSync(join(output, file), 'utf8'), /tab-standalone|panel-standalone|(?:install|deploy)=standalone|releases\/latest\/download|zentao-cli\.catou\.se/);
         }
     }
     writeFileSync(join(directory, 'invalid.json'), '{}');
