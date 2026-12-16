@@ -1,12 +1,7 @@
 import { join } from 'node:path';
+import { ALL_MAINSTREAM_TARGETS } from './standalone-assets.js';
 
-export const ALL_MAINSTREAM_TARGETS = [
-    'darwin-x64',
-    'darwin-arm64',
-    'linux-x64',
-    'linux-arm64',
-    'windows-x64',
-] as const;
+export { ALL_MAINSTREAM_TARGETS };
 
 const TARGET_ALIASES = {
     'darwin-x64': 'bun-darwin-x64',

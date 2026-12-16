@@ -1,4 +1,10 @@
 import { readFileSync } from "node:fs";
+import {
+  archiveName,
+  CHECKSUMS,
+  REPOSITORY,
+  type StandaloneTarget,
+} from "../scripts/standalone-assets.js";
 import { agentGuides, type AgentGuide } from "./src/agent-guides.js";
 
 function escapeHtml(value: string): string {
@@ -89,6 +95,22 @@ function renderPanel(guide: AgentGuide, isSelected: boolean): string {
   </section>`;
 }
 
+function renderDownloads() {
+  const releases = `https://github.com/${REPOSITORY}/releases`;
+  const latest = `${releases}/latest/download`;
+  const link = (target: StandaloneTarget, name: string, label: string) =>
+    `<a href="${latest}/${archiveName(target)}" aria-label="下载 ${name} ${label}">${label}</a>`;
+  return `<dl>
+    <dt>Windows</dt><dd>${link("windows-x64", "Windows", "x64")}</dd>
+    <dt>macOS</dt><dd>${link("darwin-arm64", "macOS", "Apple Silicon")}${link("darwin-x64", "macOS", "Intel")}</dd>
+    <dt>Linux <small>glibc</small></dt><dd>${link("linux-x64", "Linux", "x64")}${link("linux-arm64", "Linux", "ARM64")}</dd>
+  </dl>
+  <div class="download-meta">
+    <a href="${latest}/${CHECKSUMS}">SHA256 校验文件</a>
+    <a href="${releases}">历史版本 <span data-icon="arrow-up-right"></span></a>
+  </div>`;
+}
+
 /** Keep installation and the example prompt shared by all clients. */
 export function renderAgentGuides(html: string): string {
   const clients = [
@@ -118,6 +140,7 @@ export function renderAgentGuides(html: string): string {
     )
     .join("\n");
   return html
+    .replace("<!-- standalone-downloads -->", renderDownloads)
     .replace(
       "<!-- agent-selector -->",
       () =>

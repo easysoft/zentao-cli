@@ -32,7 +32,7 @@ bun run preview
 - WorkBuddy 默认展示「禅道MCP」连接器的表单登录步骤，无需安装 CLI。也可切换到自定义连接器，复用本机的 CLI 登录。详见 [WorkBuddy 接入说明](../docs/use-zentao-in-agents.md#workbuddy)。
 - Claude Desktop、Cherry Studio、Windsurf / Cascade、Cline、TRAE：直接显示 MCP 方法。
 
-本地接入先在运行 Agent 的电脑上全局安装 ZenTao CLI、登录禅道，并用 `zentao product list` 验证连接。本地 MCP 通过 `zentao mcp` 复用本机登录，切换账号后应重连服务。操作权限来自禅道账号。公司已部署远程 MCP 服务的用户可以从指南标题旁的链接直接打开用户接入文档。
+本地接入先在运行 Agent 的电脑上全局安装 ZenTao CLI，或将离线版所在目录加入 `PATH`。登录禅道后用 `zentao product list` 验证连接。本地 MCP 通过 `zentao mcp` 复用本机登录，切换账号后应重连服务。操作权限来自禅道账号。公司已部署远程 MCP 服务的用户可以从指南标题旁的链接直接打开用户接入文档。
 
 [`src/agent-guides.ts`](./src/agent-guides.ts) 维护客户端名称、Skill 命令与目录、MCP 配置、验证步骤和官方文档链接。[`guide-renderer.ts`](./guide-renderer.ts) 在 Vite 开发和构建时生成桌面标签、移动选项与对应面板。公共的安装命令和演示内容在 `index.html` 中维护。禁用 JavaScript 时仍可阅读静态指南。
 
@@ -45,6 +45,7 @@ bun run preview
 | `./?agent=workbuddy#agents` | WorkBuddy 的「禅道MCP」连接器及账号验证 |
 | `./?agent=workbuddy&method=mcp#agents` | WorkBuddy 自定义连接器的本地 MCP 配置 |
 | `./?install=npx#start` | 在终端用 npx 试用 CLI |
+| `./?install=standalone#start` | 按系统和架构下载离线版及 SHA256 校验文件 |
 | `./#features` | CLI 输出示例和常用模块 |
 | `./docs/command-explorer.html#action-my-tasks` | 直接查看我的任务命令及参数 |
 
@@ -69,7 +70,7 @@ bun run preview
 BASE_PATH=/zentao-cli/ bun run build
 ```
 
-当前未配置正式域名，因此未添加 canonical URL。确认部署地址后，可再配置站点的正式 URL 和分享元数据。
+[官网](https://zentao-cli.catou.se/)由 Cloudflare Pages 部署。离线版由上游仓库的 GitHub Releases 托管，首页在构建时使用 [共享文件名](../scripts/standalone-assets.ts) 生成最新正式版直链。发布步骤见[开发指引](../docs/development.md#发布离线版)。自定义品牌构建省略离线版入口。
 
 ## 品牌与资源
 

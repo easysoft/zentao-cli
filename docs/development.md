@@ -65,6 +65,24 @@ bun run build:workbuddy
 
 WorkBuddy 用户可查看[接入说明](use-zentao-in-agents.md#workbuddy)。原生凭证表单、本地预览与发布前校验见[连接器说明](../connectors/workbuddy/README.md)。
 
+<!-- standalone:start -->
+### 发布离线版
+
+在 macOS 或 Linux 上准备 Git、Bun、`file`、`tar`、`gzip`、`zip` 和 `unzip`。发布时还需用 GitHub CLI 登录具有仓库发布权限的账号。将示例中的标签替换为已推送的正式版本。
+
+```bash
+# 仅构建并校验
+bun run release:standalone -- v0.5.3
+
+# 构建、校验并发布到 GitHub Releases
+bun run release:standalone -- v0.5.3 --publish
+```
+
+命令核对本地和远端标签，从对应提交导出干净源码，按锁文件安装依赖。五个压缩包及 `SHA256SUMS` 输出到 `release/standalone/v0.5.3/`。逐包检查解压内容、架构和权限，并在本机平台运行版本、帮助与技能导出测试。
+
+发布时先上传至草稿，校验所有文件后公开。中断后使用相同环境重跑可补传缺失文件。草稿文件有差异时先核对，已公开版本不会被覆盖。官网直链依赖固定文件名，发布后应核验[离线版下载入口](https://zentao-cli.catou.se/?install=standalone#start)。
+
+<!-- standalone:end -->
 ## 更多技术文档
 
 完整的用户命令参考提供 [Markdown 版本](./command-reference.md) 和 [可搜索的 HTML 版本](./command-reference.html)。HTML 是单文件页面，可直接用浏览器打开，无需启动服务。更新命令或升级 `zentao-api` 后，运行以下命令同时同步两种格式，并检查文档是否过期：

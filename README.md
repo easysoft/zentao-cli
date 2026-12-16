@@ -18,7 +18,7 @@
 
 ## 环境要求
 
-* Node.js 18 或更高版本
+* 通过 npm 或 npx 运行时需要 Node.js 18 或更高版本
 * 禅道开源版 22.0、企业版 biz13.0、旗舰版 max8.0 或 IPD 版 ipd5.0 及以上
 
 CLI 帮助、自动补全和 MCP 工具列表会按所选禅道站点的版本显示可用操作。执行时仍会检查接口的最低版本要求。详见 [API 覆盖与版本兼容](docs/cli-usage.md#api-覆盖与版本兼容)。
@@ -27,6 +27,18 @@ CLI 帮助、自动补全和 MCP 工具列表会按所选禅道站点的版本�
 
 以下示例适用于 0.4.4 及以上版本；0.4.3 及更早版本请以本机 `--help` 为准。
 
+<!-- standalone:start -->
+### 离线版
+
+[按平台下载离线版](https://zentao-cli.catou.se/?install=standalone#start)，支持 Windows x64、macOS（Apple Silicon 和 Intel）及 Linux glibc（x64 和 ARM64）。可以把压缩包拷贝到内网电脑上解压，无需安装 Node.js、Bun 或 npm。[历史版本和 SHA256SUMS 校验文件](https://github.com/easysoft/zentao-cli/releases)。
+
+在解压目录运行 `./zentao --version`（Windows PowerShell 用 `.\zentao.exe --version`）。将该目录加入 `PATH`，重新打开终端后即可执行 `zentao login` 和 `zentao product list`。登录和查询需要能访问禅道站点，查看帮助、安装和导出内置技能可以断网操作。
+
+升级时下载新包，替换原可执行文件。`zentao self update` 适用于通过包管理器安装的版本。
+
+### 使用包管理器
+
+<!-- standalone:end -->
 ```bash
 # 全局安装
 npm install -g zentao-cli

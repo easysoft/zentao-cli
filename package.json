@@ -29,6 +29,7 @@
     "build:workbuddy": "bun run scripts/build-workbuddy.ts",
     "build:sf": "bun run scripts/build.ts --compile --minify",
     "build:sf:all": "bun run scripts/build.ts --compile --minify --targets=all",
+    "release:standalone": "bun run scripts/release-standalone.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "coverage": "bun test --coverage",

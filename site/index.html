@@ -413,9 +413,35 @@
                     >
                       npx 试用
                     </button>
+                    <!-- standalone:start -->
+                    <button
+                      id="tab-standalone"
+                      role="tab"
+                      aria-selected="false"
+                      aria-controls="panel-standalone"
+                      data-install="standalone"
+                      tabindex="-1"
+                    >
+                      离线版
+                    </button>
+                    <!-- standalone:end -->
                   </div>
                   <span id="runtime">Node.js ≥ 18</span>
                 </div>
+                <!-- standalone:start -->
+                <div
+                  id="panel-standalone"
+                  role="tabpanel"
+                  aria-labelledby="tab-standalone"
+                  hidden
+                >
+                  <!-- standalone-downloads -->
+                  <p class="guide-note">
+                    解压后，将 <code>zentao</code>（Windows 为 <code>zentao.exe</code>）所在目录加入
+                    <code>PATH</code>，重新打开终端。
+                  </p>
+                </div>
+                <!-- standalone:end -->
                 <div class="command-group">
                   <div
                     id="panel-npm"
@@ -522,9 +548,11 @@
                   <a href="%BASE_URL%docs/cli-usage.html"
                     >CLI 使用文档 <span data-icon="arrow-up-right"></span
                   ></a>
-                  <a href="https://github.com/easysoft/zentao-cli/releases"
-                    >下载独立可执行文件 <span data-icon="arrow-up-right"></span
+                  <!-- standalone:start -->
+                  <a href="?install=standalone#start"
+                    >下载离线版 <span data-icon="arrow-right"></span
                   ></a>
+                  <!-- standalone:end -->
                 </div>
               </section>
               <section class="step" id="try">
@@ -681,12 +709,11 @@
           <details>
             <summary>需要什么运行环境？<span data-icon="plus"></span></summary>
             <p>
-              npm 和 npx 需要 Node.js 18 或更高版本。也可以用 Bun<span
-                data-repository-only
-                >，或从<a href="https://github.com/easysoft/zentao-cli/releases"
-                  >发布页下载独立可执行文件</a
-                ></span
-              >。查询数据需要可访问的禅道站点和相应账号权限。
+              npm 和 npx 需要 Node.js 18 或更高版本。也可以用 Bun 安装。
+              <!-- standalone:start -->
+              <a href="?install=standalone#start">离线版</a>自带运行环境，解压即可使用。查看帮助、安装和导出内置技能可以断网操作。
+              <!-- standalone:end -->
+              查询数据需要可访问的禅道站点和相应账号权限。
             </p>
           </details>
           <details>
@@ -713,7 +740,7 @@
             <p>
               在 Agent 所在电脑运行
               <code>zentao --version</code
-              >，确认已全局安装。若桌面客户端没有读取终端的 PATH，可以将 MCP
+              >，确认能找到命令。若桌面客户端没有读取终端的 PATH，可以将 MCP
               配置中的
               <code>command</code> 改成可执行文件的绝对路径，再重启客户端。
             </p>

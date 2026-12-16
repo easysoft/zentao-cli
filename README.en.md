@@ -18,7 +18,7 @@ A command-line tool for ZenTao that lets you access and manage ZenTao data from 
 
 ## Requirements
 
-* Node.js 18 or later
+* Node.js 18 or later when using npm or npx
 * ZenTao Open Source `22.0`, Biz `biz13.0`, Max `max8.0`, or IPD `ipd5.0` or later
 
 Some operations require a newer ZenTao version. The CLI checks compatibility and reports any requirements before sending a request. See [API coverage and version compatibility](docs/cli-usage.md#api-覆盖与版本兼容).
@@ -27,6 +27,18 @@ Some operations require a newer ZenTao version. The CLI checks compatibility and
 
 The examples below apply to version 0.4.4 and later. For version 0.4.3 or earlier, follow the local `--help` output.
 
+<!-- standalone:start -->
+### Standalone download
+
+[Download a standalone build](https://zentao-cli.catou.se/?install=standalone#start) for Windows x64, macOS (Apple Silicon or Intel), or Linux with glibc (x64 or ARM64). Copy the archive to the target computer and extract it. Node.js, Bun, and npm are optional. Each [GitHub release](https://github.com/easysoft/zentao-cli/releases) includes a `SHA256SUMS` file.
+
+From the extracted directory, run `./zentao --version` or `.\zentao.exe --version` in Windows PowerShell. Add that directory to your `PATH`, open a new terminal, then run `zentao login` and `zentao product list`. Signing in and querying data require access to your ZenTao server. Help and built-in skill installation and export work offline.
+
+To upgrade, download the new archive and replace the executable. Use `zentao self update` only for package manager installations.
+
+### Package managers
+
+<!-- standalone:end -->
 ```bash
 # Install globally
 npm install -g zentao-cli

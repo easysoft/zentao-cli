@@ -767,6 +767,50 @@ pre {
   color: var(--muted);
   font-size: 13px;
 }
+#panel-standalone {
+  margin-bottom: 12px;
+}
+#panel-standalone dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: baseline;
+  column-gap: clamp(18px, 4vw, 48px);
+  margin: 0;
+}
+#panel-standalone dt {
+  font-weight: 600;
+}
+#panel-standalone small {
+  color: var(--muted);
+  font-weight: 400;
+}
+#panel-standalone dd,
+.download-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin: 0;
+}
+#panel-standalone a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 36px;
+  font-weight: 600;
+  color: var(--accent);
+}
+#panel-standalone a:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+.download-meta {
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.guide:has(#panel-standalone:not([hidden])) #client-docs a[href="?install=standalone#start"] {
+  display: none;
+}
 .command-group,
 .command-line {
   background: var(--surface-soft);
@@ -813,7 +857,7 @@ pre {
   background: transparent;
   border-radius: 0;
 }
-.command-group .command-line + .command-line:not([role]) {
+.command-group .command-line:not([hidden]) ~ .command-line:not([role]) {
   border-top: 1px solid var(--border);
 }
 .guide-note,
@@ -899,7 +943,7 @@ pre {
 }
 :root:not(.js-ready)
   .home
-  :is(.integration-layout, .integration-panel, .guide-method) {
+  :is(.integration-layout, .integration-panel, .guide-method, #panel-standalone) {
   display: block !important;
 }
 :root:not(.js-ready) .step {
@@ -1401,7 +1445,14 @@ pre {
   }
   .install-tabs button {
     min-height: 36px;
-    min-width: 56px;
+    min-width: 44px;
+    padding-inline: clamp(6px, 2vw, 12px);
+  }
+  #panel-standalone dd {
+    column-gap: 14px;
+  }
+  #panel-standalone a {
+    min-height: 40px;
   }
   .command-line {
     padding-inline: 12px 4px;

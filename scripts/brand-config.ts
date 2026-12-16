@@ -52,6 +52,8 @@ export function prepareOutput(directory: string): void {
 /** Product documentation only: callers never pass runtime user/API data here. */
 export function brandDocument(text: string, brand?: ResolvedBrand, file = 'README.md'): string {
     if (!brand) return text;
+    // A custom repository does not imply that upstream release assets exist there.
+    text = text.replace(/<!-- standalone:start -->[\s\S]*?<!-- standalone:end -->/g, '');
     if (!brand.repository) {
         text = text.replace(/<!-- repository-only:start -->[\s\S]*?<!-- repository-only:end -->/g, '');
         text = text.replace(/<span\b[^>]*data-repository-only[^>]*>[\s\S]*?<\/span\s*>/g, '');

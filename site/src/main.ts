@@ -30,15 +30,20 @@ function selectTab(tab: HTMLButtonElement) {
 function setInstall(tab: HTMLButtonElement) {
   selectTab(tab);
   const method = tab.dataset.install;
-  document.getElementById("runtime")!.hidden = method === "bun";
+  const runtime = document.getElementById("runtime")!;
+  runtime.hidden = method === "bun";
+  runtime.textContent =
+    method === "standalone" ? "无需安装 Node.js 或 Bun" : "Node.js ≥ 18";
   install.querySelector(".step-title")!.textContent =
     method === "npx" ? "试用并登录 CLI" : "安装并登录 CLI";
   installNote.textContent =
     method === "npx"
-      ? "仅临时运行 CLI。接入本地 Agent 时请使用 npm 或 Bun 全局安装。"
-      : picker.value === "cli"
-        ? "在终端依次运行。浏览器登录后，查询产品列表验证连接。"
-        : agentNote;
+      ? "仅临时运行 CLI。接入本地 Agent 时，请确保能从 PATH 找到 zentao 命令。"
+      : method === "standalone"
+        ? "登录和查询需要能访问你的禅道站点。升级时下载新包，替换可执行文件即可。"
+        : picker.value === "cli"
+          ? "在终端依次运行。浏览器登录后，查询产品列表验证连接。"
+          : agentNote;
   const executable = method === "npx" ? "npx zentao-cli" : "zentao";
   for (const command of document.querySelectorAll<HTMLElement>(
     "[data-cli-command]",

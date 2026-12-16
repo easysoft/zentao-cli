@@ -6,9 +6,24 @@ import { readCommandReference, renderCommandExplorer } from '../site/command-exp
 import { renderAgentGuides } from '../site/guide-renderer.js';
 import { agentGuides } from '../site/src/agent-guides.js';
 import { createDocumentSearch } from '../site/src/search.js';
+import { ALL_MAINSTREAM_TARGETS, archiveName, CHECKSUMS } from '../scripts/standalone-assets.js';
+import { brandDocument } from '../scripts/brand-config.js';
 
 const home = renderAgentGuides(readFileSync('site/index.html', 'utf8'));
 const reference = readFileSync('docs/command-reference.html', 'utf8');
+
+test('the standalone tab links every release asset directly and is omitted for custom brands', () => {
+    const links = [...home.matchAll(/href="https:\/\/github\.com\/easysoft\/zentao-cli\/releases\/latest\/download\/([^"]+)"/g)];
+    expect(links.map(match => match[1]).sort()).toEqual([...ALL_MAINSTREAM_TARGETS.map(archiveName), CHECKSUMS].sort());
+    expect(home).toContain('data-install="standalone"');
+    expect(home.match(/href="\?install=standalone#start"/g)).toHaveLength(2);
+    const brand = { displayName: 'Example', commandName: 'example', packageName: 'example-cli',
+        homepage: 'https://example.com/', repository: 'https://github.com/example/cli' };
+    const branded = brandDocument(home, brand);
+    expect(branded).not.toMatch(/tab-standalone|panel-standalone|install=standalone|releases\/latest\/download/);
+    expect(branded).toContain('data-install="npm"');
+    expect(branded).toContain(brand.repository);
+});
 
 test('site headers share one theme button and keep documentation next to the setup guide', () => {
     const docs = readFileSync('site/docs-template.html', 'utf8');
