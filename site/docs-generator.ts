@@ -343,6 +343,11 @@ export function renderMarkdownDocumentation(
   md.renderer.rules.html_inline = (items, index) =>
     preserveRawHtml(items[index].content);
   md.renderer.rules.html_block = md.renderer.rules.html_inline;
+  md.renderer.rules.heading_open = (items, index, options, _env, renderer) => {
+    const marker =
+      items[index].tag === "h1" ? '<span data-icon="terminal"></span>' : "";
+    return renderer.renderToken(items, index, options) + marker;
+  };
   md.renderer.rules.heading_close = (items, index, options, _env, renderer) => {
     const heading = headingMetadata.get(items[index]);
     const anchor = heading
@@ -361,7 +366,7 @@ export function renderMarkdownDocumentation(
     do {
       codeId = `doc-code-${document.fileName.replace(/\.html$/, "")}-${++codeIndex}`;
     } while (explicitIds.has(codeId));
-    return `<div class="doc-code"><div class="doc-code-header"><span class="doc-code-language">${escapeHtml(language)}</span><button type="button" class="doc-copy" data-doc-copy="${escapeHtml(codeId)}" aria-label="复制代码">复制</button></div><pre><code id="${escapeHtml(codeId)}" class="language-${escapeHtml(language)}">${escapeHtml(token.content)}</code></pre></div>\n`;
+    return `<div class="doc-code"><div class="doc-code-header"><span class="doc-code-language">${escapeHtml(language)}</span><button type="button" class="doc-copy" data-doc-copy="${escapeHtml(codeId)}" aria-label="复制代码"><span data-icon="copy"></span>复制</button></div><pre><code id="${escapeHtml(codeId)}" class="language-${escapeHtml(language)}">${escapeHtml(token.content)}</code></pre></div>\n`;
   };
   md.renderer.rules.fence = (items, index) => renderCode(items[index]);
   md.renderer.rules.code_block = (items, index) => renderCode(items[index]);
@@ -379,6 +384,7 @@ export function renderMarkdownDocumentation(
       "*": ["id", "class", "aria-label"],
       a: ["href", "id", "class", "title", "aria-label"],
       button: ["type", "class", "data-doc-copy", "aria-label"],
+      span: [{ name: "data-icon", values: ["terminal", "copy"] }],
       img: ["src", "alt", "title", "width", "height"],
       input: ["class", "type", "disabled", "checked", "aria-label"],
       details: ["open"],
@@ -521,14 +527,17 @@ export function renderDocumentationPage(
   const navigationGroups = [
     {
       title: "使用指南",
+      icon: "terminal",
       pages: visiblePages.filter((item) => usageDocuments.has(item.fileName)),
     },
     {
       title: "远程 MCP",
+      icon: "server",
       pages: visiblePages.filter((item) => item.fileName.startsWith("mcp-")),
     },
     {
       title: "项目开发",
+      icon: "code",
       pages: visiblePages.filter(
         (item) =>
           !usageDocuments.has(item.fileName) &&
@@ -538,6 +547,7 @@ export function renderDocumentationPage(
     },
     {
       title: "版本记录",
+      icon: "history",
       pages: visiblePages.filter((item) => item.fileName === "changelog.html"),
     },
   ];
@@ -545,7 +555,7 @@ export function renderDocumentationPage(
     .filter((group) => group.pages.length)
     .map(
       (group) =>
-        `<p class="docs-nav-heading">${group.title}</p><ul class="docs-nav-list">${group.pages.map((item) => `<li><a class="docs-nav-link" href="${escapeHtml(item.fileName)}"${item.fileName === page.fileName ? ' aria-current="page"' : ""}>${escapeHtml(item.title)}</a></li>`).join("")}</ul>`,
+        `<p class="docs-nav-heading"><span data-icon="${group.icon}"></span>${group.title}</p><ul class="docs-nav-list">${group.pages.map((item) => `<li><a class="docs-nav-link" href="${escapeHtml(item.fileName)}"${item.fileName === page.fileName ? ' aria-current="page"' : ""}>${escapeHtml(item.title)}</a></li>`).join("")}</ul>`,
     )
     .join("");
   const tocHeadings =

@@ -38,7 +38,7 @@ bun run preview
 
 [`src/agent-guides.ts`](./src/agent-guides.ts) 维护客户端名称、Skill 命令与目录、MCP 配置、验证步骤和官方文档链接。[`guide-renderer.ts`](./guide-renderer.ts) 在 Vite 开发和构建时生成桌面标签、移动选项与对应面板。个人安装与服务器部署共用安装命令和离线下载清单，分别记录安装方式。禁用 JavaScript 时仍可阅读静态指南。
 
-[`src/main.ts`](./src/main.ts) 负责场景联动、接入切换、深链接和复制。复制的指南链接只包含当前选择，命令按单行复制，配置和表单字段保留缩进与换行。[`src/wave.ts`](./src/wave.ts) 按需绘制首屏点阵波形，空闲时由 CSS 控制画布往返平移。
+[`src/main.ts`](./src/main.ts) 负责场景联动、接入方式切换和深链接。切换示例会保留命令的展开状态，更新接入指南最后一步的提问。复制的指南链接只包含当前选择，命令按单行复制，配置和表单字段保留缩进与换行。
 
 | 地址示例 | 打开后的内容 |
 | --- | --- |
@@ -78,7 +78,7 @@ BASE_PATH=/zentao-cli/ bun run build
 
 ## 品牌与资源
 
-`public/brand/` 保存现有的 Pixel Tao SVG 和 512 PNG。`favicon.png` 使用原始 flat 32 PNG。字体通过 Fontsource 随站点构建，图标使用 Phosphor Icons，不依赖远程字体服务。
+`public/brand/` 保存现有的 Pixel Tao SVG 和 512 PNG。`favicon.png` 使用原始 flat 32 PNG。字体通过 Fontsource 随站点构建。界面使用 Phosphor Icons 和基于 `src/pixels.ts` 的像素图标。首页按主题加载 `src/lake.webp` 或 `src/lake-night.webp`，两幅背景均为本地静态资源。
 
 Agent 客户端 LOGO 使用 [lobe-icons](https://github.com/lobehub/lobe-icons) 的单色 SVG，按需保存在 `public/brand/agents/`。`src/agent-guides.ts` 的 `icon` 指定文件名，指南渲染器在构建时内联到选择项和标题中，以继承浅深主题颜色；页面不需要额外下载图标库或访问 CDN。版本、来源和 MIT 许可证见 `public/licenses/`。
 
@@ -91,4 +91,4 @@ Manrope 与 JetBrains Mono 使用 SIL Open Font License 1.1，Phosphor Icons 使
 - 模块数和操作数由命令参考自动生成。更新示例时用实际 CLI 验证，保留演示数据标识，不引入真实账号或项目数据。
 - 更新字体、图标依赖后，同步 `bun.lock`、对应许可证及第三方资源清单中的版本信息。
 - 修改后运行 `bun run build`，确认 `dist/index.html` 包含全部 Agent 指南且不再包含占位符。用 `bun run preview` 检查桌面和移动布局、浅深主题、键盘切换、导航及复制反馈；确保长客户端名称和长命令不会导致页面横向溢出。
-- 逐项检查 Agent 切换后的标题、命令、配置与官方链接，核对方向键、Home/End 和焦点状态，以及 MCP 展开与收起。复制多行 JSON 后检查换行与 JSON 可解析性；Cherry Studio 的字段文本按多行核对，示例提问及安装方式的复制文本也应与显示内容一致。
+- 逐项检查 Agent 切换后的标题、命令、配置与官方链接，核对方向键、Home/End 和焦点状态。检查各客户端支持的接入方式，确认只有一种方式时隐藏选择器。复制多行 JSON 后检查换行与 JSON 可解析性，Cherry Studio 的字段文本按多行核对，示例提问及安装方式的复制文本也应与显示内容一致。

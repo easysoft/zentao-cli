@@ -1,12 +1,19 @@
 import { copyCommand } from "./ui.js";
-import { createWave } from "./wave.js";
 
 const picker = document.querySelector<HTMLSelectElement>("#agent-picker")!;
 const install = document.querySelector<HTMLDetailsElement>(".install")!;
 const installNote = document.getElementById("install-note")!;
 const agentNote = installNote.textContent;
 const share = document.querySelector<HTMLButtonElement>("#copy-guide")!;
-const wave = createWave(document.querySelector<HTMLCanvasElement>(".wave")!);
+const methods = document.querySelector<HTMLElement>(".method-options")!;
+const choices = methods.querySelectorAll<HTMLInputElement>("[data-method]");
+const mcp = methods.querySelector<HTMLInputElement>('[data-method="mcp"]')!;
+
+function activeGuide() {
+  return document.querySelector<HTMLElement>(
+    ".integration-panel:not([hidden])",
+  )!;
+}
 
 function selected(name: string) {
   return document.querySelector<HTMLButtonElement>(
@@ -65,50 +72,47 @@ function setInstall(tab: HTMLButtonElement) {
 
 function setPrompt() {
   const demo = selected("demo").dataset.demo!;
-  const panel = document.querySelector<HTMLElement>(
-    ".integration-panel:not([hidden])",
-  )!;
   document.getElementById("guide-prompt")!.textContent =
-    (panel.dataset.verify ?? "") +
+    (activeGuide().dataset.verify ?? "") +
     document.getElementById(`prompt-${demo}`)!.textContent;
 }
 
-function setDemo(tab: HTMLButtonElement, animate = true) {
+function setDemo(tab: HTMLButtonElement) {
+  const { open } = document.querySelector<HTMLDetailsElement>(
+    ".demo-panel:not([hidden]) details",
+  )!;
   selectTab(tab);
-  const demo = tab.dataset.demo!;
+  // Keep the command visible while comparing different queries.
+  const panel = document.getElementById(tab.getAttribute("aria-controls")!)!;
+  panel.querySelector("details")!.open = open;
   setPrompt();
-  wave(demo === "task" ? 0 : demo === "bug" ? 1 : 2, animate);
 }
 
-function setMethod(button: HTMLButtonElement, useMcp: boolean) {
-  const panel = button.closest<HTMLElement>(".integration-panel")!;
-  const primary = panel.querySelector<HTMLElement>(
-    '[data-kind="skill"], [data-kind="connector"]',
-  )!;
-  const connector = primary.dataset.kind === "connector";
-  install.hidden = connector && !useMcp;
-  primary.hidden = useMcp;
-  panel.querySelector<HTMLElement>('[data-kind="mcp"]')!.hidden = !useMcp;
-  panel.querySelector<HTMLElement>(".step-title")!.textContent = useMcp
-    ? "接入本地 MCP"
-    : connector
-      ? "添加连接器"
-      : "安装 Skill";
-  button.dataset.method = useMcp ? "mcp" : primary.dataset.kind;
-  button.textContent = connector
-    ? useMcp
-      ? "改用连接器"
-      : "改用本地 MCP"
-    : useMcp
-      ? "改用 Skill"
-      : "改用 MCP";
+function setMethod(panel: HTMLElement, useMcp: boolean) {
+  const recipes = panel.querySelectorAll<HTMLElement>("[data-kind]");
+  methods.hidden = recipes.length < 2;
+  const method = useMcp ? "mcp" : recipes[0]?.dataset.kind;
+  install.hidden = method === "connector";
+  for (const choice of choices) {
+    const recipe = panel.querySelector<HTMLElement>(
+      `[data-kind="${choice.dataset.method}"]`,
+    );
+    choice.parentElement!.hidden = !recipe;
+    choice.checked = !!recipe && choice.dataset.method === method;
+    if (recipe) {
+      choice.setAttribute("aria-controls", recipe.id);
+      recipe.hidden = !choice.checked;
+    } else {
+      choice.removeAttribute("aria-controls");
+    }
+  }
 }
 
 function setGuide(tab: HTMLButtonElement, useMcp = false) {
   selectTab(tab);
   const cli = tab.dataset.guide === "cli";
   picker.value = tab.dataset.guide!;
-  document.getElementById("agents-title")!.textContent = cli
+  document.getElementById("guide-label")!.textContent = cli
     ? "安装 CLI"
     : "接入你的 Agent";
   document.getElementById("try")!.hidden = cli;
@@ -116,9 +120,7 @@ function setGuide(tab: HTMLButtonElement, useMcp = false) {
     .getElementById("guide-title")!
     .replaceChildren(tab.querySelector(".client-name")!.cloneNode(true));
   const panel = document.getElementById(tab.getAttribute("aria-controls")!)!;
-  const method = panel.querySelector<HTMLButtonElement>("[data-method]");
-  if (method) setMethod(method, useMcp);
-  else install.hidden = false;
+  setMethod(panel, useMcp);
   setPrompt();
 
   // Place the current client's references after the shared final step.
@@ -150,12 +152,7 @@ function guideUrl(deploy = false) {
   } else {
     url.hash = "agents";
     url.searchParams.set("agent", picker.value);
-    if (
-      document.querySelector(
-        '.integration-panel:not([hidden]) [data-method="mcp"]',
-      )
-    )
-      url.searchParams.set("method", "mcp");
+    if (!methods.hidden && mcp.checked) url.searchParams.set("method", "mcp");
     const demo = selected("demo").dataset.demo!;
     if (demo !== "task") url.searchParams.set("demo", demo);
   }
@@ -192,10 +189,7 @@ function applyRoute(initial: boolean) {
     const demo = Array.from(
       document.querySelectorAll<HTMLButtonElement>("[data-demo]"),
     ).find((tab) => tab.dataset.demo === query.get("demo"));
-    setDemo(
-      demo ?? selected("demo"),
-      !location.hash || location.hash === "#top",
-    );
+    setDemo(demo ?? selected("demo"));
   }
   const cli = location.hash === "#start";
   if (cli) {
@@ -284,14 +278,10 @@ picker.addEventListener("change", () => {
   );
   updateAddress();
 });
-for (const button of document.querySelectorAll<HTMLButtonElement>(
-  "[data-method]",
-)) {
-  button.addEventListener("click", () => {
-    setMethod(button, button.dataset.method !== "mcp");
-    updateAddress();
-  });
-}
+methods.addEventListener("change", () => {
+  setMethod(activeGuide(), mcp.checked);
+  updateAddress();
+});
 for (const button of document.querySelectorAll<HTMLButtonElement>(
   "[data-copy-target]",
 )) {
@@ -310,3 +300,30 @@ share.addEventListener("click", () => {
 });
 applyRoute(true);
 window.addEventListener("hashchange", () => applyRoute(false));
+
+// Update the sticky header only when a section crosses its edge.
+const header = document.querySelector<HTMLElement>(".header")!;
+const sections = Array.from(document.querySelectorAll("main > section"));
+const visible = new Set<Element>();
+const navigation = document.querySelectorAll<HTMLAnchorElement>(
+  "#navigation a[href^='#']",
+);
+const observer = new IntersectionObserver(
+  (entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) visible.add(entry.target);
+      else visible.delete(entry.target);
+    }
+    const current = sections.find((section) => visible.has(section));
+    const hero = current?.classList.contains("hero") ?? false;
+    header.classList.toggle("over-hero", hero);
+    const section = hero ? "#agents" : current?.id && `#${current.id}`;
+    for (const link of navigation) {
+      if (link.hash === section) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  },
+  // Keep the observed edge just below both header sizes, even after rotation.
+  { rootMargin: "-72px 0px 0px" },
+);
+sections.forEach((section) => observer.observe(section));

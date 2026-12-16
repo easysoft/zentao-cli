@@ -1,5 +1,9 @@
 import { copyCommand } from "./ui.js";
-import { createDocumentSearch, type SearchEntry } from "./search.js";
+import {
+  createDocumentSearch,
+  searchExcerpt,
+  type SearchEntry,
+} from "./search.js";
 
 document
   .querySelectorAll<HTMLButtonElement>("[data-doc-copy]")
@@ -23,6 +27,10 @@ const toc = document.querySelector<HTMLDetailsElement>("#docs-toc-details")!;
 function adaptNavigation() {
   navigation.open = !mobile.matches;
   toc.open = !compact.matches;
+  if (navigation.open)
+    navigation
+      .querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest" });
 }
 adaptNavigation();
 compact.addEventListener("change", adaptNavigation);
@@ -120,11 +128,17 @@ async function search() {
       title.textContent = entry.heading || entry.title;
       const context = document.createElement("span");
       context.textContent = entry.title;
-      const excerpt = document.createElement("p");
-      const firstMatch = entry.text.toLocaleLowerCase().indexOf(terms[0]!);
-      const start = Math.max(0, firstMatch - 26);
-      excerpt.textContent = `${start ? "…" : ""}${entry.text.slice(start, start + 110)}${entry.text.length > start + 110 ? "…" : ""}`;
-      link.append(context, title, excerpt);
+      link.append(title, context);
+      const preview = searchExcerpt(entry, terms);
+      if (preview) {
+        const excerpt = document.createElement("p");
+        // Allow long field lists to wrap without changing the copied text.
+        preview.split(",").forEach((part, index) => {
+          if (index) excerpt.append(",", document.createElement("wbr"));
+          excerpt.append(part);
+        });
+        link.append(excerpt);
+      }
       link.addEventListener("click", closeSearch);
       item.append(link);
       results.append(item);
@@ -246,7 +260,7 @@ function updateOutline() {
     if (outline[mid]!.heading.getBoundingClientRect().top <= top) low = mid + 1;
     else high = mid;
   }
-  const link = outline[low - 1]?.link;
+  const link = outline[Math.max(0, low - 1)]?.link;
   if (link === current) return;
   current?.removeAttribute("aria-current");
   current = link;

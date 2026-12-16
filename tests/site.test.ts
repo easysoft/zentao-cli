@@ -5,7 +5,7 @@ import workbuddyForm from '../connectors/workbuddy/token-schema.json';
 import { readCommandReference, renderCommandExplorer } from '../site/command-explorer.js';
 import { renderAgentGuides } from '../site/guide-renderer.js';
 import { agentGuides } from '../site/src/agent-guides.js';
-import { createDocumentSearch } from '../site/src/search.js';
+import { createDocumentSearch, searchExcerpt } from '../site/src/search.js';
 import { ALL_MAINSTREAM_TARGETS, archiveName, CHECKSUMS } from '../scripts/standalone-assets.js';
 import { brandDocument } from '../scripts/brand-config.js';
 
@@ -104,6 +104,37 @@ test('each guide has one tab, mobile option and panel, and all controls have tar
     expect([...targets].filter(target => !ids.has(target))).toEqual([]);
 });
 
+test('the shared method selector covers each client recipe and its default', async () => {
+    const methods: string[] = [];
+    const recipes = new Map<string, { kind: string; hidden: boolean }[]>();
+    let current = '';
+    const parser = new HTMLRewriter()
+        .on('.method-options input[type="radio"][name="method"]', {
+            element(element) { methods.push(element.getAttribute('data-method')!); },
+        })
+        .on('.integration-panel', {
+            element(element) {
+                current = element.getAttribute('id')!.slice('guide-panel-'.length);
+                recipes.set(current, []);
+            },
+        })
+        .on('.integration-panel [data-kind]', {
+            element(element) {
+                const kind = element.getAttribute('data-kind')!;
+                expect(element.getAttribute('id')).toBe(`guide-${kind}-${current}-body`);
+                recipes.get(current)!.push({ kind, hidden: element.hasAttribute('hidden') });
+            },
+        });
+    await parser.transform(new Response(home)).text();
+    expect(methods.sort()).toEqual(['connector', 'mcp', 'skill']);
+    for (const { id, connector, skill } of agentGuides) {
+        const primary = connector ? 'connector' : skill ? 'skill' : undefined;
+        const expected = primary ? [primary, 'mcp'] : ['mcp'];
+        expect(recipes.get(id), id).toEqual(expected.map((kind, index) => ({ kind, hidden: index > 0 })));
+    }
+    expect(recipes.get('cli')).toEqual([]);
+});
+
 test('MCP recipes survive HTML rendering with their original line breaks and indentation', async () => {
     const snippets = new Map<string, string>();
     let current = '';
@@ -171,4 +202,17 @@ test('documentation search prioritizes client names and exact commands over inci
     expect(find('获取 列表')).toHaveLength(1);
     expect(find(' ')).toEqual([]);
     expect(find('unknown token')).toEqual([]);
+});
+
+test('search excerpts show the command purpose or the matching parameter without repeating the heading', () => {
+    const entry = {
+        heading: 'zentao product get', title: '命令查询', url: './command-explorer.html#action-product-get',
+        text: 'zentao product get Usage: zentao product get [options] [target] 获取产品详情（最低版本：22.0） Arguments: target 产品编号 Options: --product-id <value> 产品编号',
+    };
+    expect(searchExcerpt(entry, ['product', 'get'])).toBe('获取产品详情');
+    expect(searchExcerpt(entry, ['product', '--product-id'])).toBe('--product-id <value> 产品编号');
+    const list = { ...entry, text: 'Options: --filters <value> 搜索条件 --filter <expr> 本地过滤 --search <keywords> 本地搜索' };
+    expect(searchExcerpt(list, ['--filter'])).toBe('--filter <expr> 本地过滤');
+    expect(searchExcerpt({ ...entry, text: 'zentao product get 获取产品详情' }, ['get'])).toBe('获取产品详情');
+    expect(searchExcerpt({ ...entry, text: '获取产品详情' }, ['get'])).toBe('获取产品详情');
 });

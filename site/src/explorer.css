@@ -7,7 +7,6 @@
   --accent-bg: var(--accent-soft);
   --code: var(--surface-soft);
   --focus: var(--accent);
-  scrollbar-gutter: auto;
 }
 .explorer-page {
   font: 14px/1.65 var(--sans);
@@ -31,25 +30,21 @@
   background: var(--page);
   padding: 10px 24px;
 }
-.explorer-page .site-brand {
-  min-width: 0;
-}
 .explorer-page .wordmark {
   gap: 10px;
-  font-size: 18px;
+  font-size: clamp(18px, 1.6vw, 22px);
 }
 .explorer-page .site-links {
   display: flex;
   gap: 18px;
-  padding-left: 42px;
-  font-size: 13px;
-  font-weight: 550;
+  font-size: 14px;
+  font-weight: 600;
 }
 .explorer-page .site-links a {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
-  color: var(--muted);
+  min-height: 40px;
+  color: var(--ink);
 }
 .explorer-page .site-links a:hover {
   color: var(--accent);
@@ -75,6 +70,7 @@
 .explorer-page .shortcut {
   position: absolute;
   right: 12px;
+  background: var(--surface-soft);
   pointer-events: none;
 }
 .explorer-page .search-box input:not(:placeholder-shown) + .shortcut,
@@ -90,6 +86,8 @@
 }
 .explorer-page .scope-button {
   min-height: 40px;
+  scroll-margin-block: 10px;
+  font-size: 14px;
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -100,7 +98,13 @@
   font-size: 12px;
 }
 .explorer-page .scope-button[aria-current="true"] {
-  box-shadow: inset 2px 0 var(--accent);
+  background: var(--highlight);
+  color: var(--on-highlight);
+  clip-path: var(--pixel-cut);
+  outline-color: currentColor;
+}
+.explorer-page .scope-button[aria-current="true"] :is(.module-name, .count) {
+  color: inherit;
 }
 .explorer-page .results-heading h2,
 .explorer-page .sidebar-title {
@@ -188,7 +192,9 @@
 .explorer-page .code-block {
   color: var(--terminal-ink);
   background: var(--terminal);
-  border-color: var(--terminal-line);
+  border: 0;
+  clip-path: var(--pixel-cut);
+  scrollbar-color: var(--terminal-line) var(--terminal);
 }
 .explorer-page .code-toolbar {
   color: var(--terminal-muted);
@@ -217,21 +223,16 @@
     grid-template-columns: 236px clamp(300px, 22vw, 370px) minmax(0, 1fr);
   }
 }
-@media (min-width: 951px) {
+@media (min-width: 701px) {
   .explorer-page .topbar {
-    grid-template-columns: clamp(178px, 15vw, 212px) minmax(240px, 1fr) auto auto;
+    grid-template-columns: clamp(152px, 15vw, 212px) minmax(200px, 1fr) auto auto;
     min-height: var(--header-height);
-    column-gap: 24px;
-  }
-  .explorer-page .site-brand {
-    display: contents;
+    column-gap: clamp(16px, 2vw, 24px);
   }
   .explorer-page .site-links {
     grid-column: 3;
     grid-row: 1;
     gap: 24px;
-    padding-left: 0;
-    font-size: 14px;
   }
   .explorer-page .search-box {
     max-width: 680px;
@@ -245,28 +246,31 @@
     border-left: 1px solid var(--strong-border);
   }
 }
-@media (max-width: 950px) {
-  .explorer-page .site-links {
-    padding-left: 0;
-  }
-}
 @media (max-width: 700px) {
   .explorer-page .topbar {
-    padding: 8px 16px 14px;
+    grid-template-columns: 1fr auto auto;
+    padding: 8px var(--gutter) 14px;
+    gap: 8px;
   }
   .explorer-page .appearance {
-    align-self: start;
+    grid-column: 3;
+    margin-right: -6px;
   }
   .explorer-page .site-links {
-    gap: 14px;
+    gap: clamp(10px, 3.2vw, 16px);
+    font-size: 13px;
   }
-  .explorer-page .site-links a {
-    min-height: 32px;
+  .explorer-page .site-links span {
+    display: none;
   }
   .explorer-page .wordmark {
     display: flex;
     min-height: 40px;
-    font-size: 17px;
+    gap: 6px;
+    font-size: clamp(15px, 4.4vw, 17px);
+  }
+  .explorer-page .wordmark img {
+    width: 30px;
   }
   .explorer-page .reader-top {
     margin-bottom: 12px;

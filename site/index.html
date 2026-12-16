@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#fafbfc" />
+    <meta name="theme-color" content="#dff4fc" />
     <meta
       name="description"
       content="用 ZenTao CLI 在 Claude Code、Codex、Cursor 或 WorkBuddy 中查任务、读需求、跟进 Bug。查看 13 个客户端的接入指南，查找禅道命令与参数。"
@@ -38,12 +38,12 @@
   </head>
   <body id="top" class="home">
     <a class="skip-link" href="#main">跳到主要内容</a>
-    <header class="header">
+    <header class="header over-hero">
       <div class="container header-inner">
         <a class="wordmark" href="#top" aria-label="ZenTao CLI 首页">
           <img
             class="brand-light"
-            src="%BASE_URL%brand/pixel-tao-terminal-blue-flat.svg"
+            src="%BASE_URL%brand/pixel-tao-terminal-blue.svg"
             alt=""
             width="36"
             height="36"
@@ -95,10 +95,8 @@
         <div class="hero-content container">
           <div class="hero-copy">
             <h1 id="hero-title">
-              在 Agent 里<br />直接查禅道<span
-                class="cursor"
-                aria-hidden="true"
-              ></span>
+              在 Agent 里<br />直接查<em>禅道</em
+              ><span class="cursor" aria-hidden="true"></span>
             </h1>
             <p>
               在 Claude Code、Codex 或 Cursor 里<br />查任务、读需求、跟进 Bug。
@@ -165,17 +163,17 @@
               <ul class="demo-results">
                 <li>
                   <code>#108</code>实现登录功能<span class="progress"
-                    ><span data-icon="circle-half"></span>进行中</span
+                    ><span data-icon="square-fill"></span>进行中</span
                   >
                 </li>
                 <li>
                   <code>#109</code>补充接口测试<span
-                    ><span data-icon="circle"></span>未开始</span
+                    ><span data-icon="square"></span>未开始</span
                   >
                 </li>
                 <li>
                   <code>#112</code>更新使用文档<span
-                    ><span data-icon="circle"></span>未开始</span
+                    ><span data-icon="square"></span>未开始</span
                   >
                 </li>
               </ul>
@@ -228,12 +226,12 @@
               <ul class="demo-results">
                 <li>
                   <code>#329</code>登录后页面未跳转<span class="progress"
-                    ><span data-icon="circle-dashed"></span>激活</span
+                    ><span data-icon="square-fill"></span>激活</span
                   >
                 </li>
                 <li>
                   <code>#335</code>搜索条件未保留<span class="progress"
-                    ><span data-icon="circle-dashed"></span>激活</span
+                    ><span data-icon="square-fill"></span>激活</span
                   >
                 </li>
               </ul>
@@ -289,12 +287,12 @@
               <ul class="demo-results">
                 <li>
                   <code>#86</code>支持邮箱验证码登录<span class="progress"
-                    ><span data-icon="check-circle"></span>激活</span
+                    ><span data-icon="square-fill"></span>激活</span
                   >
                 </li>
                 <li>
                   <code>#91</code>记住上次登录方式<span
-                    ><span data-icon="circle-dashed"></span>草稿</span
+                    ><span data-icon="square"></span>草稿</span
                   >
                 </li>
               </ul>
@@ -335,9 +333,6 @@
             </div>
           </div>
         </div>
-        <div class="wave-viewport" aria-hidden="true">
-          <canvas class="wave"></canvas>
-        </div>
       </section>
 
       <section
@@ -347,9 +342,14 @@
       >
         <span id="start" aria-hidden="true"></span>
         <div class="section-heading">
-          <h2 id="agents-title">接入你的 Agent</h2>
-          <a class="inline-link" href="%BASE_URL%docs/mcp-user-guide.html"
-            >公司已部署 MCP 服务？直接接入
+          <h2 id="agents-title">
+            <span data-icon="plug"></span
+            ><span id="guide-label">接入你的 Agent</span>
+          </h2>
+          <a
+            class="inline-link remote-guide"
+            href="%BASE_URL%docs/mcp-user-guide.html"
+            ><span>已有 MCP 服务？直接接入</span><span>远程 MCP</span>
             <span data-icon="arrow-up-right"></span
           ></a>
         </div>
@@ -363,6 +363,25 @@
                 <select id="agent-picker" aria-label="选择客户端">
                   <!-- agent-options -->
                 </select>
+              </div>
+              <div
+                class="method-options"
+                role="group"
+                aria-label="接入方式"
+                hidden
+              >
+                <label>
+                  <input type="radio" name="method" data-method="skill" />
+                  <span>Skill</span>
+                </label>
+                <label>
+                  <input type="radio" name="method" data-method="connector" />
+                  <span>连接器</span>
+                </label>
+                <label>
+                  <input type="radio" name="method" data-method="mcp" />
+                  <span>本地 MCP</span>
+                </label>
               </div>
               <button
                 class="quiet-button"
@@ -378,8 +397,8 @@
                   <span class="step-title">安装并登录 CLI</span
                   ><span data-icon="caret-down"></span>
                 </summary>
-                <!-- install-options -->
                 <div class="command-group">
+                  <!-- install-options -->
                   <!-- install-commands -->
                   <div class="command-line">
                     <code id="login-command" data-cli-command
@@ -407,8 +426,7 @@
                   </div>
                 </div>
                 <p class="guide-note" id="install-note">
-                  在运行 Agent
-                  的电脑上执行。按提示登录禅道，能看到产品列表即可继续。
+                  在 Agent 所在电脑运行，确认能查到产品。
                 </p>
               </details>
               <!-- agent-guides -->
@@ -475,7 +493,9 @@
       >
         <div class="container cli-layout">
           <div>
-            <h2 id="features-title">在终端里使用禅道</h2>
+            <h2 id="features-title">
+              <span data-icon="terminal"></span>在终端里使用禅道
+            </h2>
             <p>
               <!-- module-count -->
               个业务模块，<!-- action-count -->
@@ -597,7 +617,9 @@
         aria-labelledby="deploy-title"
       >
         <div class="deploy-intro">
-          <h2 id="deploy-title">部署 MCP Server</h2>
+          <h2 id="deploy-title">
+            <span data-icon="server"></span>部署 MCP Server
+          </h2>
           <p>
             管理员在一台能访问禅道的服务器上部署。团队成员用自己的禅道 Token
             接入，无需在个人电脑上安装 CLI。
@@ -609,8 +631,10 @@
         <div class="guide-steps">
           <section class="step">
             <h3 class="step-title">在服务器上安装 CLI</h3>
-            <!-- deploy-options -->
-            <!-- deploy-commands -->
+            <div class="command-group">
+              <!-- deploy-options -->
+              <!-- deploy-commands -->
+            </div>
           </section>
           <section class="step">
             <h3 class="step-title">启动服务</h3>
@@ -669,7 +693,7 @@
         class="section container faq-section"
         aria-labelledby="faq-title"
       >
-        <h2 id="faq-title">常见问题</h2>
+        <h2 id="faq-title"><span data-icon="question"></span>常见问题</h2>
         <div class="faq-list">
           <details>
             <summary>需要什么运行环境？<span data-icon="plus"></span></summary>
