@@ -96,7 +96,7 @@ Manrope 与 JetBrains Mono 使用 SIL Open Font License 1.1，Phosphor Icons 使
 
 ## 维护
 
-- 首页结构和演示内容在 `index.html`，Agent 指南数据在 `src/agent-guides.ts`，交互在 `src/main.ts`；视觉方向见 [`DESIGN.md`](./DESIGN.md)，样式和语义 tokens 统一维护在 `src/styles.css`。
+- 首页结构和演示内容在 `index.html`，Agent 指南数据在 `src/agent-guides.ts`，交互在 `src/main.ts`。视觉方向见 [`DESIGN.md`](./DESIGN.md)。`src/base.css` 定义与 CLI 登录和 MCP 接入页共用的变量和控件，网站专用样式在 `src/styles.css`。
 - 修改接入方法时，核对指南 `docs` 中对应客户端的官方文档，以及项目 [`skill install / export`](../src/commands/add-skill.ts)、[`add-mcp`](../src/commands/add-mcp.ts) 命令的实际行为。注意个人与项目目录、客户端配置格式和重启或刷新步骤的差异；保留可追溯的官方来源链接，不将静态构建通过等同于客户端接入已实测。
 - 模块数和操作数由命令参考自动生成。更新示例时用实际 CLI 验证，保留演示数据标识，不引入真实账号或项目数据。
 - 更新字体、图标依赖后，同步 `bun.lock`、对应许可证及第三方资源清单中的版本信息。

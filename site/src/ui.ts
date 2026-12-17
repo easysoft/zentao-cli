@@ -1,5 +1,12 @@
 import "./theme.js";
-import { pixelIcon } from "./pixels.js";
+import {
+  caretDown,
+  caretRight,
+  copy,
+  pixelIcon,
+  plug,
+  terminal,
+} from "./pixels.js";
 import arrowRight from "@phosphor-icons/core/regular/arrow-right.svg?raw";
 import arrowUpRight from "@phosphor-icons/core/regular/arrow-up-right.svg?raw";
 import bug from "@phosphor-icons/core/regular/bug.svg?raw";
@@ -20,18 +27,14 @@ const icons: Record<string, string> = {
   history: pixelIcon(
     "M6 1h5v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H6v-1H4v-1H3v-2h2v1h2v1h3v-1h2v-2h1V6h-1V4h-2V3H7v1H5v2h2v2H1V2h2v2h1V2h2zM8 5h1v3h2v2H7V5z",
   ),
-  "caret-right": pixelIcon("M5 2h2v2h2v2h2v4H9v2H7v2H5v-2h1v-2h2V6H6V4H5z"),
-  "caret-down": pixelIcon(
-    "M2 5h2v1h2v2h4V6h2V5h2v2h-1v1h-2v2H9v1H7v-1H5V8H3V7H2z",
-  ),
+  "caret-right": caretRight,
+  "caret-down": caretDown,
   check: pixelIcon(
     "M1 7h2v1h2v2h2V8h2V6h2V4h2V3h2v3h-2v2h-2v2H9v2H7v1H5v-1H4v-2H2V9H1z",
   ),
   square: pixelIcon("M2 2h12v12H2zM4 4v8h8V4z"),
   "square-fill": pixelIcon("M2 2h12v12H2z"),
-  copy: pixelIcon(
-    "M5 1h9v1h1v9h-3v3h-1v1H2v-1H1V5h1V4h3zM7 3v1h4v1h1v4h1V3zM3 6v7h7V6z",
-  ),
+  copy,
   "file-text": fileText,
   "github-logo": pixelIcon(
     "M5 0h6v1h2v1h1v1h1v2h1v6h-1v2h-1v1h-1v1h-2v1h-1v-4H9v-1h2v-1h1V9h1V6h-1V3h-1v1h-1v1H6V4H5V3H4v3H3v3h1v1h1v1h2v1H6v1H4v-1H3v-1H2v1h1v1h1v1h2v2H5v-1H3v-1H2v-1H1v-2H0V5h1V3h1V2h1V1h2z",
@@ -40,10 +43,8 @@ const icons: Record<string, string> = {
   list,
   "list-bullets": listBullets,
   plus,
-  plug: pixelIcon("M5 0h2v4h2V0h2v4h3v5h-2v2h-2v1H9v4H7v-4H6v-1H4V9H2V4h3z"),
-  terminal: pixelIcon(
-    "M1 2h2v2h2v2h2v4H5v2H3v2H1v-2h1v-2h2V6H2V4H1zM8 12h7v2H8z",
-  ),
+  plug,
+  terminal,
   server: pixelIcon(
     "M2 1h12v1h1v5h-1v2h1v5h-1v1H2v-1H1V9h1V7H1V2h1zM3 3v3h10V3zM3 10v3h10v-3zM10 4h2v1h-2zM10 11h2v1h-2z",
   ),

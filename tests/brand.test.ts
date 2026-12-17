@@ -5,6 +5,8 @@ import { join, resolve } from 'node:path';
 import { ZentaoError as SdkError } from 'zentao-api';
 import { Command } from 'commander';
 import { loadBrand, outputDirectory, brandDocument } from '../scripts/brand-config.js';
+import { renderBrowserLoginPage } from '../src/auth/browser-page.js';
+import { renderMcpStartPage } from '../src/mcp/start-page.js';
 
 const directory = mkdtempSync(join(tmpdir(), 'cli-brand-test-'));
 const config = { displayName: 'Example', commandName: 'example', packageName: 'example-cli', homepage: 'https://example.com/', repository: null, logoSvg: '<svg viewBox="0 0 10 10"><path d="M0 0h10v10H0z"/></svg>' };
@@ -81,6 +83,27 @@ test('SDK structured parameters preserve colons and product names', () => {
     expect(local.message).toContain('Example'); expect(local.message).not.toContain('ZenTao');
     const literal = branded.mapSdkError(new SdkError('E_INVALID_PARAM', { param: 'zentao$&{value}', value: '禅道$`$\'' })) as Error;
     expect(literal.message).toBe('zentao$&{value} 参数值 禅道$`$\' 无效，请检查参数格式是否正确');
+});
+
+test('login and MCP pages embed the shared styles and only the selected brand', () => {
+    const options = { url: 'https://example.com/', nonce: 'test', key: 'test' };
+    for (const [original, custom] of [
+        [renderBrowserLoginPage(options), branded.renderBrowserLoginPage(options)],
+        [renderMcpStartPage(options), branded.renderMcpStartPage(options)],
+    ]) {
+        for (const html of [original, custom]) {
+            const css = html.match(/<style nonce="test">([\s\S]+?)<\/style>/)?.[1];
+            expect(css).toContain('--pixel-cut:');
+            expect(css).not.toMatch(/@import|url\(/i);
+            expect(html).not.toMatch(/<(?:img|link)\b|<script[^>]*\bsrc=/i);
+        }
+        const header = (html: string) => html.match(/<header\b[^>]*>([\s\S]+?)<\/header>/)?.[1];
+        expect(header(original)).toContain('ZenTao CLI');
+        expect(header(original)).toContain('viewBox="0 0 74 10"');
+        expect(header(custom)).toContain('Example CLI');
+        expect(header(custom)).toContain('viewBox="0 0 10 10"');
+        expect(header(custom)).not.toMatch(/ZenTao CLI|0 0 74 10/);
+    }
 });
 
 test('minified browser serializers remain self contained and preserve user inputs', () => {
