@@ -80,9 +80,15 @@ export async function prepareCliParams(mod: ModuleDefinition, action: ModuleActi
         if (Object.hasOwn(params, name) && !isDeepStrictEqual(params[name], value)) invalid(name, '同一字段的输入值冲突');
         params[name] = value;
     };
+    const writesTestcase = mod.name === 'testcase' && (action.name === 'create' || action.name === 'update');
     for (const [name, value] of Object.entries(values)) {
         if (value === undefined) continue;
         const schema = definitions.find(param => param.name === name);
+        // Do not let the array parser turn a nested step map into ordinary step text.
+        if (writesTestcase && schema?.type === 'array' && ['steps', 'expects', 'stepType'].includes(name)
+            && (Array.isArray(value) ? value : [value]).some(part => typeof part === 'string' && part.trimStart().startsWith('{'))) {
+            invalid(schema.flag, '不支持嵌套步骤 JSON 对象，请用 JSON 字符串数组');
+        }
         assign(name, schema ? parseCliValue(value as string, schema) : Number(value));
     }
     if (mod.name === 'file' && action.name === 'read' && options.output !== undefined) {
