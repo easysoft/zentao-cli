@@ -56,6 +56,8 @@ export function setupShore(scene: HTMLElement, reduced: MediaQueryList) {
   const towers = scene.querySelector<HTMLButtonElement>(".twin-towers")!;
   const image = new Image();
   const day = new Image();
+  const dayBanks = new Image();
+  const nightBanks = new Image();
   const lit = homes.map(() => true);
   let shades: HTMLCanvasElement[] = [];
   const isNight = () => hero.dataset.shore === "night";
@@ -107,6 +109,18 @@ export function setupShore(scene: HTMLElement, reduced: MediaQueryList) {
   // panorama is ready. The first visit only fetches the current theme.
   function syncTheme() {
     const dark = root.dataset.theme === "dark";
+    const banks = dark ? nightBanks : dayBanks;
+    // Fetch the visible banks in parallel with the center before fading.
+    if (
+      dark !== isNight() &&
+      !banks.src &&
+      hero.clientWidth > scene.clientWidth
+    ) {
+      banks.onload = banks.onerror = syncTheme;
+      banks.src = dark
+        ? new URL("./lake-banks-night.webp", import.meta.url).href
+        : new URL("./lake-banks.webp", import.meta.url).href;
+    }
     if (dark && !shades.length) {
       if (!image.src)
         image.src = new URL("./lake-night.webp", import.meta.url).href;
@@ -116,7 +130,7 @@ export function setupShore(scene: HTMLElement, reduced: MediaQueryList) {
       !day.naturalWidth
     ) {
       if (!day.src) day.src = new URL("./lake.webp", import.meta.url).href;
-    } else if (dark !== isNight()) {
+    } else if (dark !== isNight() && banks.complete) {
       showShore(dark);
     }
   }

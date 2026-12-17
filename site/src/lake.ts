@@ -122,6 +122,7 @@ export function setupLake(
   const rippleLifetime = 1.4;
   let lastWake = -Infinity;
   let scale = 0;
+  let bankWidth = 0;
   let pixel = 1;
   let hull = 0;
   let emblemWidth = 0;
@@ -216,7 +217,7 @@ export function setupLake(
     const x = motion.x * width;
     const waves = reduced.matches ? 0 : time;
     const bob = Math.sin(waves * 2.1);
-    water.clearRect(0, 0, width, height);
+    water.clearRect(-bankWidth, 0, canvas.width, height);
     if (!boat.disabled) {
       trimSail();
       boat.style.transform = `translate3d(${(x - width / 2) * scale}px,${bob * scale}px,0)`;
@@ -226,11 +227,12 @@ export function setupLake(
 
     // Stagger the glints so the lake never flashes as a single surface.
     water.fillStyle = "#edffff";
-    for (let i = 0; i < 32; i++) {
+    const glints = Math.round((32 * canvas.width) / width);
+    for (let i = 0; i < glints; i++) {
       const light =
         ((1 + Math.sin(waves * (1.4 + (i % 5) * 0.37) + i * 7)) / 2) ** 4;
       if (light < 0.08) continue;
-      const cx = (17 + i * 83) % width;
+      const cx = ((17 + i * 83) % canvas.width) - bankWidth;
       const cy = 12 + ((i * 7) % 18);
       const size = Math.round((3 + (i % 8)) * light);
       water.globalAlpha = light * 0.73;
@@ -244,7 +246,7 @@ export function setupLake(
     if (!ripples.length) return;
     water.save();
     water.beginPath();
-    water.rect(0, 6, width, height - 6);
+    water.rect(-bankWidth, 6, canvas.width, height - 6);
     water.clip();
     water.lineWidth = Math.max(1.6, 1 / scale);
     for (const { x, y, start, tap } of ripples) {
@@ -329,7 +331,7 @@ export function setupLake(
   });
   surface.addEventListener("click", (event) => {
     const { x, y } = rippleOrigin(event, canvas.getBoundingClientRect());
-    addRipple(x * width, y * height, true);
+    addRipple(x * canvas.width - bankWidth, y * height, true);
     if (!frame) sync();
   });
   boat.addEventListener("click", () => {
@@ -337,15 +339,23 @@ export function setupLake(
     if (!frame) sync();
   });
   new ResizeObserver(([entry]) => {
-    scale = entry!.contentRect.width / width;
+    // The boat and wind use the original panorama's coordinates. Grow only
+    // the water on either side, keeping its origin at the left of the village.
+    scale = scene.getBoundingClientRect().width / width;
     if (scale) {
+      const side = Math.round((entry!.contentRect.width / scale - width) / 2);
+      if (side !== bankWidth) {
+        bankWidth = side;
+        canvas.width = width + 2 * bankWidth;
+        water.setTransform(1, 0, 0, 1, bankWidth, 0);
+      }
       pixel = Math.max(1, Math.round(1 / scale));
       hull = sprite.clientWidth / scale;
       emblemWidth = emblem.clientWidth / scale;
       emblemOffset = emblem.offsetLeft / scale - hull / 2;
     }
     sync();
-  }).observe(scene);
+  }).observe(surface);
   new IntersectionObserver(([entry]) => {
     visible = entry!.isIntersecting;
     sync();

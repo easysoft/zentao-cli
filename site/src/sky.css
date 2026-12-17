@@ -72,9 +72,9 @@
   width: clamp(90px, 10vw, 148px);
 }
 .cloud-low {
-  top: calc(100% + 1vw);
-  left: 9%;
-  width: 18vw;
+  top: calc(100% + min(1vw, 14px));
+  left: max(9%, 50% - 590px);
+  width: min(18vw, 260px);
 }
 .airplane {
   top: calc(100% + 14px);
@@ -94,7 +94,7 @@
   background: linear-gradient(to right, transparent, white);
 }
 .flock {
-  top: calc(100% + max(22px, 2.3vw));
+  top: calc(100% + clamp(22px, 2.3vw, 33px));
   left: 41%;
   width: clamp(60px, 6.5vw, 108px);
   aspect-ratio: 5 / 2;
@@ -152,15 +152,20 @@
   opacity: 0.34;
 }
 .stars {
-  inset: 0 0 -5vw;
+  inset: 0 0 max(-5vw, -72px);
 }
 /* Mask only the static star field. The four glints animate independently. */
 .stars::before {
+  --reading-area: 34% 48% at 18% 53%;
   content: "";
   position: absolute;
   inset: 0;
   background: url("./sky/stars.svg") 0 0 / clamp(480px, 50vw, 690px) auto;
-  mask-image: radial-gradient(ellipse 34% 48% at 18% 53%, #0001 42%, #000c 100%),
+  mask-image: radial-gradient(
+      ellipse var(--reading-area),
+      #0001 42%,
+      #000c 100%
+    ),
     linear-gradient(
       #000 0,
       #0002 18px,
@@ -197,6 +202,12 @@
 .stars i:last-child {
   left: 78%;
   top: 8px;
+}
+
+@media (min-width: 1440px) {
+  .stars::before {
+    --reading-area: 490px 48% at calc(50% - 460px) 53%;
+  }
 }
 
 @media (max-width: 767px) {
