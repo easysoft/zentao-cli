@@ -9,7 +9,7 @@
   --focus: var(--accent);
 }
 .explorer-page {
-  font: 14px/1.65 var(--sans);
+  font: var(--text-body) / 1.65 var(--sans);
 }
 .reader-fallback {
   padding: 24px;
@@ -28,16 +28,11 @@
 }
 .explorer-page .topbar {
   background: var(--page);
-  padding: 10px 24px;
-}
-.explorer-page .wordmark {
-  gap: 10px;
-  font-size: clamp(18px, 1.6vw, 22px);
+  padding: 7px 24px;
 }
 .explorer-page .site-links {
   display: flex;
   gap: 18px;
-  font-size: 14px;
   font-weight: 600;
 }
 .explorer-page .site-links a {
@@ -64,7 +59,8 @@
 }
 .explorer-page .search-box input {
   background: var(--surface);
-  height: 44px;
+  height: 36px;
+  padding-block: 6px;
   border-color: var(--strong-border);
 }
 .explorer-page .shortcut {
@@ -85,9 +81,10 @@
   outline-offset: 4px;
 }
 .explorer-page .scope-button {
-  min-height: 40px;
+  min-height: 36px;
+  padding-inline: 8px;
   scroll-margin-block: 10px;
-  font-size: 14px;
+  font-size: var(--text-body);
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -108,7 +105,7 @@
 }
 .explorer-page .results-heading h2,
 .explorer-page .sidebar-title {
-  font-size: 15px;
+  font-size: 14px;
 }
 .explorer-page .result-item {
   border-radius: 0;
@@ -118,15 +115,16 @@
   outline-offset: -2px;
 }
 .explorer-page .result-item .title {
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 650;
 }
 .explorer-page .result-item .description {
-  font-size: 13px;
+  font-size: var(--text-body);
+  text-wrap: pretty;
   color: var(--muted);
 }
 .explorer-page .result-item .entry-type {
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--subtle);
 }
 .explorer-page .result-item .description:empty,
@@ -137,19 +135,18 @@
   color: var(--accent);
 }
 .explorer-page .reader h1 {
-  font-size: clamp(21px, 1.75vw, 26px);
+  font-size: 23px;
   font-weight: 750;
 }
-.explorer-page .reader .lead {
-  font-size: 15px;
-}
+.explorer-page .reader .lead,
+.explorer-page .prose,
 .explorer-page
   :is(.reader-top, .parameter-tools)
   :is(.text-button, .breadcrumb, .required-control, input[type="search"]) {
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 .explorer-page .parameter-tools input[type="search"] {
-  min-height: 40px;
+  min-height: 36px;
 }
 .explorer-page
   :is(
@@ -159,14 +156,10 @@
     .results-heading span,
     .nav-label
   ) {
-  font-size: 13px;
-}
-.explorer-page .prose {
-  font-size: 15px;
-  line-height: 1.8;
+  font-size: var(--text-small);
 }
 .explorer-page .prose h2 {
-  font-size: 19px;
+  font-size: var(--text-heading);
 }
 .explorer-page .prose :is(table, pre) {
   font-size: 13px;
@@ -218,14 +211,22 @@
   box-shadow: var(--shadow);
   z-index: 30;
 }
-@media (min-width: 1300px) {
+@media (min-width: 1101px) {
   .explorer-page .layout {
-    grid-template-columns: 236px clamp(300px, 22vw, 370px) minmax(0, 1fr);
+    /* Leave room for the parameter table on 1280px displays. */
+    grid-template-columns: 200px clamp(264px, 30vw - 120px, 336px) minmax(
+        0,
+        1fr
+      );
+  }
+  .explorer-page .reader-inner {
+    max-width: 944px;
+    padding: 24px 24px 72px;
   }
 }
 @media (min-width: 701px) {
   .explorer-page .topbar {
-    grid-template-columns: clamp(152px, 15vw, 212px) minmax(200px, 1fr) auto auto;
+    grid-template-columns: clamp(156px, 15vw, 168px) minmax(200px, 1fr) auto auto;
     min-height: var(--header-height);
     column-gap: clamp(16px, 2vw, 24px);
   }
@@ -272,6 +273,12 @@
   .explorer-page .wordmark img {
     width: 30px;
   }
+  .explorer-page .search-box input {
+    height: 44px;
+  }
+  .explorer-page .reader h1 {
+    font-size: 21px;
+  }
   .explorer-page .reader-top {
     margin-bottom: 12px;
   }
@@ -285,9 +292,8 @@
   .explorer-page .reader-top .breadcrumb {
     margin-top: 3px;
   }
-  .explorer-page .prose,
-  .explorer-page .reader .lead {
-    font-size: 14px;
+  .explorer-page .parameter-tools input[type="search"] {
+    min-height: 40px;
   }
 }
 @media (forced-colors: active) {
@@ -367,7 +373,7 @@
   .explorer-page .action-parameters td:first-child {
     order: -2;
     flex: 1;
-    font-size: 14px;
+    font-size: var(--text-body);
     color: var(--ink);
   }
   .explorer-page .action-parameters td:nth-child(5) {
@@ -380,7 +386,7 @@
     order: 0;
     width: 100%;
     min-width: 0;
-    font-size: 14px;
+    font-size: var(--text-body);
     color: var(--ink);
     margin-bottom: 4px;
   }

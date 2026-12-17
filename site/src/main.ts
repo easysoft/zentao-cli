@@ -303,8 +303,8 @@ applyRoute(true);
 window.addEventListener("hashchange", () => applyRoute(false));
 
 // Update the sticky header only when a section crosses its edge.
-const rootMargin = "-72px 0px 0px";
 const header = document.querySelector<HTMLElement>(".header")!;
+const rootMargin = `-${header.offsetHeight + 4}px 0px 0px`;
 // Let the sky show through only while the entire header is still over it.
 new IntersectionObserver(
   ([entry]) =>
@@ -331,7 +331,6 @@ const observer = new IntersectionObserver(
       else link.removeAttribute("aria-current");
     }
   },
-  // Keep the observed edge just below both header sizes, even after rotation.
   { rootMargin },
 );
 sections.forEach((section) => observer.observe(section));

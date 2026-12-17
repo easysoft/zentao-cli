@@ -1,34 +1,40 @@
 /* Documentation reuses the landing page's type, brand and theme tokens. */
 .docs-shell {
+  --reader-inset: 26px;
+  --reader-width: 768px;
   display: grid;
-  grid-template-columns: clamp(240px, 19vw, 280px) minmax(0, 1fr) 220px;
-  gap: clamp(24px, 2.3vw, 36px);
-  width: min(1360px, calc(100% - 2 * var(--gutter)));
+  /* Give the article room for commands before growing the two outlines. */
+  grid-template-columns: minmax(196px, 1.15fr) minmax(0, var(--reader-width)) minmax(
+      172px,
+      1fr
+    );
+  gap: clamp(22px, 2vw, 32px);
+  width: min(var(--content-width), 100% - 2 * var(--gutter));
   margin-inline: auto;
   align-items: start;
 }
 .docs-sidebar,
 .docs-toc {
   position: sticky;
-  top: calc(var(--header-height) + 32px);
+  top: calc(var(--header-height) + var(--reader-inset));
   min-width: 0;
-  margin-block: 32px;
+  margin-block: var(--reader-inset);
 }
 .docs-sidebar {
   z-index: 5;
   border-right: 1px solid var(--border);
-  padding-right: clamp(16px, 1.5vw, 24px);
+  padding-right: clamp(14px, 1.3vw, 20px);
 }
 .docs-search {
   position: relative;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 .docs-search kbd {
   padding: 1px 6px;
   border-radius: var(--radius-label);
   border: 1px solid var(--border);
   background: var(--surface-soft);
-  font: 13px var(--mono);
+  font: var(--text-small) var(--mono);
 }
 .docs-search-field:focus-within kbd,
 .docs-search-field:has(input:not(:placeholder-shown)) kbd {
@@ -45,15 +51,14 @@
   color: var(--muted);
 }
 .docs-search-field > [data-icon] {
-  font-size: 20px;
+  font-size: 18px;
   color: var(--accent);
 }
 .docs-search-field input {
   font: inherit;
-  font-size: 14px;
   width: 100%;
   min-width: 0;
-  height: 42px;
+  height: 36px;
   background: transparent;
   color: var(--ink);
   border: 0;
@@ -99,7 +104,6 @@
 #docs-search-status {
   padding: 16px 20px;
   color: var(--muted);
-  font-size: 14px;
   line-height: 1.8;
 }
 #docs-search-results {
@@ -124,14 +128,14 @@
 #docs-search-results strong {
   grid-column: 1;
   grid-row: 1;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.7;
   font-weight: 650;
 }
 #docs-search-results span {
   max-width: 13em;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 #docs-search-results p {
   grid-column: 1 / -1;
@@ -140,12 +144,13 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   color: var(--muted);
-  font-size: 14px;
   line-height: 1.8;
   text-wrap: pretty;
 }
 .docs-navigation {
-  max-height: calc(100dvh - var(--header-height) - 124px);
+  max-height: calc(
+    100dvh - var(--header-height) - 2 * var(--reader-inset) - 56px
+  );
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -160,27 +165,26 @@
 .docs-nav-heading {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 16px;
-  font-weight: 750;
-  margin: 0 0 8px;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 0 6px;
   padding-inline: 8px;
 }
 .docs-nav-heading [data-icon] {
   color: var(--highlight);
-  font-size: 20px;
+  font-size: 17px;
 }
 .docs-nav-list + .docs-nav-heading {
   border-top: 1px solid var(--border);
-  margin-top: 16px;
-  padding-top: 20px;
+  margin-top: 14px;
+  padding-top: 16px;
 }
 .docs-nav-link {
   position: relative;
   display: block;
-  padding: 8px 10px 8px 38px;
-  font-size: clamp(14px, 1.06vw, 15px);
-  line-height: 1.65;
+  padding: 6px 8px 6px 33px;
+  line-height: 1.6;
   color: var(--muted);
   clip-path: var(--pixel-cut);
   outline-offset: -4px;
@@ -200,8 +204,8 @@
 .docs-toc-link[aria-current="location"]::before {
   content: "";
   position: absolute;
-  left: 15px;
-  top: calc(0.825em + 5px);
+  left: 13px;
+  top: calc(0.8em + 3px);
   width: 6px;
   height: 6px;
   background: currentColor;
@@ -209,14 +213,14 @@
 
 .docs-reader {
   min-width: 0;
-  padding-top: 32px;
+  padding-top: var(--reader-inset);
 }
 .docs-breadcrumb {
   display: flex;
   gap: 10px;
   color: var(--subtle);
-  font-size: 14px;
-  margin-bottom: 22px;
+  font-size: var(--text-small);
+  margin-bottom: 16px;
   line-height: 1.7;
 }
 .docs-shortcuts {
@@ -225,7 +229,6 @@
   flex-wrap: wrap;
   margin-bottom: 24px;
   color: var(--accent);
-  font-size: 14px;
   font-weight: 600;
 }
 .docs-shortcuts a {
@@ -242,7 +245,6 @@
   color: var(--muted);
 }
 .doc-prose {
-  font-size: clamp(15px, 1.12vw, 16px);
   line-height: 1.85;
   overflow-wrap: break-word;
 }
@@ -255,11 +257,11 @@
   position: relative;
 }
 .doc-prose h1 {
-  font-size: clamp(30px, 2.56vw, 38px);
-  line-height: 1.35;
-  font-weight: 800;
-  letter-spacing: -1px;
-  margin-bottom: 18px;
+  font-size: var(--text-title);
+  line-height: 1.4;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  margin-bottom: 14px;
 }
 .doc-prose h1 [data-icon] {
   font-size: 1.08em;
@@ -268,25 +270,26 @@
   vertical-align: -0.16em;
 }
 .doc-prose h2 {
-  font-size: clamp(21px, 1.8vw, 26px);
-  font-weight: 750;
-  line-height: 1.55;
-  letter-spacing: -0.5px;
-  margin: 40px 0 16px;
-  padding-bottom: 10px;
+  font-size: var(--text-heading);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: -0.015em;
+  margin: 32px 0 12px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--border);
 }
 .doc-prose h3 {
-  font-size: clamp(18px, 1.38vw, 20px);
+  font-size: var(--text-subheading);
+  line-height: 1.55;
   letter-spacing: -0.2px;
-  margin: 26px 0 12px;
-}
-.doc-prose h4 {
-  font-size: 16px;
   margin: 24px 0 10px;
 }
+.doc-prose h4 {
+  font-size: 14px;
+  margin: 20px 0 8px;
+}
 .doc-prose p {
-  margin: 15px 0;
+  margin: 12px 0;
 }
 .doc-prose > h1 + p {
   color: var(--muted);
@@ -316,7 +319,7 @@
 .doc-prose ul,
 .doc-prose ol {
   padding-left: 24px;
-  margin: 17px 0;
+  margin: 14px 0;
 }
 .doc-prose li {
   padding-left: 3px;
@@ -330,9 +333,9 @@
   accent-color: var(--accent);
 }
 .doc-prose code {
-  font-size: 0.9em;
+  font-size: max(12px, 0.92em);
   color: var(--ink);
-  padding: 2px 5px;
+  padding: 2px 4px;
   background: var(--surface-soft);
   border-radius: var(--radius-label);
   overflow-wrap: anywhere;
@@ -351,7 +354,7 @@
 }
 .doc-code {
   clip-path: var(--pixel-cut);
-  margin-block: 20px;
+  margin-block: 16px;
   background: var(--terminal);
   color: var(--terminal-ink);
   scrollbar-color: var(--terminal-line) var(--terminal);
@@ -361,13 +364,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 38px;
-  padding: 3px 12px 3px 18px;
+  min-height: 36px;
+  padding: 2px 8px 2px 14px;
   border-bottom: 1px solid var(--terminal-line);
   background: var(--terminal-top);
 }
 .doc-code-language {
-  font-size: 13px;
+  font-size: var(--text-small);
   font-family: var(--mono);
   color: var(--terminal-muted);
 }
@@ -379,9 +382,10 @@
   border-radius: var(--radius-label);
   background: transparent;
   color: var(--terminal-ink);
-  padding: 6px 8px;
-  min-height: 36px;
-  font-size: 14px;
+  padding: 4px 8px;
+  min-height: 30px;
+  line-height: 1.5;
+  font-size: var(--text-small);
 }
 .doc-copy:hover {
   color: var(--terminal-ink);
@@ -396,10 +400,10 @@
 }
 .doc-prose pre {
   margin: 0;
-  padding: 16px;
+  padding: 13px 14px;
   overflow: auto;
-  font-size: clamp(13px, 1.04vw, 15px);
-  line-height: 1.85;
+  font-size: 13px;
+  line-height: 1.75;
   tab-size: 2;
 }
 .doc-prose pre code {
@@ -412,7 +416,7 @@
 }
 .doc-table-wrap {
   overflow-x: auto;
-  margin-block: 22px;
+  margin-block: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-small);
 }
@@ -420,8 +424,7 @@
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: 14px;
-  line-height: 1.8;
+  line-height: 1.7;
 }
 .doc-prose th {
   font-weight: 650;
@@ -430,9 +433,9 @@
 }
 .doc-prose th,
 .doc-prose td {
-  padding: 11px 14px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--border);
-  min-width: 90px;
+  min-width: 5em;
   vertical-align: top;
 }
 .doc-prose tbody tr:last-child td {
@@ -442,7 +445,11 @@
   background: var(--surface-soft);
 }
 .doc-prose td code {
-  font-size: 13px;
+  font-size: var(--text-small);
+}
+/* Allow for dashed parameter names without widening short status columns. */
+.doc-prose td:first-child {
+  min-width: min(9em, 28vw);
 }
 .doc-prose td:first-child code {
   white-space: nowrap;
@@ -450,6 +457,7 @@
 }
 .doc-prose td:last-child {
   min-width: 180px;
+  overflow-wrap: anywhere;
 }
 .doc-prose details {
   border: 1px solid var(--border);
@@ -461,7 +469,6 @@
 .doc-prose details summary {
   cursor: pointer;
   color: var(--accent);
-  font-size: 14px;
   font-weight: 600;
   padding-block: 12px;
 }
@@ -470,14 +477,14 @@
 }
 .docs-toc {
   border-left: 1px solid var(--border);
-  padding-left: 22px;
+  padding-left: clamp(12px, 1.2vw, 18px);
 }
 .docs-toc summary {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
   list-style: none;
   color: var(--ink);
-  margin-bottom: 17px;
+  margin-bottom: 12px;
   cursor: pointer;
 }
 .docs-toc summary::-webkit-details-marker {
@@ -487,7 +494,9 @@
   display: none;
 }
 .docs-toc nav {
-  max-height: calc(100dvh - var(--header-height) - 108px);
+  max-height: calc(
+    100dvh - var(--header-height) - 2 * var(--reader-inset) - 36px
+  );
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -499,17 +508,16 @@
 .docs-toc-link {
   display: block;
   position: relative;
-  padding: 8px 6px 8px 18px;
+  padding: 6px 4px 6px 17px;
   border-left: 2px solid transparent;
   outline-offset: -2px;
-  font-size: 14px;
   color: var(--muted);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 .docs-toc-link[data-level="3"] {
-  padding-left: 30px;
-  font-size: 13px;
+  padding-left: 28px;
+  font-size: var(--text-small);
 }
 .docs-toc-link[aria-current="location"]::before {
   left: 5px;
@@ -537,7 +545,7 @@
   color: var(--accent);
 }
 .docs-page-link span {
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--subtle);
 }
 .docs-page-link[rel="next"] {
@@ -550,7 +558,7 @@
   gap: 20px;
   padding-block: 35px;
   margin-top: 26px;
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--subtle);
   border-top: 1px solid var(--border);
 }
@@ -558,18 +566,9 @@
   width: 12px;
   height: 12px;
 }
-@media (max-width: 1300px) {
-  .docs-shell {
-    gap: 24px;
-    grid-template-columns: 216px minmax(0, 1fr) 176px;
-  }
-  .docs-toc {
-    padding-left: 14px;
-  }
-}
 @media (max-width: 1100px) {
   .docs-shell {
-    grid-template-columns: 206px minmax(0, 1fr);
+    grid-template-columns: minmax(196px, 1fr) minmax(0, var(--reader-width));
     grid-template-areas: "sidebar toc" "sidebar content";
     grid-template-rows: min-content 1fr;
     gap: 0 24px;
@@ -585,7 +584,7 @@
   .docs-toc {
     grid-area: toc;
     position: static;
-    margin: 35px 0 24px;
+    margin: var(--reader-inset) 0 20px;
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
@@ -596,9 +595,9 @@
     justify-content: space-between;
     cursor: pointer;
     pointer-events: auto;
-    padding: 13px 17px;
+    padding: 11px 15px;
     margin: 0;
-    font-size: 14px;
+    font-size: var(--text-body);
   }
   .docs-toc summary > [data-icon] {
     display: inline-flex;
@@ -611,13 +610,11 @@
     padding: 0 17px 13px;
     max-height: 350px;
   }
-  .doc-prose h1 {
-    font-size: 27px;
-  }
 }
 @media (max-width: 767px) {
   .docs-search-field input {
     font-size: 16px;
+    height: 42px;
   }
   .docs-search kbd {
     display: none;
@@ -678,6 +675,7 @@
   }
   .docs-nav-link {
     min-height: 44px;
+    padding-block: 10px;
   }
 
   .docs-toc {
@@ -698,19 +696,8 @@
   .docs-breadcrumb {
     display: none;
   }
-  .doc-prose {
-    font-size: 14px;
-  }
-  .doc-prose h1 {
-    font-size: 24px;
-    letter-spacing: -0.5px;
-  }
-  .doc-prose h2 {
-    font-size: 19px;
-    margin-top: 32px;
-  }
-  .doc-prose h3 {
-    font-size: 16px;
+  .doc-prose p {
+    margin-block: 15px;
   }
   .doc-prose ul,
   .doc-prose ol {
@@ -722,12 +709,13 @@
   }
   .doc-copy {
     min-height: 36px;
+    font-size: 14px;
   }
   .docs-toc-link {
     min-height: 36px;
   }
-  .docs-toc-link[data-level="3"] {
-    font-size: 13px;
+  .docs-nav-link[aria-current="page"]::before {
+    top: calc(0.8em + 7px);
   }
   .docs-pagination {
     margin-top: 35px;

@@ -104,8 +104,15 @@
     4px calc(100% - 12px),
     0 calc(100% - 12px)
   );
-  --header-height: 68px;
-  --gutter: clamp(24px, 4.2vw, 96px);
+  /* Keep the reading size stable as the desktop columns expand. */
+  --text-small: 12px;
+  --text-body: 13px;
+  --text-subheading: 16px;
+  --text-heading: 20px;
+  --text-title: 26px;
+  --header-height: 56px;
+  --content-width: 1248px;
+  --gutter: clamp(24px, 3.4vw, 72px);
   font-family: var(--sans);
   color: var(--ink);
   background: var(--page);
@@ -141,7 +148,7 @@
   box-sizing: border-box;
 }
 body {
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 body,
 h1,
@@ -226,7 +233,7 @@ pre {
   font-size: 18px;
 }
 .container {
-  width: min(1312px, 100% - 2 * var(--gutter));
+  width: min(var(--content-width), 100% - 2 * var(--gutter));
   margin-inline: auto;
 }
 .skip-link {
@@ -282,13 +289,13 @@ pre {
   gap: 10px;
   width: fit-content;
   white-space: nowrap;
-  font: 800 22px / 1.15 var(--mono);
+  font: 800 19px / 1.15 var(--mono);
   letter-spacing: -0.045em;
   color: var(--ink);
 }
 .wordmark img {
   flex: none;
-  width: 40px;
+  width: 34px;
 }
 /* The drawn wordmark belongs to the default brand. Keep other names as text. */
 @supports (mask-image: linear-gradient(black, black)) {
@@ -309,19 +316,19 @@ pre {
   align-items: center;
 }
 .navigation {
-  gap: clamp(24px, 3.4vw, 44px);
+  gap: clamp(22px, 2.8vw, 36px);
 }
 .navigation a {
   display: flex;
   align-items: center;
   min-height: calc(var(--header-height) - 1px);
-  font-size: clamp(15px, 1.15vw, 17px);
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 600;
   white-space: nowrap;
 }
 .navigation a[aria-current] {
   color: var(--accent);
-  box-shadow: inset 0 -3px var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
 }
 .header-actions {
   justify-self: end;
@@ -329,11 +336,11 @@ pre {
 }
 .github-link {
   gap: 9px;
-  font: 550 14px / 1.2 var(--mono);
+  font: 550 var(--text-body) / 1.2 var(--mono);
   min-height: 40px;
 }
 .github-link [data-icon] {
-  font-size: 22px;
+  font-size: 20px;
 }
 .github-link::after {
   content: "";
@@ -448,6 +455,9 @@ pre {
 }
 
 /* Query playground */
+.home {
+  --content-width: 1152px;
+}
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -457,18 +467,17 @@ pre {
 .hero-content {
   grid-area: 1 / 1;
   z-index: 2;
-  max-width: 1264px;
   display: grid;
   grid-template-columns: 42% 53%;
   align-items: center;
   justify-content: space-between;
-  padding-block: clamp(44px, min(4.4vw, 7vh), 76px) 4px;
+  padding-block: clamp(44px, min(4vw, 7vh), 60px) 10px;
 }
 .hero-copy h1 {
-  font-size: clamp(40px, 5.15vw, 76px);
-  line-height: 1.18;
+  font-size: clamp(40px, 4.4vw, 56px);
+  line-height: 1.2;
   letter-spacing: -0.035em;
-  font-weight: 800;
+  font-weight: 750;
   overflow-wrap: anywhere;
 }
 .hero-copy em {
@@ -484,11 +493,11 @@ pre {
   vertical-align: -0.1em;
 }
 .hero-copy p {
-  font-size: clamp(15px, 1.48vw, 21px);
+  font-size: 16px;
   line-height: 1.7;
-  margin-block: clamp(16px, 1.6vw, 22px) clamp(24px, 2.3vw, 32px);
+  margin-block: 16px 24px;
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 500;
 }
 .hero-actions {
   display: flex;
@@ -496,12 +505,10 @@ pre {
   gap: 16px;
 }
 .hero-actions .button {
-  min-height: clamp(46px, 4vw, 58px);
-  font-size: clamp(15px, 1.3vw, 19px);
-  padding-inline: clamp(18px, 2.2vw, 32px);
+  font-size: 14px;
 }
 .terminal {
-  --pad: clamp(18px, 1.8vw, 28px);
+  --pad: clamp(18px, 1.8vw, 22px);
   color: var(--terminal-ink);
   min-width: 0;
   padding-inline: var(--pad);
@@ -537,7 +544,7 @@ pre {
 .terminal-tabs {
   display: flex;
   align-items: center;
-  gap: clamp(16px, 2.4vw, 34px);
+  gap: clamp(16px, 2vw, 26px);
 }
 .terminal-tabs button {
   position: relative;
@@ -545,8 +552,7 @@ pre {
   align-items: center;
   gap: 8px;
   font-weight: 650;
-  font-size: clamp(14px, 1.2vw, 17px);
-  min-height: clamp(48px, 4vw, 60px);
+  min-height: 44px;
   white-space: nowrap;
 }
 .terminal-tabs button[aria-selected="true"],
@@ -567,17 +573,17 @@ pre {
   font-size: 1.25em;
 }
 .demo-label {
-  font-size: clamp(13px, 1.03vw, 15px);
+  font-size: var(--text-small);
   white-space: nowrap;
 }
 .demo-panel h2 {
   display: flex;
   align-items: center;
   gap: 0.5em;
-  font-size: clamp(17px, 1.65vw, 24px);
+  font-size: 18px;
   line-height: 1.5;
   letter-spacing: -0.015em;
-  margin-top: clamp(16px, 1.5vw, 22px);
+  margin-top: 16px;
 }
 .demo-panel h2 [data-icon] {
   font-size: 1.06em;
@@ -585,13 +591,12 @@ pre {
   color: var(--terminal-accent);
 }
 .demo-panel p {
-  font-size: clamp(14px, 1.16vw, 17px);
   line-height: 1.7;
   margin: 8px 0 16px;
   color: var(--terminal-muted);
 }
 .demo-results {
-  --row: clamp(38px, 3.3vw, 48px);
+  --row: 38px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -606,10 +611,9 @@ pre {
   align-items: center;
   padding-inline: clamp(0px, 1vw, 12px);
   border-top: 1px solid var(--terminal-line);
-  font-size: clamp(14px, 1.2vw, 17px);
 }
 .demo-results code {
-  font-size: 0.94em;
+  font-size: 1em;
   color: var(--terminal-accent);
   font-weight: 600;
 }
@@ -617,7 +621,7 @@ pre {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: 0.91em;
+  font-size: var(--text-small);
   color: var(--terminal-ink);
   min-width: 5em;
 }
@@ -638,9 +642,8 @@ pre {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: clamp(14px, 1.08vw, 16px);
   font-weight: 500;
-  min-height: clamp(48px, 4vw, 60px);
+  min-height: 44px;
   color: var(--terminal-ink);
 }
 .home summary {
@@ -683,22 +686,21 @@ pre {
   color: var(--terminal-ink);
 }
 .demo-tools .inline-link {
-  font-size: 14px;
   margin: 6px 0 12px;
 }
 
 /* Setup */
 .section {
-  padding-block: clamp(40px, 3.7vw, 56px);
+  padding-block: clamp(40px, 3.7vw, 48px);
 }
 .section h2 {
   display: flex;
   align-items: center;
   gap: 0.45em;
-  font-size: clamp(25px, 2.6vw, 38px);
-  font-weight: 800;
-  line-height: 1.28;
-  letter-spacing: -0.03em;
+  font-size: var(--text-title);
+  font-weight: 750;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
 }
 .section h2 [data-icon] {
   font-size: 1.08em;
@@ -706,7 +708,7 @@ pre {
 }
 .setup {
   position: relative;
-  padding-top: clamp(30px, 2.8vw, 42px);
+  padding-top: 32px;
 }
 #start {
   position: absolute;
@@ -720,24 +722,21 @@ pre {
 }
 .section-heading {
   justify-content: space-between;
-  margin-bottom: clamp(24px, 2.3vw, 34px);
-}
-.remote-guide {
-  font-size: clamp(15px, 1.18vw, 17px);
+  margin-bottom: 24px;
 }
 .remote-guide > :nth-child(2) {
   display: none;
 }
 .integration-layout {
   display: grid;
-  grid-template-columns: clamp(232px, 22vw, 324px) minmax(0, 1fr);
-  gap: clamp(24px, 2.5vw, 38px);
+  grid-template-columns: clamp(210px, 20vw, 248px) minmax(0, 1fr);
+  gap: clamp(22px, 2.5vw, 32px);
   align-items: start;
 }
 .agent-selector {
   display: grid;
   gap: 2px;
-  padding-right: clamp(16px, 1.5vw, 24px);
+  padding-right: 16px;
   border-right: 1px solid var(--border);
 }
 .agent-option {
@@ -747,10 +746,9 @@ pre {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 clamp(12px, 1.25vw, 18px);
-  min-height: clamp(44px, 3.4vw, 50px);
-  font-size: clamp(15px, 1.18vw, 17px);
-  font-weight: 650;
+  padding-inline: 12px;
+  min-height: 40px;
+  font-weight: 600;
   text-align: left;
   border-radius: var(--radius-small);
 }
@@ -800,12 +798,12 @@ pre {
 }
 .guide-heading {
   min-height: 44px;
-  padding-bottom: 16px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 .guide-heading h3 {
-  font-size: clamp(20px, 2.15vw, 32px);
+  font-size: var(--text-heading);
   letter-spacing: -0.03em;
   line-height: 1.25;
 }
@@ -850,8 +848,8 @@ pre {
 .method-options span {
   display: grid;
   place-items: center;
-  padding-inline: clamp(14px, 1.55vw, 24px);
-  min-height: clamp(36px, 2.8vw, 42px);
+  padding-inline: 16px;
+  min-height: 34px;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -878,7 +876,7 @@ pre {
 }
 .guide-steps {
   counter-reset: step;
-  --marker: 36px;
+  --marker: 32px;
 }
 .step {
   position: relative;
@@ -886,12 +884,12 @@ pre {
   counter-increment: step;
 }
 .step:has(~ .step:not([hidden])) {
-  padding-bottom: 26px;
+  padding-bottom: 22px;
 }
 .step:has(~ .step:not([hidden]))::after {
   content: "";
   position: absolute;
-  inset: 32px auto 4px calc(var(--marker) / 2);
+  inset: 28px auto 4px calc(var(--marker) / 2);
   border-left: 1px dashed var(--strong-border);
 }
 .step::before {
@@ -900,20 +898,20 @@ pre {
   left: 0;
   top: 1px;
   width: var(--marker);
-  height: 28px;
+  height: 24px;
   clip-path: var(--pixel-cut);
   display: grid;
   place-items: center;
   background: var(--highlight);
   color: var(--on-highlight);
-  font: 800 15px / 1 var(--mono);
+  font: 750 var(--text-body) / 1 var(--mono);
 }
 .step-title {
   display: block;
-  font-size: 19px;
-  font-weight: 750;
+  font-size: var(--text-subheading);
+  font-weight: 700;
   letter-spacing: -0.015em;
-  line-height: 30px;
+  line-height: 26px;
 }
 .install > summary,
 .install-options,
@@ -946,7 +944,7 @@ pre {
 .install-tabs button {
   position: relative;
   padding-inline: 14px;
-  min-height: 42px;
+  min-height: 38px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -967,7 +965,7 @@ pre {
 }
 .runtime {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-small);
   line-height: 2;
 }
 .standalone-downloads {
@@ -985,6 +983,7 @@ pre {
 }
 .standalone-downloads small {
   color: var(--muted);
+  font-size: var(--text-small);
   font-weight: 400;
 }
 .standalone-downloads dd,
@@ -1203,7 +1202,7 @@ pre {
 }
 .cli-layout p,
 .deploy-intro p {
-  font-size: 16px;
+  line-height: 1.75;
   color: var(--muted);
   margin-block: 12px 24px;
 }
@@ -1251,7 +1250,7 @@ pre {
 }
 #panel-md small {
   color: var(--terminal-muted);
-  font-size: max(0.87em, 13px);
+  font-size: var(--text-small);
 }
 .output-panel {
   color: var(--terminal-ink);
@@ -1260,7 +1259,6 @@ pre {
 .full-json summary {
   margin-top: 14px;
   color: var(--terminal-accent);
-  font-size: 14px;
 }
 .full-json[open] summary {
   margin-bottom: 14px;
@@ -1271,7 +1269,6 @@ pre {
 }
 .deploy-intro p {
   max-width: 24em;
-  line-height: 1.75;
   margin-bottom: 8px;
 }
 .deploy-section .guide-path {
@@ -1296,7 +1293,7 @@ pre {
   gap: 12px;
   justify-content: space-between;
   align-items: center;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
   padding-block: 16px;
   line-height: 1.5;
@@ -1386,51 +1383,8 @@ pre {
   }
 }
 
-@media (min-width: 1280px) {
-  .wordmark {
-    font-size: 24px;
-  }
-  .wordmark img {
-    width: 44px;
-  }
-  .github-link {
-    font-size: 16px;
-  }
-  .section {
-    font-size: clamp(15px, 1.1vw, 16px);
-  }
-  .guide-steps {
-    --marker: 40px;
-  }
-  .step::before {
-    font-size: 16px;
-    height: 30px;
-  }
-  .step-title {
-    font-size: 21px;
-    line-height: 32px;
-  }
-  .step:has(~ .step:not([hidden])) {
-    padding-bottom: 30px;
-  }
-  .install-tabs button {
-    min-height: 46px;
-    padding-inline: 18px;
-  }
-  .runtime {
-    font-size: 14px;
-  }
-  .command-line {
-    --line-padding: calc(22px - 0.825em);
-    min-height: 48px;
-    padding-inline: 18px 8px;
-  }
-}
 /* Smaller screens retain the same terminal, with a native client picker. */
 @media (max-width: 1150px) {
-  :root {
-    --gutter: 4vw;
-  }
   .hero-content {
     grid-template-columns: 41% 55%;
   }
@@ -1444,17 +1398,11 @@ pre {
   .terminal-tabs {
     gap: 20px;
   }
-  .integration-layout {
-    gap: 2.6vw;
-  }
   .method-options {
     margin-left: 0;
   }
   .method-options span {
     padding-inline: 13px;
-  }
-  .agent-option {
-    font-size: 14px;
   }
   .step {
     padding-left: calc(var(--marker) + 14px);
@@ -1465,18 +1413,12 @@ pre {
   }
 }
 @media (min-width: 768px) and (max-width: 940px) {
-  :root {
-    --gutter: 3.4vw;
-  }
   .wordmark {
     font-size: 18px;
     gap: 8px;
   }
   .wordmark img {
     width: 32px;
-  }
-  .navigation a {
-    font-size: 14px;
   }
   .header-actions {
     gap: 10px;
@@ -1488,19 +1430,11 @@ pre {
     gap: 8px;
   }
   .hero-actions .button {
-    font-size: 14px;
-    min-height: 44px;
     gap: 7px;
     padding-inline: 12px;
   }
   .hero-actions .button [data-icon] {
     font-size: 18px;
-  }
-  .hero-copy h1 {
-    font-size: 5.15vw;
-  }
-  .hero-copy p {
-    line-height: 1.7;
   }
   .terminal {
     --pad: 16px;
@@ -1513,9 +1447,6 @@ pre {
   }
   .demo-results li {
     padding: 0;
-  }
-  .integration-layout {
-    grid-template-columns: 214px minmax(0, 1fr);
   }
   .agent-selector {
     padding-right: 12px;
@@ -1531,14 +1462,7 @@ pre {
     gap: 8px;
   }
   .method-options span {
-    font-size: 13px;
     padding-inline: 8px;
-  }
-  .guide-steps {
-    --marker: 32px;
-  }
-  .step-title {
-    font-size: 17px;
   }
   .agent-option .client-name {
     gap: 8px;
@@ -1561,8 +1485,11 @@ pre {
 }
 @media (max-width: 767px) {
   :root {
+    --text-small: 13px;
+    --text-body: 14px;
+    --text-heading: 19px;
+    --text-title: clamp(21px, 6.6vw, 24px);
     --gutter: clamp(14px, 4.5vw, 32px);
-    --header-height: 56px;
   }
   .header-inner {
     grid-template-columns: 1fr auto;
@@ -1577,6 +1504,9 @@ pre {
   .github-link {
     justify-content: center;
     width: 40px;
+  }
+  .github-link [data-icon] {
+    font-size: 22px;
   }
   .github-link span + span,
   .github-link::after {
@@ -1632,7 +1562,6 @@ pre {
     grid-template-columns: minmax(0, 1fr);
     padding-top: clamp(28px, 7vw, 44px);
     gap: 24px;
-    padding-bottom: 10px;
   }
   .hero-copy h1 {
     font-size: clamp(38px, 11.8vw, 54px);
@@ -1646,7 +1575,6 @@ pre {
   }
   .hero-actions .button {
     min-height: 46px;
-    font-size: 14px;
   }
   .terminal {
     --pad: clamp(16px, 4vw, 24px);
@@ -1659,9 +1587,6 @@ pre {
   }
   .demo-results li {
     padding-inline: 0;
-  }
-  .demo-panel h2 {
-    margin-top: 16px;
   }
   .demo-panel p {
     margin-block: 7px 14px;
@@ -1765,16 +1690,11 @@ pre {
   .quiet-button [data-icon] {
     font-size: 21px;
   }
-  .guide-steps {
-    --marker: 32px;
-  }
   .step {
     padding-left: 20px;
   }
   .step::before {
-    height: 24px;
     top: 3px;
-    font-size: 14px;
   }
   .step:has(~ .step:not([hidden]))::after {
     left: 10px;
@@ -1782,6 +1702,7 @@ pre {
   .step-title {
     padding-left: 22px;
     font-size: 17px;
+    line-height: 30px;
   }
   .step:has(~ .step:not([hidden])) {
     padding-bottom: 20px;
