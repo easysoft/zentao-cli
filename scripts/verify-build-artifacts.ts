@@ -31,18 +31,25 @@ try {
     mkdirSync(runtimeDir);
     const configPath = join(temporaryDir, 'config.json');
     writeFileSync(configPath, JSON.stringify({ profiles: [] }));
-    const executable = join(temporaryDir, process.platform === 'win32' ? 'zentao.exe' : 'zentao');
-
-    run([process.execPath, 'scripts/build.ts', '--compile', '--minify', '--outfile', executable], projectDir);
+    const extension = process.platform === 'win32' ? '.exe' : '';
+    const native = join(temporaryDir, 'zentao-aot' + extension);
+    const bytecode = join(temporaryDir, 'zentao-bytecode' + extension);
+    const build = [process.execPath, 'run', 'build:sf', '--'];
+    run([...build, '--outfile', native], projectDir);
+    run([...build, '--bytecode', '--outfile', bytecode], projectDir);
 
     const sourceDir = join(projectDir, 'skills');
-    const expectedFiles = listFiles(sourceDir);
+    // Only files inside skill directories are exported, including their dotfiles.
+    const expectedFiles = listFiles(sourceDir).filter(file => dirname(file) !== '.');
     assert.ok(expectedFiles.length > 0);
 
     for (const [name, command] of [
         ['node', [nodeExecutable, join(projectDir, 'bin', 'zentao.js')]],
-        ['standalone', [executable]],
+        ['aot', [native]],
+        ['bytecode', [bytecode]],
     ] as const) {
+        const help = run([...command, '--config', configPath, 'help', 'product', 'list', '--format=json'], runtimeDir);
+        assert.equal(JSON.parse(help).data.command, 'product list');
         const outputDir = join(temporaryDir, `${name}-skills`);
         run([...command, '--config', configPath, 'skill', 'export', outputDir], runtimeDir);
         assert.deepEqual(listFiles(outputDir), expectedFiles);

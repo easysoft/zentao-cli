@@ -6,13 +6,14 @@ import { buildCompileOptions, parseBuildArgs } from './build-options.js';
 
 import { loadBrand, option, outputDirectory, prepareOutput } from './brand-config.js';
 import { buildDistribution, copyDocuments, writeBrandAssets } from './build-distribution.js';
-const brandFile = option(process.argv.slice(2), '--brand');
-if (brandFile && !process.argv.includes('--compile')) {
-    await buildDistribution(brandFile, outputDirectory(option(process.argv.slice(2), '--outdir'), process.cwd()));
+const args = process.argv.slice(2);
+const buildArgs = parseBuildArgs(args);
+const brandFile = option(args, '--brand');
+if (brandFile && !buildArgs.compile) {
+    await buildDistribution(brandFile, outputDirectory(option(args, '--outdir'), process.cwd()));
     process.exit(0);
 }
 const resolvedBrand = loadBrand(brandFile);
-const buildArgs = parseBuildArgs(process.argv.slice(2));
 const brandSkills = resolvedBrand && buildArgs.compile ? mkdtempSync(join(tmpdir(), 'cli-brand-skills-')) : undefined;
 if (brandSkills) {
     copyDocuments('skills', brandSkills, resolvedBrand, 'skills');
@@ -21,7 +22,7 @@ if (brandSkills) {
 const skillsDirectory = brandSkills ?? 'skills';
 const skillFiles = buildArgs.compile
     ? Object.fromEntries(
-        [...new Bun.Glob('**/*').scanSync({ cwd: skillsDirectory, onlyFiles: true, dot: true })]
+        [...new Bun.Glob('*/**/*').scanSync({ cwd: skillsDirectory, onlyFiles: true, dot: true })]
             .sort()
             .map((path) => [path.split(sep).join('/'), readFileSync(join(skillsDirectory, path)).toString('base64')]),
     )
@@ -30,7 +31,8 @@ if (brandSkills) rmSync(brandSkills, { recursive: true, force: true });
 const commonOptions = {
     entrypoints: ['src/index.ts'],
     sourcemap: buildArgs.sourcemap,
-    bytecode: buildArgs.bytecode,
+    // Bytecode defaults to CommonJS, but the CLI entry point uses top-level await.
+    format: 'esm' as const,
     minify: buildArgs.minify,
     define: {
         BUILD_VERSION: JSON.stringify(pkg.version),
@@ -52,9 +54,15 @@ if (buildArgs.compile) {
 
         const result = await Bun.build({
             ...commonOptions,
+            bytecode: buildArgs.bytecode,
             compile: {
                 target: option.bunTarget,
                 outfile: option.outfile,
+                aot: buildArgs.aot,
+                trim: buildArgs.trim,
+                // Preserve the original standalone runtime's config loading defaults.
+                autoloadDotenv: true,
+                autoloadBunfig: true,
             },
         });
 
@@ -69,7 +77,7 @@ if (buildArgs.compile) {
         console.log(`Build succeeded: ${option.outfile}`);
     }
 } else {
-    const explicitOutput = option(process.argv.slice(2), '--outdir');
+    const explicitOutput = option(args, '--outdir');
     const nodeOutput = explicitOutput ? outputDirectory(explicitOutput, process.cwd()) : 'dist';
     if (explicitOutput) prepareOutput(nodeOutput);
     else rmSync(nodeOutput, { recursive: true, force: true });
@@ -77,7 +85,6 @@ if (buildArgs.compile) {
         ...commonOptions,
         outdir: nodeOutput,
         target: 'node',
-        format: 'esm',
         packages: 'external',
     });
 

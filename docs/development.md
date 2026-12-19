@@ -43,15 +43,20 @@ bun test tests/module-handler.test.ts
 
 ## 构建
 
+独立版使用 Bun 1.5 构建。`build:sf` 默认开启 `trim` 裁剪运行时。单独构建本机目标时使用 AOT 预编译，跨平台或一次构建多个目标时统一使用 ESM 字节码，包括列表中的本机目标。npm 包仍面向 Node.js 18 及以上版本。
+
 ```bash
 # 构建 npm 发布产物
 bun run build
 
-# 构建当前操作系统所属平台的单文件版本，输出到 release/
+# 构建本机 AOT 独立版，输出到 release/
 bun run build:sf
 
-# 构建所有主流平台的单文件版本，输出到 release/
-bun run build:sf -- --targets=all
+# 在本机验证发布用的字节码版本
+bun run build:sf -- --bytecode --outfile ./release/zentao-bytecode
+
+# 构建全部五个发布目标，等同于 bun run build:sf -- --targets=all
+bun run build:sf:all
 
 # 指定目标平台和输出目录
 bun run build:sf -- --targets=linux-x64,darwin-arm64 --outdir ./artifacts
@@ -62,6 +67,8 @@ bun run build:sf -- --targets=linux-x64 --outfile ./release/zentao
 # 生成 WorkBuddy 的禅道MCP 连接器资源包
 bun run build:workbuddy
 ```
+
+`--aot` 只接受单个本机目标，不能和 `--bytecode` 同用。Bun 1.5 的 AOT 和 `trim` 仍属实验性功能。需要对照原始构建时，运行 `bun run scripts/build.ts --compile --minify`，可单独追加 `--trim`、`--bytecode` 或 `--aot`。构建 npm 包后，运行 `bun run scripts/verify-build-artifacts.ts` 校验 Node.js、AOT 和字节码三个版本的命令帮助与技能导出。
 
 WorkBuddy 用户可查看[接入说明](use-zentao-in-agents.md#workbuddy)。原生凭证表单、本地预览与发布前校验见[连接器说明](../connectors/workbuddy/README.md)。
 
