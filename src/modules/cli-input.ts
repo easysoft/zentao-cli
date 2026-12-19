@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { ModuleAction, ModuleActionOptions, ModuleDefinition } from '../types/index.js';
+import type { ModuleAction, ModuleActionOptions, ModuleActionParam, ModuleDefinition } from '../types/index.js';
 import { ZentaoError } from '../errors.js';
 import { resolveData } from '../utils/stdin.js';
 import { getMarkdownRenderer } from '../utils/markdown.js';
@@ -10,6 +10,20 @@ import { isFileGid, type ValueSchema } from './validation.js';
 import { supportsFileUrl } from './file-url.js';
 
 function invalid(option: string, reason: string): never { throw new ZentaoError('E2009', { option, reason }); }
+
+const defaultFileExtra = '';
+
+/** Keep CLI help aligned with direct uploads without changing the shared SDK schema. */
+export function cliActionContract(mod: ModuleDefinition, action: ModuleAction, definitions?: ModuleActionParam[]) {
+    if (mod.name === 'file' && action.name === 'create') {
+        const requestBody = structuredClone(action.requestBody!);
+        const { extra } = requestBody.schema.properties as { extra: ModuleActionParam };
+        extra.defaultValue = defaultFileExtra;
+        extra.description = '附件标记，默认为空字符串（普通附件），编辑器图片用 editor。23.0 / biz14.0 / max9.0 / ipd6.0 起支持';
+        action = { ...action, requestBody };
+    }
+    return actionContract(mod, action, definitions);
+}
 
 /** Only schema-declared numbers and booleans are coerced; JSON stays typed. */
 export function parseCliValue(value: string | string[] | boolean, schema: ValueSchema): unknown {
@@ -73,7 +87,7 @@ export async function prepareCliParams(mod: ModuleDefinition, action: ModuleActi
     options: ModuleActionOptions, values: Record<string, unknown>, checkFileUrlSite?: (url: string) => void): Promise<Record<string, unknown>> {
     if (options.format === 'raw' && (options.ids || options.all || options.maxItems || options.pick || options.filter?.length || options.search?.length || options.sort || options.searchFields || options.htmlToMarkdown)) invalid('raw', '原始响应不能与本地处理或自动翻页组合');
     const params: Record<string, unknown> = {};
-    const contract = actionContract(mod, action);
+    const contract = cliActionContract(mod, action);
     const definitions = contract.parameters;
     const assign = (name: string, value: unknown) => {
         if (value === undefined) return;
@@ -104,6 +118,9 @@ export async function prepareCliParams(mod: ModuleDefinition, action: ModuleActi
         }
     }
     if (options.data !== undefined) params.data = await resolveData(options.data);
+    if (mod.name === 'file' && action.name === 'create' && params.extra === undefined && !Object.hasOwn(params.data ?? {}, 'extra')) {
+        params.extra = defaultFileExtra;
+    }
     const pagination = paginationFields(mod, action, definitions);
     if (pagination) {
         if (options.page !== undefined) assign(pagination.page.name, parseCliValue(options.page, pagination.page));

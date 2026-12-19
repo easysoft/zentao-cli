@@ -15,6 +15,32 @@ async function run(url: URL, args: string[], token = 'test-token') {
     return { code, stdout, stderr };
 }
 
+test('CLI file create defaults to ordinary attachments and respects explicit extra values', async () => {
+    const extras: Array<FormDataEntryValue | null> = [];
+    const server = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(req) {
+        const url = new URL(req.url);
+        if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '23.0' });
+        const form = await req.formData();
+        extras.push(url.searchParams.has('uid') ? url.searchParams.get('extra') : form.get('extra'));
+        return Response.json({ id: 32 });
+    } });
+    const directory = mkdtempSync(join(tmpdir(), 'zentao-cli-extra-'));
+    try {
+        const file = join(directory, 'attachment.txt');
+        writeFileSync(file, 'fixture');
+        for (const flags of [[], ['--extra='], ['--extra=editor'], ['--data={"extra":"editor"}']]) {
+            const result = await run(server.url, ['file', 'create', '--file', file, '--object-type=bug', '--object-id=115', ...flags]);
+            expect(result.code, result.stderr).toBe(0);
+        }
+        const batch = await run(server.url, ['file', 'create', '--file', file, '--uid=ordinary']);
+        expect(batch.code, batch.stderr).toBe(0);
+        expect(extras).toEqual(['', '', 'editor', 'editor', '']);
+        const help = JSON.parse((await run(server.url, ['help', 'file', 'create'])).stdout).data;
+        expect(help.parameters).toContainEqual(expect.objectContaining({ name: 'extra', defaultValue: '' }));
+        expect(help.requestBody.schema.properties.extra.defaultValue).toBe('');
+    } finally { server.stop(true); rmSync(directory, { recursive: true, force: true }); }
+});
+
 test('CLI binds a pre-uploaded image with the same token and uid', async () => {
     const calls: unknown[] = [];
     const server = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(req) {
@@ -37,7 +63,7 @@ test('CLI binds a pre-uploaded image with the same token and uid', async () => {
         expect(help.code, help.stderr).toBe(0);
         expect(JSON.parse(help.stdout).data.parameters).toContainEqual(expect.objectContaining({ flag: '--uid', name: 'uid', role: 'body', required: false }));
         for (const uid of ['using-flag', 'using_body']) {
-            const uploaded = await run(server.url, ['file', 'create', '--file', file, '--uid', uid]);
+            const uploaded = await run(server.url, ['file', 'create', '--file', file, '--uid', uid, '--extra=editor']);
             expect(uploaded.code, uploaded.stderr).toBe(0);
             const desc = '<img src="file:' + JSON.parse(uploaded.stdout).data.id + '" alt="image.png">';
             const options = uid === 'using-flag' ? ['--uid', uid, '--desc', desc] : ['--data', JSON.stringify({ uid, desc })];

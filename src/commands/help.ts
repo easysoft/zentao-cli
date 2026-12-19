@@ -1,6 +1,7 @@
 import type { Command } from 'commander';
 import { getModule } from '../modules/helper.js';
-import { actionContract, kebabCase } from '../modules/contract.js';
+import { kebabCase } from '../modules/contract.js';
+import { cliActionContract } from '../modules/cli-input.js';
 import { emitResult } from '../utils/output.js';
 import { ZentaoError } from '../errors.js';
 
@@ -34,6 +35,6 @@ export function registerHelpCommand(program: Command): void {
             if (options.format !== 'json') { action.outputHelp(); return; }
             const mod = name ? getModule(name) : undefined;
             const definition = mod?.actions.find(item => kebabCase(item.name) === actionName);
-            emitResult(definition ? actionContract(mod!, definition) : commandDefinition(action), options);
+            emitResult(definition ? cliActionContract(mod!, definition) : commandDefinition(action), options);
         });
 }

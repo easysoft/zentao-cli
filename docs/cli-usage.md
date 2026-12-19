@@ -287,8 +287,8 @@ zentao doc create-my-doc --space-id=1 --lib-id=2 --data '{"title":"开发说明"
 # 修改文档库，自动从同一路径的详情接口补全已有字段
 zentao doc update-lib --lib-id=2 --name=开发文档
 
-# 上传普通 Bug 附件（默认上限 50 MiB）。省略 --extra 时 SDK 发送编辑器图片标记 editor
-zentao file create --file=/path/to/screenshot.png --object-type=bug --object-id=1 --extra=''
+# 上传普通 Bug 附件（默认上限 50 MiB）。省略 --extra 时 CLI 发送空字符串
+zentao file create --file=/path/to/screenshot.png --object-type=bug --object-id=1
 
 # 查看路径、查询、请求体参数和最低版本
 zentao doc create-my-doc --help
@@ -319,7 +319,7 @@ zentao bug update 329 --markdown --steps '![复现截图1](file:./screenshot-1.p
 
 ```bash
 uid=$(node -p "require('node:crypto').randomUUID()")
-zentao file create --file ./screenshot.png --uid "$uid" --format=json
+zentao file create --file ./screenshot.png --extra=editor --uid "$uid" --format=json
 
 # 假设上传返回的文件 ID 为 42，把它引用在 Bug 329 的重现步骤里
 zentao bug update 329 --uid "$uid" --steps '<img src="file:42" alt="复现截图">'

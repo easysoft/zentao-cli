@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import type { Command } from 'commander';
 import { createProgram } from '../src/cli.js';
 import { getAllModules } from '../src/modules/helper.js';
-import { actionContract, kebabCase } from '../src/modules/contract.js';
+import { kebabCase } from '../src/modules/contract.js';
+import { cliActionContract } from '../src/modules/cli-input.js';
 import { DEFAULT_CONFIG } from '../src/config/defaults.js';
 import packageInfo from '../package.json';
 import { brandDocument, loadBrand, option, outputDirectory } from './brand-config.js';
@@ -52,7 +53,7 @@ for (const mod of modules) {
     const resource = program.commands.find(cmd => cmd.name() === mod.name)!;
     section('module-' + mod.name, `${mod.display ?? mod.name} · ${mod.name}`, mod.name, 'overview', fence(resource.helpInformation()));
     for (const action of mod.actions) {
-        const contract = actionContract(mod, action);
+        const contract = cliActionContract(mod, action);
         const cmd = resource.commands.find(cmd => cmd.name() === kebabCase(action.name))!;
         assert(cmd, `Missing command ${mod.name}/${action.name}`);
         parameterCount += contract.parameters.length;

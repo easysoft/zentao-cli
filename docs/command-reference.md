@@ -8169,8 +8169,8 @@ Options:
   --file <value>          本地文件路径，将按 multipart/form-data 上传（必填）
   --object-type <value>   关联对象类型(bug 缺陷 | story 需求 | task 任务 | testcase 用例)
   --object-id <value>     关联对象ID
-  --extra <value>         附件标记，默认 editor（文档编辑器图片），23.0 / biz14.0 / max9.0 /
-                          ipd6.0 起支持；显式空字符串用于普通附件，其他值由服务端按空字符串处理
+  --extra <value>         附件标记，默认为空字符串（普通附件），编辑器图片用 editor。23.0 / biz14.0 /
+                          max9.0 / ipd6.0 起支持
   --data <json|@file|@->  JSON 对象、文件或显式标准输入
   -h, --help              显示命令帮助
 ```
@@ -8185,7 +8185,7 @@ Options:
 | --file | file | body | string | 是 | — | 本地文件路径，将按 multipart/form-data 上传<br>{"format":"binary"} |
 | --object-type | objectType | body | string | 否 | — | 关联对象类型(bug 缺陷 \| story 需求 \| task 任务 \| testcase 用例)<br>{} |
 | --object-id | objectID | body | integer | 否 | — | 关联对象ID<br>{"format":"int32"} |
-| --extra | extra | body | string | 否 | "editor" | 附件标记，默认 editor（文档编辑器图片），23.0 / biz14.0 / max9.0 / ipd6.0 起支持；显式空字符串用于普通附件，其他值由服务端按空字符串处理<br>{"options":[{"value":"","label":"普通附件"},{"value":"editor","label":"文档编辑器图片"}]} |
+| --extra | extra | body | string | 否 | "" | 附件标记，默认为空字符串（普通附件），编辑器图片用 editor。23.0 / biz14.0 / max9.0 / ipd6.0 起支持<br>{"options":[{"value":"","label":"普通附件"},{"value":"editor","label":"文档编辑器图片"}]} |
 
 <a id="action-file-update"></a>
 

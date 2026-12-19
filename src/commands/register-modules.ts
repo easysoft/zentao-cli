@@ -3,8 +3,8 @@ import { ZentaoError } from '../errors.js';
 import { Command, Option } from 'commander';
 import { getAllModules, getModuleActionParams } from '../modules/helper.js';
 import { getScopeAliasTarget } from '../modules/params.js';
-import { actionContract, kebabCase } from '../modules/contract.js';
-import { parseCliValue, prepareCliParams } from '../modules/cli-input.js';
+import { kebabCase } from '../modules/contract.js';
+import { cliActionContract, parseCliValue, prepareCliParams } from '../modules/cli-input.js';
 import { ensureAuth, resolveAuthSource } from '../auth/flow.js';
 import { fileIdAtSite, supportsFileUrl } from '../modules/file-url.js';
 import { getProfileConfig } from '../config/store.js';
@@ -29,7 +29,7 @@ export function registerModuleCommands(program: Command, version?: string): void
         });
         for (const action of mod.actions) {
             const definitions = getModuleActionParams(mod.name, action.name);
-            const contract = actionContract(mod, action, definitions);
+            const contract = cliActionContract(mod, action, definitions);
             const fileRead = name === 'file' && action.name === 'read';
             const acceptsFileUrl = supportsFileUrl(name, action.name);
             const cmd = resource.command(kebabCase(action.name))
