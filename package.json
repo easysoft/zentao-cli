@@ -37,22 +37,23 @@
     "build:site": "bun run scripts/build-site.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "commander": "^13.0.0",
-    "configstore": "^7.0.0",
-    "markdown-it": "^14.3.0",
-    "parse5": "7.3.0",
-    "toml-eslint-parser": "^0.10.0",
-    "turndown": "^7.2.0",
+    "@hono/node-server": "^1.19.20",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "commander": "^13.1.0",
+    "configstore": "^7.1.0",
+    "markdown-it": "^14.3.4",
+    "parse5": "8.0.0",
+    "toml-eslint-parser": "^0.12.0",
+    "turndown": "^7.2.5",
     "zentao-api": "0.9.7",
-    "zod": "^4.3.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",
-    "@types/bun": "^1.3.13",
-    "@types/markdown-it": "^14.1.2",
-    "@types/turndown": "^5.0.5",
-    "typescript": "^5.7.0"
+    "@types/bun": "^1.5.0",
+    "@types/markdown-it": "^14.2.0",
+    "@types/turndown": "^5.0.6",
+    "typescript": "^7.1.2"
   },
   "engines": {
     "node": ">=18"
