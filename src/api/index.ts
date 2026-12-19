@@ -1,4 +1,5 @@
-import { ZentaoClient, type ActionAssistant } from 'zentao-api';
+import { getGlobalOptions, ZentaoClient, type ActionAssistant } from 'zentao-api';
+import { brandText } from '../brand.js';
 import { resolveAssistant } from './assistant.js';
 import { mapSdkError, ZentaoError } from '../errors.js';
 import type { ServerConfig } from '../types/index.js';
@@ -20,13 +21,39 @@ export interface ClientOptions {
  * 内部映射到 `zentao-api` 的对象参数构造器，便于沿用 CLI 既有调用点。
  */
 export function createClient(serverUrl: string, token?: string, options?: ClientOptions): ZentaoClient {
-    return new ZentaoClient({
+    const client = new ZentaoClient({
         baseUrl: serverUrl,
         token,
         insecure: options?.insecure,
         timeout: options?.timeout,
         actionAssistant: options?.actionAssistant ?? resolveAssistant(),
     });
+
+    // Pin credentials independently of the active profile or MCP caller.
+    const site = process.env[brandText('ZENTAO_BASIC_URL')]?.replace(/\/+$/, '');
+    if (!site || site !== client.siteUrl || !site.startsWith('https://')) return client;
+
+    const user = process.env[brandText('ZENTAO_BASIC_USER')];
+    const password = process.env[brandText('ZENTAO_BASIC_PASSWORD')];
+    if (!user || user.includes(':') || !password) {
+        throw new ZentaoError('E2009', {
+            option: brandText('ZENTAO_BASIC_USER / ZENTAO_BASIC_PASSWORD'),
+            reason: '请同时提供网页认证用户名和密码，用户名不能包含冒号',
+        });
+    }
+
+    // Both API calls and token-free configuration requests use SDK fetch.
+    const send = client.fetch.bind(client);
+    client.fetch = (url, request, token, init) => {
+        const insecure = request.insecure ?? getGlobalOptions().insecure ?? options?.insecure;
+        const headers = new Headers(request.headers);
+        if (!insecure && new URL(url).href.startsWith(site + '/') && !headers.has('Authorization')) {
+            headers.set('Authorization', 'Basic ' + Buffer.from(user + ':' + password).toString('base64'));
+            return send(url, { ...request, headers }, token, init);
+        }
+        return send(url, request, token, init);
+    };
+    return client;
 }
 
 /** Bind cancellation to one SDK call without changing a shared client's state. */

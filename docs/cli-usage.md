@@ -53,6 +53,16 @@ zentao login --web --message "完成登录后，回到 Codex 即可继续使用�
 
 两项凭据都非空时，默认使用 `ZENTAO_TOKEN`。加上 `--prefer-password` 后，本次运行使用 `ZENTAO_PASSWORD` 换取新 Token，密码登录失败就返回认证错误。密码为空或未设置时仍使用已有 Token。
 
+### 反向代理的 HTTP Basic 认证
+
+如果访问禅道前还要通过反向代理的 HTTP Basic 认证，请在运行 CLI 或 MCP 服务的进程中设置以下环境变量。
+
+* `ZENTAO_BASIC_URL` 填写与禅道站点一致的 HTTPS 根地址，例如 `https://pm.example.com/zentao`。有部署子目录时请保留，末尾的斜杠可省略。
+* `ZENTAO_BASIC_USER` 填写网页认证用户名，不能包含冒号。
+* `ZENTAO_BASIC_PASSWORD` 填写网页认证密码。建议通过密钥管理工具注入。
+
+仍按原方式登录禅道。CLI 只对匹配站点及其子路径添加网页认证，保留禅道 Token 和已有的 Authorization 请求头。跳过 TLS 证书校验时不会自动添加网页认证。网页认证凭据不会保存到 CLI 配置中，后续命令也需要这些环境变量。
+
 ### 账户切换
 
 `zentao login` 登录并选择当前账号；`zentao auth login` 默认只保存凭据，显式添加 `--select` 才选择账号。两种入口均支持 `--web --no-open`，供宿主打开输出的登录链接。
