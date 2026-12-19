@@ -72,6 +72,45 @@ test('CLI file URLs resolve inside the selected installation and make the same r
     } finally { server.stop(true); }
 }, { timeout: 20_000 });
 
+test('file read resolves an editor image gid without forwarding the page query or fetching the document', async () => {
+    const paths: string[] = [];
+    const key = 'image_1=';
+    const encoded = btoa('g-' + key);
+    const name = `file-ajaxQuery-${encoded}-doc-21-${btoa(key)}-editor.html`;
+    const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch(req) {
+        const url = new URL(req.url);
+        paths.push(url.pathname + url.search);
+        if (url.searchParams.has('mode')) return Response.json({ version: '23.0' });
+        if (url.pathname.endsWith('/read')) return new Response(url.searchParams.get('stream') === '1' ? 'AP8=' : Uint8Array.of(0, 255));
+        return Response.json({ file: { id: '7', gid: key, objectType: 'doc', objectID: '21' } });
+    } });
+    const site = new URL('zentao/', server.url);
+    const query = `/index.php?m=file&f=ajaxQuery&fileID=${encodeURIComponent(encoded)}&objectType=doc&objectID=21&extra=editor`;
+    try {
+        for (const [link, stream] of [
+            [site.href + name + '?session=private-query#g=' + btoa(key), 0],
+            [query.replaceAll('&', '&amp;'), 1],
+        ] as const) {
+            const result = await runFile(site, ['read', link, '--stream=' + stream]);
+            expect(result.code, result.stderr).toBe(0);
+            expect(JSON.parse(result.stdout).data).toBe('AP8=');
+            expect(paths.splice(0)).toEqual(['/zentao/?mode=getconfig',
+                '/zentao/api.php/v2/files/' + encoded.replace(/=+$/, ''), '/zentao/api.php/v2/files/7/read?stream=' + stream]);
+        }
+        for (const args of [
+            ['read', 'https://other.example/' + name], ['read', new URL('/zentao-old/' + name, site).href],
+            ['read', name, '--file-id=7'], ['read', query, '--ids=7'], ['get', name],
+            ['read', name.replace(encoded, 'not-base64')], ['read', name.replace('doc-21', 'doc-0')],
+            ['read', query + '&objectID=22'], ['read', name + '?fileID=7'],
+        ]) {
+            const result = await runFile(site, args, '');
+            expect(result.code, result.stderr).toBe(2);
+            expect(JSON.parse(result.stderr).error.code).toBe('2009');
+            expect(paths).toEqual([]);
+        }
+    } finally { server.stop(true); }
+}, { timeout: 15_000 });
+
 test('CLI requires the new attachment name before login and renames with one PUT', async () => {
     const requests: Array<{ method: string; path: string; body?: unknown }> = [];
     const server = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(req) {

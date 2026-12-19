@@ -15,6 +15,8 @@ import { canAutoFill, defaultTableFields, paginationFields } from './contract.js
 import { validateValue } from './validation.js';
 import { localUploadsBlocked } from './file-policy.js';
 import { setHtmlImageInputs } from './html-images.js';
+import { DocumentImage } from './file-url.js';
+import { resolveFileReadId } from './file-read.js';
 
 export interface ModuleExecutionResult {
     /** 解析到的动作定义 */
@@ -134,6 +136,9 @@ export async function executeModuleCommand(
     let fetched = 0;
     let processedCount = 0;
     try {
+        if (params.fileID instanceof DocumentImage) {
+            params.fileID = await resolveFileReadId(client, action, params.fileID, options);
+        }
         if (rawOutput) {
             let outcome: WriteOutcome | undefined;
             const rawOptions: RequestOptions = { ...requestOptions, onWriteOutcome: value => {

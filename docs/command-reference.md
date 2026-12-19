@@ -8286,7 +8286,7 @@ Usage: zentao file read [options] [target]
 读取附件内容（最低版本：23.0 / biz14.0 / max9.0 / ipd6.0）
 
 Arguments:
-  target             单个附件标识或当前站点的附件 URL，--file-id 可单独指定标识
+  target             附件数字 ID 或当前站点的附件 URL，支持文档中的 file-ajaxQuery 图片链接
 
 Options:
   --file-id <value>  附件数字 ID
@@ -8299,7 +8299,7 @@ Options:
 
 最低版本：23.0 / biz14.0 / max9.0 / ipd6.0。
 
-读取附件内容。位置参数接受数字 ID 或当前站点的附件 URL。CLI 默认输出 Base64，--format=raw 保留服务端字节或文本。使用 --output <path> 将原始附件流式保存到文件。
+读取附件内容。位置参数接受数字 ID 或当前站点的附件 URL，支持文档中的 file-ajaxQuery 图片链接。CLI 默认输出 Base64，--format=raw 保留服务端字节或文本。使用 --output <path> 将原始附件流式保存到文件。
 
 能力：只读；批量：--ids；分页：不支持；本地文件：否。
 

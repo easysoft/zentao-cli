@@ -65,6 +65,8 @@ zentao doc my-docs --space-id 1 --lib-id 2
 
 把禅道图片地址或附件下载链接直接传给 `zentao file read`。相对链接按当前站点解析，完整链接须匹配所选站点的协议、主机、端口和安装目录。用 `--format=json` 读取时，`data` 是 Base64 编码的文件内容。用 `--output` 下载时，CLI 将原文件保存到指定路径。
 
+读取文档内嵌图片时，用 `zentao doc get <文档ID> --fields html --format=json` 获取正文。将 `data.html` 中 `<img>` 的 `src` 原样传给 `zentao file read`，包括 `file-ajaxQuery` 链接。即使文档的 `files` 为空，正文也可能包含图片。
+
 ```bash
 zentao file read '/file-read-298.png' --format=json
 zentao file read '/index.php?module=file&method=read&fileID=298' --output ./截图.png

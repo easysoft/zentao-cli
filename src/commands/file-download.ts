@@ -1,19 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { open, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { getModuleAction } from 'zentao-api';
 import type { ZentaoClient } from '../api/index.js';
 import { mapSdkError, ZentaoError } from '../errors.js';
+import { resolveFileReadId } from '../modules/file-read.js';
 import type { ModuleAction, ModuleActionOptions } from '../types/index.js';
 import { commandSignal } from '../utils/lifecycle.js';
 
 /** Keep the target intact until all bytes have been received and written. */
-export async function downloadFile(client: ZentaoClient, action: ModuleAction, fileID: string, path: string, options: ModuleActionOptions) {
+export async function downloadFile(client: ZentaoClient, action: ModuleAction, target: unknown, path: string, options: ModuleActionOptions) {
     const signal = options.signal ?? commandSignal();
-    const { version } = await client.getZentaoConfig({ timeout: options.timeout, insecure: options.insecure, signal });
-    if (!getModuleAction('file', 'read', { version })) {
-        throw new ZentaoError('E2010', { action: 'file/read', version, minVersion: action.minVersion.join(' / ') });
-    }
+    const fileID = await resolveFileReadId(client, action, target, { ...options, signal });
     const fileError = (error: unknown): never => {
         throw new ZentaoError('E5005', { path, reason: error instanceof Error ? error.message : String(error) });
     };

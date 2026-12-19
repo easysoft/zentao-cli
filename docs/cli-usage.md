@@ -239,7 +239,9 @@ CLI 和 stdio MCP 保存富文本时可以上传本机图片。图片上传失�
 
 `zentao file read 42 --output ./attachment.pdf` 将附件流式写入文件，下载成功后替换目标文件。普通终端和 JSON 输出使用 Base64。`--format=raw` 可将原始字节重定向到管道，显式指定 `--stream=1` 时输出服务端返回的 Base64 文本。MCP 的 `file/read` 在 `data` 中返回 `{encoding:"base64",content:"…"}`。大附件优先使用 CLI 的 `--output`。
 
-可以把图片地址或附件下载链接直接作为位置参数。相对链接使用当前站点，带域名的链接需要匹配所选站点的协议、主机、端口和安装目录。链接在本地解析为单个文件 ID，与 `--file-id`、`--ids` 互斥。带有 `&` 的链接请用引号包起来。
+可以把图片地址或附件下载链接直接作为位置参数。相对链接使用当前站点，带域名的链接需要匹配所选站点的协议、主机、端口和安装目录。链接与 `--file-id`、`--ids` 互斥。带有 `&` 的链接请用引号包起来。
+
+读取文档内嵌图片时，从 `zentao doc get <文档ID> --fields html --format=json` 返回的 `data.html` 中取出 `<img>` 的 `src`，直接传给 `zentao file read`。对于 `file-ajaxQuery` 链接，CLI 会核对图片的 gid 和所属文档。同一个 gid 关联其他文档时，CLI 会再按当前文档和图片原文件名查找附件。
 
 ```bash
 zentao file get '/file-read-298.png' --fields id,title,extension,size
