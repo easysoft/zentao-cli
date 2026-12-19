@@ -55,13 +55,24 @@ zentao login --web --message "完成登录后，回到 Codex 即可继续使用�
 
 ### 反向代理的 HTTP Basic 认证
 
-如果访问禅道前还要通过反向代理的 HTTP Basic 认证，请在运行 CLI 或 MCP 服务的进程中设置以下环境变量。
+使用 `zentao login` 或 `zentao auth login` 时，可通过 `--basic-user` 和 `--basic-password` 设置网页认证。两个参数须一起使用，并指定 `-s`、`-u` 和禅道密码 `-p` 或 Token `-t`。用户名不能包含冒号。仅支持开启证书校验的 HTTPS。不要和 `--web` 或 `--use-env` 混用。
+
+```sh
+zentao login -s https://pm.example.com -u alice -p "<zentao-password>" --basic-user gateway --basic-password "<gateway-password>"
+zentao auth status --verify
+```
+
+首次验证成功后，CLI 为该站点和禅道账号保存网页凭据。普通命令和使用本地账号的 MCP stdio 服务会自动读取。切换账号时使用对应凭据，同一账号再次登录时可省略这两个参数。需要更换时再次提供两项，验证失败会保留原配置。`zentao logout` 和 `zentao profile remove` 会清理对应凭据。
+
+Windows 使用系统 PowerShell 调用当前用户的 DPAPI，配置文件保存密文。macOS 使用系统钥匙串，Linux 需要可用的 Secret Service 和 `/usr/bin/secret-tool`，这两个平台的配置文件仅保存凭据引用。复制配置文件到其他机器后需要重新设置网页凭据。
+
+命令行参数可能出现在历史记录或进程列表中。CI、无桌面环境或独立 HTTP MCP 服务可使用以下进程环境变量。优先级为本次登录参数、所选账号保存的凭据、匹配站点的环境变量。
 
 * `ZENTAO_BASIC_URL` 填写与禅道站点一致的 HTTPS 根地址，例如 `https://pm.example.com/zentao`。有部署子目录时请保留，末尾的斜杠可省略。
 * `ZENTAO_BASIC_USER` 填写网页认证用户名，不能包含冒号。
 * `ZENTAO_BASIC_PASSWORD` 填写网页认证密码。建议通过密钥管理工具注入。
 
-仍按原方式登录禅道。CLI 只对匹配站点及其子路径添加网页认证，保留禅道 Token 和已有的 Authorization 请求头。跳过 TLS 证书校验时不会自动添加网页认证。网页认证凭据不会保存到 CLI 配置中，后续命令也需要这些环境变量。
+仍按原方式登录禅道。CLI 只对匹配站点及其子路径添加网页认证，保留禅道 Token 和已有的 Authorization 请求头。跳过 TLS 证书校验时不会自动添加网页认证。从环境变量读取的网页凭据不会持久化，后续命令仍需这些变量。
 
 ### 账户切换
 

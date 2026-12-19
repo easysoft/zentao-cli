@@ -10,6 +10,8 @@ export type { ServerConfig };
  * Stored in the profiles array of the selected config file.
  */
 export interface Profile {
+    /** OS-protected HTTP Basic credentials, bound to this site and account. */
+    basicAuth?: string;
     /** 禅道服务地址，例如 https://zentao.example.com */
     server: string;
     /** 登录账号 */

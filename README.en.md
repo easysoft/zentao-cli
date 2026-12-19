@@ -57,6 +57,19 @@ zentao product list
 
 In a terminal without a graphical environment, use `zentao login --no-browser` for interactive login. For environment variables, account switching, and logout, see [Authentication](docs/cli-usage.md#用户验证).
 
+### Sites behind HTTP Basic authentication
+
+If a reverse proxy prompts for a second set of credentials, supply both gateway options at login. Replace the example values with your own credentials. Passwords passed as arguments may appear in shell history or process listings.
+
+```sh
+zentao login -s https://pm.example.com -u alice -p "<zentao-password>" --basic-user gateway --basic-password "<gateway-password>"
+zentao auth status --verify
+```
+
+After login, run `zentao product list` without repeating the gateway options. Each ZenTao account and site has its own gateway credentials. Run `zentao profile use alice` to switch both together. Repeat the login command with both options to rotate the password. Running `zentao logout` removes the selected account's local credentials.
+
+Use HTTPS with certificate verification enabled. Storage requires Windows DPAPI, macOS Keychain, or Linux Secret Service (`secret-tool`). For headless environments, see the [environment variable alternative](docs/cli-usage.md#反向代理的-http-basic-认证).
+
 ## Common commands
 
 Commands follow the format `zentao <module> <action> [target] [options]`. Use `list` for lists and `get` for details; omitting the action displays help.

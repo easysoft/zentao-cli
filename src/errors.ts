@@ -20,6 +20,8 @@ export const ERROR_CODES = {
     E1012: brandText('未能确认远端会话已撤销，已保留本地登录记录，请重试或联系禅道管理员'),
     E1013: 'Token 所属账号为 {actual}，与指定账号 {account} 不一致',
 
+    E1014: '网页认证凭据无法存取，请检查系统凭据服务或使用网页认证参数重新登录',
+
     // API 调用 (20xx)
     E2001: brandText('未找到指定的模块 {module}，请通过 `zentao help` 查看支持的模块'),
     E2002: '未找到指定的对象 {object}，请检查对象 ID 是否正确',

@@ -1,4 +1,5 @@
 import { describe, test, expect } from 'bun:test';
+import { runCliWithoutAuth } from './helpers.js';
 import { ZentaoClient, createClient, getServerConfig } from '../src/api/index';
 import { ZentaoError } from '../src/errors';
 
@@ -295,6 +296,26 @@ describe('HTTP Basic authentication', () => {
         process.env.ZENTAO_BASIC_URL = 'http://pm.example.com';
         await createClient('http://pm.example.com').get('/bugs');
         expect(requests.map(h => h.get('Authorization'))).toEqual([null, null, null, null, 'Bearer custom', null]);
+    }));
+
+    test('both login commands reject unpaired gateway flags without printing credentials', async () => {
+        for (const command of [['login'], ['auth', 'login']]) {
+            const result = await runCliWithoutAuth([
+                ...command, '-s', site, '-u', 'test', '-t', 'fake-api-token', '--basic-password', 'fake-proxy-password',
+            ]);
+            expect(result.exitCode).not.toBe(0);
+            expect(result.stderr).toContain('E2009');
+            expect(result.stderr + result.stdout).not.toMatch(/fake-api-token|fake-proxy-password/);
+        }
+    });
+
+    test('profile credentials override environment credentials and require verified HTTPS', withGateway(async requests => {
+        const basicAuth = { user: 'specific', password: 'example' };
+        await createClient(site, 'token', { basicAuth }).get('/bugs');
+        expect(requests[0].get('Authorization')).toBe('Basic ' + Buffer.from('specific:example').toString('base64'));
+        expect(() => createClient(site, undefined, { basicAuth, insecure: true })).toThrow(ZentaoError);
+        expect(() => createClient('http://pm.example.com', undefined, { basicAuth })).toThrow(ZentaoError);
+        expect(() => createClient(site, undefined, { basicAuth: { ...basicAuth, user: 'a:b' } })).toThrow(ZentaoError);
     }));
 
     test('rejects incomplete credentials only for the configured site', withGateway(async () => {

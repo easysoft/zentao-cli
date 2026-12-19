@@ -55,7 +55,7 @@ async function discoveryVersion(options: GlobalOptions) {
     // Login records an anonymously verified config. Match the SDK's 24-hour freshness window.
     if (cached && age >= 0 && age <= 24 * 60 * 60 * 1000) return cached;
     const client = createClient(site.server, undefined, {
-        timeout: options.timeout ?? site.timeout, insecure: options.insecure ?? site.insecure, actionAssistant: '',
+        basicProfile: site.basicProfile, timeout: options.timeout ?? site.timeout, insecure: options.insecure ?? site.insecure, actionAssistant: '',
     });
     try { return (await client.getZentaoConfig({ signal: commandSignal() })).version; }
     catch (error) {
