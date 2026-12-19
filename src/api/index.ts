@@ -1,12 +1,16 @@
-import { ZentaoClient, type ActionAssistant } from 'zentao-api';
+import { getGlobalOptions, ZentaoClient, type ActionAssistant } from 'zentao-api';
+import { brandText } from '../brand.js';
 import { resolveAssistant } from './assistant.js';
 import { mapSdkError, ZentaoError } from '../errors.js';
-import type { ServerConfig } from '../types/index.js';
+import { readBasic, type BasicAuth } from '../config/basic-auth.js';
+import type { Profile, ServerConfig } from '../types/index.js';
 
 export { ZentaoClient };
 
 /** 创建 {@link ZentaoClient} 时的可选行为（TLS、超时等） */
 export interface ClientOptions {
+    basicAuth?: BasicAuth;
+    basicProfile?: Pick<Profile, 'server' | 'account' | 'basicAuth'>;
     /** Runtime-only operation attribution; an empty string disables the header. */
     actionAssistant?: ActionAssistant;
     /** 为 true 时跳过 TLS 证书校验（仅 Node.js 运行时支持） */
@@ -20,13 +24,43 @@ export interface ClientOptions {
  * 内部映射到 `zentao-api` 的对象参数构造器，便于沿用 CLI 既有调用点。
  */
 export function createClient(serverUrl: string, token?: string, options?: ClientOptions): ZentaoClient {
-    return new ZentaoClient({
+    const client = new ZentaoClient({
         baseUrl: serverUrl,
         token,
         insecure: options?.insecure,
         timeout: options?.timeout,
         actionAssistant: options?.actionAssistant ?? resolveAssistant(),
     });
+
+    // Pin credentials independently of the active profile or MCP caller.
+    const site = client.siteUrl;
+    const saved = options?.basicProfile;
+    const explicit = options?.basicAuth ?? (saved?.server === serverUrl ? readBasic(saved) : undefined);
+    if (explicit && (!site.startsWith('https://') || options?.insecure || getGlobalOptions().insecure)) {
+        throw new ZentaoError('E2009', { option: '--basic-user', reason: '网页认证需要启用证书校验的 HTTPS 站点' });
+    }
+    if (!explicit && (!site.startsWith('https://') || site !== process.env[brandText('ZENTAO_BASIC_URL')]?.replace(/\/+$/, ''))) return client;
+    const user = explicit?.user ?? process.env[brandText('ZENTAO_BASIC_USER')];
+    const password = explicit?.password ?? process.env[brandText('ZENTAO_BASIC_PASSWORD')];
+    if (!user || user.includes(':') || !password) {
+        throw new ZentaoError('E2009', {
+            option: explicit ? '--basic-user / --basic-password' : brandText('ZENTAO_BASIC_USER / ZENTAO_BASIC_PASSWORD'),
+            reason: '请同时提供网页认证用户名和密码，用户名不能包含冒号',
+        });
+    }
+
+    // Both API calls and token-free configuration requests use SDK fetch.
+    const send = client.fetch.bind(client);
+    client.fetch = (url, request, token, init) => {
+        const insecure = request.insecure ?? getGlobalOptions().insecure ?? options?.insecure;
+        const headers = new Headers(request.headers);
+        if (!insecure && new URL(url).href.startsWith(site + '/') && !headers.has('Authorization')) {
+            headers.set('Authorization', 'Basic ' + Buffer.from(user + ':' + password).toString('base64'));
+            return send(url, { ...request, headers }, token, init);
+        }
+        return send(url, request, token, init);
+    };
+    return client;
 }
 
 /** Bind cancellation to one SDK call without changing a shared client's state. */

@@ -161,7 +161,7 @@ export async function startBrowserLogin(options: BrowserLoginOptions = {}): Prom
             }
             const site = normalizeServerUrl(url.toString());
             const account = data.account.trim();
-            const authenticated = await login(site, account, data.password, { ...options, signal: controller.signal });
+            const authenticated = await login(site, account, data.password, { ...options, basicProfile: getProfile(account, site), signal: controller.signal });
             if (finished) return;
             const profile = buildProfile(site, account, authenticated.token, authenticated.serverConfig, authenticated.user);
             saveProfile(profile);

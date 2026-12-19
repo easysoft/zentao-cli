@@ -1,3 +1,4 @@
+import { protectBasic, forgetBasic, type BasicAuth } from './basic-auth.js';
 import { brandText } from '../brand.js';
 import Configstore from 'configstore';
 import { chmodSync, existsSync, mkdirSync, rmdirSync } from 'node:fs';
@@ -14,6 +15,7 @@ const configSchema = z.object({
         server: z.string().url(),
         account: z.string(),
         token: z.string(),
+        basicAuth: z.string().optional(),
         // Older profiles may omit timestamps; preserve them and any unknown fields.
         loginTime: z.string().optional(),
         lastUsedTime: z.string().optional(),
@@ -191,8 +193,20 @@ export function findProfileByKey(key: string, data = getConfigData()): Profile |
 }
 
 /** Save credentials while preserving the latest preferences and default identity. */
-export function saveProfile(profile: Profile): void {
-    transaction(data => {
+export function saveProfile(profile: Profile, auth?: BasicAuth): void {
+    const protectedValue = auth ? protectBasic({ ...profile, server: normalizeServerUrl(profile.server) }, auth) : undefined;
+    let previous: string | undefined;
+    try {
+        previous = saveRecord(protectedValue ? { ...profile, basicAuth: protectedValue } : profile);
+    } catch (error) {
+        forgetBasic(protectedValue);
+        throw error;
+    }
+    if (protectedValue) forgetBasic(previous);
+}
+
+function saveRecord(profile: Profile) {
+    return transaction(data => {
         const server = normalizeServerUrl(profile.server);
         const matches = (p: Profile) => p.account === profile.account && normalizeServerUrl(p.server) === server;
         const existing = data.profiles?.find(matches);
@@ -204,17 +218,20 @@ export function saveProfile(profile: Profile): void {
         const first = profiles.findIndex(matches);
         data.profiles = profiles.filter(p => !matches(p));
         data.profiles.splice(first < 0 ? data.profiles.length : first, 0, saved);
+        return existing?.basicAuth;
     });
 }
 
 /** Removing the default clears it; only profile use selects an identity. */
 export function removeProfile(key: string, expectedToken?: string): boolean {
-    return transaction(data => {
+    const removed = transaction(data => {
         const previous = data.profiles ?? [];
         data.profiles = previous.filter(p => profileKey(p.account, p.server) !== key || (expectedToken !== undefined && p.token !== expectedToken));
         if (data.currentProfile === key && !data.profiles.some(p => profileKey(p.account, p.server) === key)) data.currentProfile = undefined;
-        return data.profiles.length !== previous.length;
+        return previous.filter(p => !data.profiles!.includes(p));
     });
+    for (const item of removed) forgetBasic(item.basicAuth);
+    return removed.length > 0;
 }
 
 export function setCurrentProfile(key: string): Profile | undefined {

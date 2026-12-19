@@ -163,17 +163,19 @@ Usage: zentao login [options]
 登录禅道服务
 
 Options:
-  -s, --server <url>         禅道服务地址
-  -u, --user <account>       用户名
-  -p, --password <password>  密码
-  -t, --token <token>        Token
-  --use-env                  强制使用环境变量登录
-  --web                      通过本机浏览器页面登录
-  --no-open                  仅输出浏览器登录链接，由调用方打开（需 --web）
-  --select                   登录成功后将该账号设为当前配置 (default: true)
-  --message <text>           自定义浏览器登录页面的副标题提示语
-  --no-browser               使用终端交互登录，不打开浏览器
-  -h, --help                 显示命令帮助
+  -s, --server <url>           禅道服务地址
+  -u, --user <account>         用户名
+  -p, --password <password>    密码
+  -t, --token <token>          Token
+  --basic-user <username>      反向代理 HTTP Basic 用户名
+  --basic-password <password>  反向代理 HTTP Basic 密码
+  --use-env                    强制使用环境变量登录
+  --web                        通过本机浏览器页面登录
+  --no-open                    仅输出浏览器登录链接，由调用方打开（需 --web）
+  --select                     登录成功后将该账号设为当前配置 (default: true)
+  --message <text>             自定义浏览器登录页面的副标题提示语
+  --no-browser                 使用终端交互登录，不打开浏览器
+  -h, --help                   显示命令帮助
 ```
 
 <a id="command-logout"></a>
@@ -239,17 +241,19 @@ Usage: zentao auth login [options]
 登录禅道服务
 
 Options:
-  -s, --server <url>         禅道服务地址
-  -u, --user <account>       用户名
-  -p, --password <password>  密码
-  -t, --token <token>        Token
-  --use-env                  强制使用环境变量登录
-  --web                      通过本机浏览器页面登录
-  --no-open                  仅输出浏览器登录链接，由调用方打开（需 --web）
-  --select                   登录成功后将该账号设为当前配置
-  --message <text>           自定义浏览器登录页面的副标题提示语
-  --no-browser               使用终端交互登录，不打开浏览器
-  -h, --help                 显示命令帮助
+  -s, --server <url>           禅道服务地址
+  -u, --user <account>         用户名
+  -p, --password <password>    密码
+  -t, --token <token>          Token
+  --basic-user <username>      反向代理 HTTP Basic 用户名
+  --basic-password <password>  反向代理 HTTP Basic 密码
+  --use-env                    强制使用环境变量登录
+  --web                        通过本机浏览器页面登录
+  --no-open                    仅输出浏览器登录链接，由调用方打开（需 --web）
+  --select                     登录成功后将该账号设为当前配置
+  --message <text>             自定义浏览器登录页面的副标题提示语
+  --no-browser                 使用终端交互登录，不打开浏览器
+  -h, --help                   显示命令帮助
 ```
 
 <a id="command-auth-logout"></a>

@@ -11,12 +11,14 @@ type Site = LinkProfile & ClientOptions;
 export function bindMcpSite(selectSite: (purpose: 'discovery' | 'link') => Site | undefined, options?: ClientOptions) {
     let client: ZentaoClient | undefined;
     let cachedServer: string | undefined;
+    let cachedBasic: string | undefined;
     let cachedInsecure: boolean | undefined;
     async function loadConfig(site: Site, signal?: AbortSignal) {
         if (signal?.aborted) throw new ZentaoError('E5003');
         const insecure = options?.insecure ?? site.insecure;
-        if (!client || cachedServer !== site.server || cachedInsecure !== insecure) {
-            client = createClient(site.server, undefined, { insecure, actionAssistant: '' });
+        if (!client || cachedServer !== site.server || cachedInsecure !== insecure || cachedBasic !== site.basicProfile?.basicAuth) {
+            client = createClient(site.server, undefined, { insecure, basicProfile: site.basicProfile, actionAssistant: '' });
+            cachedBasic = site.basicProfile?.basicAuth;
             cachedServer = site.server;
             cachedInsecure = insecure;
         }

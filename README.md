@@ -57,6 +57,19 @@ zentao product list
 
 没有图形界面的终端可使用 `zentao login --no-browser` 交互登录。环境变量登录、多账号切换和退出登录见 [用户验证](docs/cli-usage.md#用户验证)。
 
+### 站点需要额外的 HTTP Basic 认证时
+
+如果反向代理要求先输入网页用户名和密码，在首次登录时加上这两个参数。将示例中的两组凭据替换为自己的登录信息。命令行密码可能出现在终端历史或进程列表中。
+
+```sh
+zentao login -s https://pm.example.com -u alice -p "<zentao-password>" --basic-user gateway --basic-password "<gateway-password>"
+zentao auth status --verify
+```
+
+登录成功后，CLI 按禅道站点和账号保存网页凭据。以后直接运行 `zentao product list` 即可。`zentao profile use alice` 会同时切换网页凭据。修改密码后重新执行带两个参数的登录命令，`zentao logout` 会删除该账号的本地凭据。
+
+仅支持开启证书校验的 HTTPS。保存凭据需要 Windows DPAPI、macOS 钥匙串或 Linux Secret Service（`secret-tool`）。无可用凭据服务的环境可使用[环境变量](docs/cli-usage.md#反向代理的-http-basic-认证)。
+
 ## 常用命令
 
 命令格式为 `zentao <模块名> <操作> [目标] [选项]`。使用 `list` 查看列表、`get` 查看详情；省略操作时显示帮助。

@@ -19,7 +19,7 @@ export async function verifySession(client: ZentaoClient, profile: Pick<Profile,
 
 /** Revoke only this API session, and confirm that its token is no longer usable. */
 export async function revokeSession(profile: Profile, options: ClientOptions & { signal?: AbortSignal }): Promise<void> {
-    const client = withRequestSignal(createClient(profile.server, profile.token, options), options.signal);
+    const client = withRequestSignal(createClient(profile.server, profile.token, { ...options, basicProfile: profile }), options.signal);
     let failure: unknown;
     try {
         const result = await client.post<{ status?: string }>('/users/logout', {});

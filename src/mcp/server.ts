@@ -92,7 +92,7 @@ export function createAuthProvider(options?: StdioAuthOptions): AuthProvider {
             if (context === selected) selectedProfile = profileKey(current.account, current.server);
             const currentConfig = getProfileConfig(current);
             const cachedConfig = getProfileConfig(cached.profile);
-            if (current.token === cached.profile.token
+            if (current.token === cached.profile.token && current.basicAuth === cached.profile.basicAuth
                 && (options?.timeout ?? currentConfig.timeout) === (options?.timeout ?? cachedConfig.timeout)
                 && (options?.insecure ?? currentConfig.insecure) === (options?.insecure ?? cachedConfig.insecure)
                 && resolveAssistant(options?.assistant, currentConfig.autoAssistant, 'stdio') === resolveAssistant(options?.assistant, cachedConfig.autoAssistant, 'stdio')) {
