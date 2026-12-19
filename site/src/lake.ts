@@ -1,7 +1,13 @@
 import { setupShore } from "./shore.js";
+import { LakeEffects } from "./lake-effects.js";
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
 const crossingTime = 1.1;
+const westPier = 0.35;
+const eastPier = 0.65;
+// A sliver of sky can be visible below the terminal on a short phone.
+// Wait until the roofs are in view before starting a one-shot effect.
+const effectThreshold = 0.7;
 
 // Position and speed are fractions of the panorama, independent of screen size.
 export class BoatMotion {
@@ -16,14 +22,19 @@ export class BoatMotion {
   }
 
   catchWind() {
+    this.direction = 1;
     this.breeze = 2.4;
+  }
+
+  releaseWind() {
+    this.breeze = this.pressure = 0;
   }
 
   accelerate() {
     this.boost = 2.2;
   }
 
-  advance(seconds: number, reduced: boolean) {
+  advance(seconds: number, reduced: boolean, gust = 0) {
     // Ease back into the current over the last 1.4 seconds.
     const t = Math.min(1, this.boost / 1.4);
     const power = smoothstep(t);
@@ -34,15 +45,19 @@ export class BoatMotion {
       this.breeze / 1.12,
     );
     // A tap and a gust can overlap, but their velocities never add up.
-    const speed = reduced
+    let speed = reduced
       ? power * 0.015
       : 0.005 + Math.max(power * 0.076, this.sailPower * 0.036);
+    // Ease out of a return trip before the gust hits. While the sail
+    // is full, approach the east pier without bouncing back into the wind.
+    if (this.direction < 0 && gust > 0.6) speed *= smoothstep((1 - gust) / 0.4);
+    if (this.breeze) speed = Math.min(speed, (eastPier - this.x) * 2);
     this.boost = Math.max(0, this.boost - seconds);
     this.x += this.direction * speed * seconds;
 
     // Leave room for the bow between the two piers.
-    if (this.x > 0.65 || this.x < 0.35) {
-      const shore = this.direction > 0 ? 0.65 : 0.35;
+    if (this.x > eastPier || this.x < westPier) {
+      const shore = this.direction > 0 ? eastPier : westPier;
       this.x = 2 * shore - this.x;
       this.direction *= -1;
     }
@@ -63,6 +78,10 @@ export class TurbineMotion {
   accelerate() {
     this.boost = 4;
     if (!this.gust) this.gust = crossingTime;
+  }
+
+  stopGust() {
+    this.gust = this.boost = this.power = 0;
   }
 
   advance(seconds: number, reduced: boolean) {
@@ -108,6 +127,7 @@ export function setupLake(
   const surface = scene.querySelector<HTMLButtonElement>(".lake-water")!;
   const boat = scene.querySelector<HTMLButtonElement>(".sailboat")!;
   const sprite = boat.querySelector("img")!;
+  const sailor = boat.querySelector<HTMLImageElement>(".sailor img")!;
   const sail = boat.querySelector<SVGPathElement>(".mainsail path")!;
   const emblem = boat.querySelector<HTMLImageElement>(".sailboat-emblem")!;
   const canvas = surface.querySelector("canvas")!;
@@ -117,7 +137,8 @@ export function setupLake(
   const motion = new BoatMotion();
   const wind = new TurbineMotion();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  setupShore(scene, reduced);
+  const effects = new LakeEffects(scene, reduced);
+  const clearHighlights = setupShore(scene, reduced, effects);
   const ripples: { x: number; y: number; start: number; tap: boolean }[] = [];
   const rippleLifetime = 1.4;
   let lastWake = -Infinity;
@@ -128,6 +149,7 @@ export function setupLake(
   let emblemWidth = 0;
   let emblemOffset = 0;
   let visible = false;
+  let effectsVisible = false;
   let frame = 0;
   let previous = 0;
   let lastTurn = 0;
@@ -182,25 +204,39 @@ export function setupLake(
     const depth = height - height / 4;
     const strip = sprite.naturalHeight / (depth / 2);
     for (let y = 0; y < depth; y += 2) {
+      // Mirror the rig separately and leave the aft 72 of 192 pixels
+      // clear for the operator, matching the clip on the main sprite.
+      if (y === depth / 4) water.scale(-1, 1);
+      const portion = y < depth / 4 ? 1 : 0.625;
       const shift = Math.sin(y * 1.8 + waves * 3) * (1 + y / 8);
       water.globalAlpha = 0.48 * (1 - y / depth);
       water.drawImage(
         sprite,
         0,
         sprite.naturalHeight - (y / 2 + 1) * strip,
-        sprite.naturalWidth,
+        sprite.naturalWidth * portion,
         strip,
         shift - hull / 2,
         -y - 2,
-        hull,
+        hull * portion,
         2,
+      );
+    }
+    if (sailor.naturalWidth) {
+      water.globalAlpha = 0.25;
+      water.drawImage(
+        sailor,
+        hull * 0.125,
+        -depth * 0.625,
+        hull * 0.375,
+        depth * 0.375,
       );
     }
     // The mark stays upright on either tack, including in the reflection.
     if (emblem.naturalWidth) {
-      water.scale(motion.direction, 1);
+      water.scale(-motion.direction, 1);
       water.globalAlpha = 0.16;
-      const center = motion.direction * emblemOffset + Math.sin(waves * 3) * 2;
+      const center = -motion.direction * emblemOffset + Math.sin(waves * 3) * 2;
       water.drawImage(
         emblem,
         center - emblemWidth / 2,
@@ -221,7 +257,7 @@ export function setupLake(
     if (!boat.disabled) {
       trimSail();
       boat.style.transform = `translate3d(${(x - width / 2) * scale}px,${bob * scale}px,0)`;
-      boat.classList.toggle("facing-left", motion.direction < 0);
+      boat.classList.toggle("facing-right", motion.direction > 0);
       reflectBoat(x, height / 4 + bob, waves);
     }
 
@@ -291,13 +327,14 @@ export function setupLake(
     }
     lastTurn = now;
     const elapsed = now - previous;
-    if (
-      elapsed >= (motion.boost || motion.breeze || ripples.length ? 15 : 65)
-    ) {
+    const fast = motion.boost || motion.breeze || ripples.length;
+    const playing = effectsVisible && effects.active;
+    if (elapsed >= (fast ? 15 : playing ? 32 : 65)) {
       const seconds = Math.min(elapsed / 1000, 0.1);
       previous = now;
       time += seconds;
-      motion.advance(seconds, reduced.matches);
+      if (playing) effects.advance(seconds, pixel);
+      motion.advance(seconds, reduced.matches, wind.travel);
       while (ripples.length && time - ripples[0]!.start >= rippleLifetime)
         ripples.shift();
       const sprint = motion.boost > 0.45;
@@ -356,12 +393,32 @@ export function setupLake(
     }
     sync();
   }).observe(surface);
-  new IntersectionObserver(([entry]) => {
-    visible = entry!.isIntersecting;
-    sync();
-  }, viewport).observe(scene);
+  new IntersectionObserver(
+    ([entry]) => {
+      visible = entry!.isIntersecting;
+      effectsVisible = entry!.intersectionRatio >= effectThreshold;
+      sync();
+    },
+    { ...viewport, threshold: [0, effectThreshold] },
+  ).observe(scene);
   sprite.addEventListener("load", sync);
+  sailor.addEventListener("load", sync);
   emblem.addEventListener("load", sync);
   document.addEventListener("visibilitychange", sync);
   reduced.addEventListener("change", sync);
+  return {
+    startReview: () => scene.classList.add("accepted"),
+    finishReview: () => effects.celebrate("review"),
+    reset() {
+      // A short screen can leave the entire preview paused below the fold.
+      // Cancel the gust without moving the boat or rewinding the rotor.
+      scene.classList.remove("accepted");
+      effects.reset();
+      clearHighlights();
+      wind.stopGust();
+      motion.releaseWind();
+      blowAcrossLake();
+      trimSail();
+    },
+  };
 }

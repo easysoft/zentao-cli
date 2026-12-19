@@ -1,5 +1,6 @@
 import { copyCommand } from "./ui.js";
 import { setupLake } from "./lake.js";
+import { setupTaskDemo } from "./task-demo.js";
 
 const picker = document.querySelector<HTMLSelectElement>("#agent-picker")!;
 const install = document.querySelector<HTMLDetailsElement>(".install")!;
@@ -64,7 +65,9 @@ function setInstall(tab: HTMLButtonElement) {
   for (const command of document.querySelectorAll<HTMLElement>(
     "[data-cli-command]",
   )) {
-    command.textContent = command.textContent!.replace(
+    // Only the leading text changes. Keep grouped arguments intact on narrow screens.
+    const prefix = command.firstChild!;
+    prefix.textContent = prefix.textContent!.replace(
       /^(?:npx zentao-cli|zentao)(?= )/,
       executable,
     );
@@ -79,6 +82,7 @@ function setPrompt() {
 }
 
 function setDemo(tab: HTMLButtonElement) {
+  clearPreview();
   const { open } = document.querySelector<HTMLDetailsElement>(
     ".demo-panel:not([hidden]) details",
   )!;
@@ -299,8 +303,6 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(
 share.addEventListener("click", () => {
   void copyCommand(guideUrl().href, share, { message: "指南链接已复制" });
 });
-applyRoute(true);
-window.addEventListener("hashchange", () => applyRoute(false));
 
 // Update the sticky header only when a section crosses its edge.
 const header = document.querySelector<HTMLElement>(".header")!;
@@ -334,4 +336,12 @@ const observer = new IntersectionObserver(
   { rootMargin },
 );
 sections.forEach((section) => observer.observe(section));
-setupLake(document.querySelector<HTMLElement>(".lake-scene")!, { rootMargin });
+const lake = setupLake(document.querySelector<HTMLElement>(".lake-scene")!, {
+  rootMargin,
+});
+const clearPreview = setupTaskDemo(
+  document.getElementById("panel-task")!,
+  lake,
+);
+applyRoute(true);
+window.addEventListener("hashchange", () => applyRoute(false));

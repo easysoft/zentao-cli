@@ -21,7 +21,7 @@
     #0003 72%,
     #0006 84%,
     #000b 93%,
-    #000 100%
+    #000 98%
   );
 }
 .hero[data-shore="day"] .sky::before {
@@ -29,6 +29,90 @@
 }
 .hero[data-shore="night"] .sky::before {
   background-color: var(--night-horizon);
+}
+/* The last row is exactly the height of the panorama. Grade the shore
+   and the lower sky together, behind the headline and terminal. */
+.twilight {
+  grid-area: 2 / 1;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: overlay;
+}
+.twilight::before {
+  content: "";
+  position: absolute;
+  inset: -64% 0 0;
+  background: linear-gradient(
+    transparent,
+    #62438f 32%,
+    #ed426b 49%,
+    #ff6741 63%,
+    #ff814a 74%,
+    #ee5272 87%,
+    #ec728a
+  );
+}
+.sunset {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 43% 54%,
+    #ffdc77aa 2%,
+    #ff884c66 7%,
+    transparent 17%
+  );
+}
+/* Follow the stepped ridge below the sun. Only the disc moves, so the
+   glints stay on the waterline throughout sunrise and sunset. */
+.sunset i {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(
+    0 0, 100% 0, 100% 68%, 44.7% 68%, 44.7% 66.5%, 43.8% 66.5%,
+    43.8% 65%, 42.6% 65%, 42.6% 63.5%, 42.1% 63.5%, 42.1% 62%,
+    41.5% 62%, 41.5% 63.5%, 40.8% 63.5%, 40.8% 65%, 0 65%
+  );
+}
+.sunset i::before,
+.sunset::after {
+  content: "";
+  position: absolute;
+  left: 43%;
+  translate: -50% 0;
+}
+.sunset i::before {
+  top: 32%;
+  width: 4.6%;
+  aspect-ratio: 1;
+  transform: translateY(-45%);
+  background: linear-gradient(#fffde0 20%, #ffea88 60%, #ff9752);
+  clip-path: polygon(
+    32% 0, 68% 0, 68% 5%, 80% 5%, 80% 12%, 88% 12%, 88% 20%, 95% 20%,
+    95% 32%, 100% 32%, 100% 68%, 95% 68%, 95% 80%, 88% 80%, 88% 88%,
+    80% 88%, 80% 95%, 68% 95%, 68% 100%, 32% 100%, 32% 95%, 20% 95%,
+    20% 88%, 12% 88%, 12% 80%, 5% 80%, 5% 68%, 0 68%, 0 32%, 5% 32%,
+    5% 20%, 12% 20%, 12% 12%, 20% 12%, 20% 5%, 32% 5%
+  );
+}
+[data-theme="dark"] .hero:not([data-shore]) .sunset i::before,
+.hero[data-shore="night"] .sunset i::before {
+  transform: translateY(143%);
+}
+.sunset::after {
+  bottom: 0;
+  width: 8%;
+  height: 13%;
+  background:
+    linear-gradient(#ffec92 0 0) 60% 0 / 62% 10%,
+    linear-gradient(#fff2bf 0 0) 24% 23% / 38% 8%,
+    linear-gradient(#ffc869 0 0) 80% 46% / 46% 14%,
+    linear-gradient(#fff0a8 0 0) 35% 67% / 26% 7%,
+    linear-gradient(#ffba7a 0 0) 60% 89% / 32% 6%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 4px #ffaf48);
 }
 .sky-top {
   position: relative;
@@ -265,8 +349,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .sunset i::before {
+    transition: transform 1.5s linear;
+  }
   .sky::before {
-    transition: background-color 720ms ease-in-out;
+    transition: background-color 1.5s ease-in-out;
   }
   .stars,
   .moon,
@@ -277,8 +364,11 @@
       opacity 460ms ease-in-out,
       visibility 460ms;
   }
-  [data-theme="dark"] :is(.stars, .moon) {
-    transition-delay: 160ms;
+  [data-theme="dark"] .stars {
+    transition-delay: 660ms;
+  }
+  [data-theme="dark"] .moon {
+    transition-delay: 980ms;
   }
   .home .header {
     transition:

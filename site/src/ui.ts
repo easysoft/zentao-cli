@@ -20,6 +20,9 @@ import x from "@phosphor-icons/core/regular/x.svg?raw";
 const icons: Record<string, string> = {
   "arrow-right": arrowRight,
   "arrow-up-right": arrowUpRight,
+  robot: pixelIcon(
+    "M7 0h2v4H7zM4 4h8v1h1v1h1v7h-1v1h-1v1H4v-1H3v-1H2V6h1V5h1zM0 8h1v4H0zM15 8h1v4h-1zM5 8h2v3H5zM9 8h2v3H9z",
+  ),
   bug,
   code: pixelIcon(
     "M4 3h2v2H5v1H4v1H3v2h1v1h1v1h1v2H4v-1H3v-1H2v-1H1V9H0V7h1V6h1V5h1V4h1zM9 2h2v3h-1v3H9v3H8v3H6v-3h1V8h1V5h1zM11 3h2v1h1v1h1v2h1v2h-1v2h-1v1h-1v1h-2v-2h1v-1h1V9h1V7h-1V6h-1V5h-1z",
@@ -29,6 +32,10 @@ const icons: Record<string, string> = {
   ),
   "caret-right": caretRight,
   "caret-down": caretDown,
+  play: pixelIcon("M3 2h2v1h2v1h2v1h2v1h2v1h1v2h-1v1h-2v1H9v1H7v1H5v1H3z"),
+  replay: pixelIcon(
+    "M6 0v3h5v1h2v1h1v2h1v4h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V9h2v2h1v1h2v1h4v-1h2v-2h1V8h-1V6h-2V5H6v3H5V7H4V6H3V5H2V4H1V3h1V2h1V1h1V0z",
+  ),
   check: pixelIcon(
     "M1 7h2v1h2v2h2V8h2V6h2V4h2V3h2v3h-2v2h-2v2H9v2H7v1H5v-1H4v-2H2V9H1z",
   ),
@@ -57,7 +64,7 @@ const icons: Record<string, string> = {
   x,
 };
 
-function setIcon(element: HTMLElement, name: string) {
+export function setIcon(element: HTMLElement, name: string) {
   element.innerHTML = icons[name] ?? "";
   element.setAttribute("aria-hidden", "true");
   element.querySelector("svg")?.setAttribute("focusable", "false");

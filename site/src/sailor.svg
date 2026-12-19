@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="66" viewBox="0 0 24 22" shape-rendering="crispEdges">
+  <!-- Seated profile, facing the mast. The hands and screen light move independently. -->
+  <path fill="#081d33" d="M13 1h6v1h2v2h1v5h-2v2h1v6h-1v2h-6v3h-3v-4h-1v4H7v-5h2v-1h4v-5h1v-1h-3V8h-1V5h1V3h2z"/>
+  <path fill="#234968" d="M13 1h6v1h-6zm-2 2h2v1h-2zm0 3h6v2h-1v2h-4V8h-1z"/>
+  <path fill="#446b7a" d="M10 7h2v2h-1V8h-1zm3 2h2v1h-2z"/>
+  <path fill="#081d33" d="M12 6h1v2h-1z"/>
+  <path fill="#164263" d="M14 11h5v1h1v4h-6v-1h-2v-2h2z"/>
+  <path fill="#36718b" d="M13 10h7v1h-1v1h-5v-1h-1zm3 3h1v2h-1z"/>
+  <path fill="#091f34" d="M1 9h6v2h1v3h5v2H4v-2H3v-2H2v-2H1zm14 8h8v2h-2v3h-2v-3h-4z"/>
+  <path fill="#305c75" d="M2 9h4v2h1v3H5v-1H4v-2H3v-1H2zm3 5h7v1H5z"/>
+  <path fill="#8bb7c7" d="M2 9h4v1H2zm4 1h1v2H6z"/>
+  <path fill="#91634c" d="M15 17h7v1h-7z"/>
+</svg>

@@ -1,5 +1,6 @@
 /* Keep the scenery, sailboat and reflection on the same waterline. */
 .lake {
+  grid-area: 2 / 1;
   container-type: inline-size;
   overflow: clip;
   pointer-events: none;
@@ -13,6 +14,14 @@
   aspect-ratio: 2172 / 400;
   background: url("./lake.webp") center bottom / 100% 100% no-repeat;
 }
+.lake-effects {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
 [data-theme="dark"] .hero:not([data-shore]) .lake-scene,
 .hero[data-shore="night"] .lake-scene:not(.has-day) {
   --banks: var(--night-banks);
@@ -20,6 +29,9 @@
 }
 .night-shore,
 .night-shore :is(img, canvas),
+.window-glow,
+.east-halls,
+.east-halls svg,
 .lake-scene [data-house],
 .twin-towers,
 .roof-birds,
@@ -72,7 +84,8 @@
   outline-offset: 2px;
 }
 /* Expand touch targets behind the artwork so adjacent targets keep their edges. */
-.lake-scene [data-house]::before {
+.lake-scene [data-house]::before,
+.east-halls::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -88,7 +101,9 @@
   opacity: 0;
 }
 .roof-birds.flying,
-.twin-towers.sweeping svg {
+.twin-towers.sweeping svg,
+.twin-towers.sweeping ~ .window-glow,
+.east-halls.sweeping path {
   animation: shore-glimpse 320ms ease-out;
 }
 .roof-birds i {
@@ -125,17 +140,60 @@
 .hero[data-shore="night"] .twin-towers svg {
   filter: drop-shadow(0 0 3px #18dbff);
 }
+.window-glow {
+  opacity: 0;
+  filter: drop-shadow(0 0 4px #ffb52c) drop-shadow(0 0 8px #ffbc45b3);
+}
+/* Keep the clickable strip at roof level, below the orbit of the towers.
+   The spire extends above it in the original panorama. */
+.east-halls {
+  left: 72.928%;
+  width: 23.389%;
+  top: 58%;
+  height: 27.5%;
+}
+.east-halls svg {
+  width: 100%;
+  left: 0;
+  bottom: 0;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px #00b7fa);
+}
+.east-halls path {
+  opacity: 0;
+  fill: #70f4ff;
+  fill-opacity: 0.38;
+  stroke: white;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  pointer-events: visiblePainted;
+}
+@media (hover: hover) {
+  .hero:has([aria-controls="wind-turbine"]:is(:hover, :focus-visible))
+    .wind-turbine {
+    filter: drop-shadow(0 0 4px #30bdfb);
+  }
+  .hero:has([aria-controls="east-halls"]:is(:hover, :focus-visible))
+    .east-halls:not(.building) path,
+  .hero:has([aria-controls="twin-towers"]:is(:hover, :focus-visible))
+    .twin-towers:not(.sweeping) svg {
+    opacity: 0.55;
+  }
+}
 .lake-breeze {
   top: 0;
   left: 0;
   translate: -50% -50%;
   width: max(42px, 6.6%);
-  color: white;
-  filter: drop-shadow(0 1px #52abce66);
+  color: #33799f;
+  filter: drop-shadow(0 1px #ffffffb3);
   opacity: 0;
 }
 .hero[data-shore="night"] .lake-breeze {
   color: #afe3f6;
+  filter: drop-shadow(0 1px #52abce66);
 }
 .mainsail {
   overflow: visible;
@@ -169,7 +227,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .has-day .night-shore {
-    transition: opacity 720ms ease-in-out;
+    transition: opacity 1.5s ease-in-out;
   }
   .night-shore :is(canvas, .hill-reflection) {
     transition: opacity 220ms ease-out;
@@ -190,9 +248,13 @@
     animation-delay: -220ms;
   }
   .twin-towers.sweeping svg {
-    animation: circle-towers 1.45s linear;
+    animation: circle-towers 1.45s 540ms linear;
   }
-  .lake-scene:not(.in-view) :is(.flying, .flying i, .sweeping svg) {
+  .twin-towers.sweeping ~ .window-glow {
+    animation: light-windows 1.6s var(--delay) ease-out;
+  }
+  .lake-scene:not(.in-view)
+    :is(.flying, .flying i, .sweeping svg, .sweeping path, .window-glow) {
     animation-play-state: paused;
   }
   .rotor {
@@ -206,6 +268,16 @@
 @keyframes shore-glimpse {
   45% {
     opacity: 0.85;
+  }
+}
+@keyframes light-windows {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  16%,
+  62% {
+    opacity: 0.95;
   }
 }
 @keyframes leave-roof {
@@ -301,12 +373,70 @@
   object-fit: contain;
   translate: -50% -50%;
 }
-/* Mirror the boat and counter-mirror the mark on its mainsail. */
-.sailboat.facing-left :is(.sailboat-art, .sailboat-emblem) {
+/* Keep the forward sail and replace the aft sail with the operator.
+   The original pennant and hull point in opposite directions. */
+.sailboat-art > img:first-child {
+  clip-path: inset(0 37.5% 24% 0);
+}
+.sailboat-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("./sailboat.webp") center / contain no-repeat;
+  clip-path: inset(75% 0 0);
+}
+.sailboat-art::after,
+.sailboat.facing-right :is(.sailboat-art, .sailboat-emblem) {
   scale: -1 1;
 }
 .hero[data-shore="night"] .sailboat-art {
   filter: brightness(0.9) drop-shadow(0 1px 1px #7ee4ff80);
+}
+.sailor {
+  position: absolute;
+  right: 0;
+  bottom: 25%;
+  width: 37.5%;
+}
+.sailor svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hero[data-shore="night"] .sailor img {
+  filter: brightness(1.4) drop-shadow(0 -1px #84d9f48c);
+}
+.screen-light {
+  opacity: 0;
+  filter: drop-shadow(0 0 2px #52ddff);
+}
+.accepted .screen-light {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sailor .typing {
+    animation: type-on-deck 6s steps(1, end) infinite paused;
+  }
+  .in-view:not(.accepted) .typing {
+    animation-play-state: running;
+  }
+  .screen-light {
+    transition: opacity 220ms;
+  }
+}
+@keyframes type-on-deck {
+  12%,
+  19%,
+  61% {
+    translate: 0 -1px;
+  }
+  15%,
+  22%,
+  64% {
+    translate: none;
+  }
 }
 /* Keep the interactive panorama centered. Reveal the two ends of one
    continuous strip, overlapping its feathered edges with the original. */
