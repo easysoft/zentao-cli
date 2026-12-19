@@ -1,7 +1,5 @@
-import { mkdirSync } from 'node:fs';
-import { brandDocument, loadBrand, option, outputDirectory } from './brand-config.js';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Command } from 'commander';
@@ -10,10 +8,13 @@ import { getAllModules } from '../src/modules/helper.js';
 import { actionContract, kebabCase } from '../src/modules/contract.js';
 import { DEFAULT_CONFIG } from '../src/config/defaults.js';
 import packageInfo from '../package.json';
+import { brandDocument, loadBrand, option, outputDirectory } from './brand-config.js';
+import { referenceDiff } from './command-reference-diff.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const selectedBrand = loadBrand(option(process.argv.slice(2), '--brand'));
-const destination = option(process.argv.slice(2), '--outdir');
+const args = process.argv.slice(2);
+const selectedBrand = loadBrand(option(args, '--brand'));
+const destination = option(args, '--outdir');
 const outputRoot = destination ? outputDirectory(destination, root) : root;
 if (selectedBrand && !destination) throw new Error('--brand requires --outdir');
 const program = createProgram();
@@ -28,15 +29,6 @@ const metadata = new Map<string, { title: string; description: string; group: st
 const code = (text: string) => '`' + text + '`';
 const fence = (text: string) => '```text\n' + text.trim() + '\n```';
 const cell = (value: unknown) => String(value ?? '—').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', '\\|').replaceAll('\n', '<br>');
-function assertFresh(path: string, next: string) {
-    const current = readFileSync(join(outputRoot, path), 'utf8');
-    if (current === next) return;
-    const currentLines = current.split('\n');
-    const nextLines = next.split('\n');
-    let line = 0;
-    while (currentLines[line] === nextLines[line]) line++;
-    throw new Error(`Stale ${path}:${line + 1}; run bun run scripts/generate-command-reference.ts\n- ${currentLines[line] ?? ''}\n+ ${nextLines[line] ?? ''}`);
-}
 const table = (headers: string[], rows: unknown[][]) => [headers, headers.map(() => '---'), ...rows].map(row => '| ' + row.map(cell).join(' | ') + ' |').join('\n');
 function section(id: string, title: string, group: string, type: string, content: string, parameterCount?: number) {
     assert(!metadata.has(id));
@@ -95,12 +87,23 @@ const template = readFileSync(join(root, 'scripts/command-reference.template.htm
 assert.equal(template.split('__REFERENCE_DATA__').length, 2);
 const html = template.replace('__REFERENCE_DATA__', () => referenceData);
 for (const [, script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(script);
+const issues: string[] = [];
 for (const [path, content] of [['docs/command-reference.md', output], ['docs/command-reference.html', html]]) {
     const branded = brandDocument(content, selectedBrand, path);
-    if (process.argv.includes('--check')) assertFresh(path, branded);
-    else {
+    const file = join(outputRoot, path);
+    if (args.includes('--check')) {
+        const issue = existsSync(file) ? referenceDiff(path, readFileSync(file, 'utf8'), branded) : `Missing ${path}`;
+        if (issue) issues.push(issue);
+    } else {
         mkdirSync(join(outputRoot, 'docs'), { recursive: true });
-        writeFileSync(join(outputRoot, path), branded);
+        writeFileSync(file, branded);
     }
 }
-console.log(`Command reference: ${modules.length} modules, ${actionCount} actions, ${parameterCount} parameters, ${entries.length} sections.`);
+if (issues.length) {
+    const options = args.filter(arg => arg !== '--check').map(arg => Bun.$.escape(arg));
+    console.error(issues.join('\n'));
+    console.error('Run bun run scripts/generate-command-reference.ts', ...options);
+    process.exitCode = 1;
+} else {
+    console.log(`Command reference: ${modules.length} modules, ${actionCount} actions, ${parameterCount} parameters, ${entries.length} sections.`);
+}

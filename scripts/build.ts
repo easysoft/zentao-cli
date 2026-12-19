@@ -2,6 +2,7 @@ import { tmpdir } from 'node:os';
 import { mkdirSync, readFileSync, rmSync, mkdtempSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import pkg from '../package.json';
+import { printBuildSize } from './build-analysis.js';
 import { buildCompileOptions, parseBuildArgs } from './build-options.js';
 
 import { loadBrand, option, outputDirectory, prepareOutput } from './brand-config.js';
@@ -10,7 +11,7 @@ const args = process.argv.slice(2);
 const buildArgs = parseBuildArgs(args);
 const brandFile = option(args, '--brand');
 if (brandFile && !buildArgs.compile) {
-    await buildDistribution(brandFile, outputDirectory(option(args, '--outdir'), process.cwd()));
+    await buildDistribution(brandFile, outputDirectory(option(args, '--outdir'), process.cwd()), buildArgs.analyze);
     process.exit(0);
 }
 const resolvedBrand = loadBrand(brandFile);
@@ -30,6 +31,7 @@ const skillFiles = buildArgs.compile
 if (brandSkills) rmSync(brandSkills, { recursive: true, force: true });
 const commonOptions = {
     entrypoints: ['src/index.ts'],
+    metafile: buildArgs.analyze,
     sourcemap: buildArgs.sourcemap,
     // Bytecode defaults to CommonJS, but the CLI entry point uses top-level await.
     format: 'esm' as const,
@@ -74,7 +76,8 @@ if (buildArgs.compile) {
             process.exit(1);
         }
 
-        console.log(`Build succeeded: ${option.outfile}`);
+        if (buildArgs.analyze) printBuildSize(result);
+        else console.log(`Build succeeded: ${option.outfile}`);
     }
 } else {
     const explicitOutput = option(args, '--outdir');
@@ -96,5 +99,6 @@ if (buildArgs.compile) {
         process.exit(1);
     }
 
-    console.log('Build succeeded: dist/index.js');
+    if (buildArgs.analyze) printBuildSize(result);
+    else console.log('Build succeeded: dist/index.js');
 }

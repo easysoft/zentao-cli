@@ -96,6 +96,18 @@ bun run build:workbuddy
 
 WorkBuddy 用户可查看[接入说明](use-zentao-in-agents.md#workbuddy)。原生凭证表单、本地预览与发布前校验见[连接器说明](../connectors/workbuddy/README.md)。
 
+### 分析构建体积
+
+给构建命令加上 `--analyze`，即可在终端查看体积报告。多平台构建会逐个目标输出，发布目录中不会写入分析文件。
+
+```bash
+bun run build -- --analyze
+bun run build:sf -- --analyze
+bun run build:sf -- --targets=linux-x64,darwin-arm64 --analyze
+```
+
+`On disk` 是 npm 入口脚本或独立版可执行文件的实际大小。报告按 Bun [metafile](https://bun.com/docs/bundler#metafile) 的 `bytesInOutput` 分别统计项目文件和打包依赖的体积，列出各自最大的五项。npm 版单独列出外部依赖。独立版的 `Bun bundle` 是编译过程中的中间产物，运行时和部分编译数据无法归到具体源码。比较体积变化时，请使用相同的目标平台和编译模式。
+
 <!-- standalone:start -->
 ### 发布离线版
 
@@ -122,6 +134,8 @@ bun run release:standalone -- v0.5.3 --publish
 bun run scripts/generate-command-reference.ts
 bun run scripts/generate-command-reference.ts --check
 ```
+
+`--check` 只读取文件。任一文档缺失或过期时，脚本会以状态码 1 退出，并给出重新生成命令。每个过期文件最多展示 3 处差异，超长的 HTML 数据行只显示改动附近的文字。
 
 用法与场景示例维护在 `docs/command-guide.md`；生成标记之后的内容来自共享命令契约与实际 Commander 命令树。HTML 页面模板位于 `scripts/command-reference.template.html`，与 Markdown 共用同一份正文。生成过程只读取离线帮助，不访问禅道服务。
 

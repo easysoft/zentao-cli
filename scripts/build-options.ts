@@ -41,6 +41,7 @@ export interface PlatformInfo {
 
 export interface ParsedBuildArgs {
     compile: boolean;
+    analyze: boolean;
     sourcemap: boolean;
     bytecode: boolean;
     aot: boolean;
@@ -94,6 +95,7 @@ export function parseBuildArgs(
 
     return {
         compile,
+        analyze: args.includes('--analyze'),
         sourcemap: args.includes('--sourcemap'),
         // Keep every binary in a multi-platform release on the same compilation path.
         bytecode: bytecode || (optimize && !native),
