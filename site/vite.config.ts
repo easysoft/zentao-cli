@@ -7,6 +7,7 @@ const selectedBrand = loadBrand(process.env.CLI_BRAND_FILE);
 
 export default defineConfig({
   publicDir: process.env.CLI_PUBLIC_DIR,
+  cacheDir: process.env.CLI_VITE_CACHE_DIR,
   base: process.env.BASE_PATH || "./",
   plugins: [
     {

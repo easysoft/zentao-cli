@@ -89,7 +89,7 @@ export async function fetchLatestVersion(signal?: AbortSignal, timeout = 10000):
             signal: controller.signal,
         });
     } catch (err) {
-        throw new Error(`无法连接到 npm registry: ${(err as Error).message}`);
+        throw new Error(`无法连接到 npm registry: ${(err as Error).message}`, { cause: err });
     } finally { clearTimeout(timer); signal?.removeEventListener('abort', cancel); }
 
     if (!response.ok) {
@@ -114,7 +114,7 @@ export type PackageManager = 'bun' | 'npm';
  * 路径中包含 `.bun` 段视为 bun 安装；否则一律按 npm 处理。
  */
 export function detectPackageManager(): PackageManager {
-    let installPath = '';
+    let installPath: string;
     try {
         installPath = fileURLToPath(import.meta.url);
     } catch {

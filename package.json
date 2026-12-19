@@ -30,10 +30,12 @@
     "build:sf": "bun run scripts/build.ts --compile --minify --optimize",
     "build:sf:all": "bun run build:sf -- --targets=all",
     "release:standalone": "bun run scripts/release-standalone.ts",
-    "typecheck": "tsc --noEmit",
-    "test": "bun test",
-    "coverage": "bun test --coverage",
-    "prepublishOnly": "bun run typecheck && bun test && bun run scripts/generate-command-reference.ts --check && bun run build && node bin/zentao.js -V",
+    "typecheck": "bun check --incremental --tsBuildInfoFile=.cache/tsconfig.tsbuildinfo",
+    "typecheck:tsc": "tsc --noEmit",
+    "lint": "bun lint --no-script --max-warnings=0",
+    "test": "bun test --parallel=4 --timings=.cache/test-timings.json --update-timings",
+    "coverage": "bun run test -- --coverage",
+    "prepublishOnly": "bun run lint && bun run typecheck && bun run typecheck:tsc && bun run test && bun run scripts/generate-command-reference.ts --check && bun run build && node bin/zentao.js -V",
     "build:site": "bun run scripts/build-site.ts"
   },
   "dependencies": {

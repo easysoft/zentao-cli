@@ -31,15 +31,39 @@ zentao-cli/
 
 ## 测试
 
-使用 bun 的测试框架 [bun:test](https://bun.sh/docs/test) 编写测试用例。
+项目使用 Bun 1.5 的 [bun:test](https://bun.com/docs/test/parallel)。`bun run test` 默认由 4 个进程并行执行测试文件。每个文件使用独立的全局环境，文件内的测试仍按原顺序执行。Bun 将文件耗时保存在 `.cache/test-timings.json`，后续优先运行耗时较长的文件。
 
 ```bash
-# 运行所有测试
-bun test
+# 全量测试和覆盖率
+bun run test
+bun run coverage
 
-# 运行指定测试文件
+# 资源有限时与 CI 一样使用 2 个进程
+bun run test -- --parallel=2
+
+# 串行排查或只运行一个文件
+bun test
 bun test tests/module-handler.test.ts
+
+# 只跑本地改动涉及的测试（与 HEAD 比较）
+bun run test -- --changed=HEAD
 ```
+
+`--changed` 适合开发时快速反馈。通过子进程启动 CLI、读取技能文件等依赖关系可能无法静态识别。CI 和发布前均执行全量测试。
+
+## 代码检查
+
+```bash
+# 检查全部代码，或只检查本地改动（与 HEAD 比较）
+bun run lint
+bun run lint -- --changed=HEAD
+
+# Bun 增量类型检查和 TypeScript 复核
+bun run typecheck
+bun run typecheck:tsc
+```
+
+CI 和发布前均运行 lint 和两套类型检查。lint 发现警告也会失败。Bun 的增量类型检查缓存保存在 `.cache/`。
 
 ## 构建
 

@@ -38,7 +38,7 @@ mobile.addEventListener("change", adaptNavigation);
 
 // Reveal folded examples when arriving at a heading from a deep link or search.
 function revealAnchor() {
-  let anchor = "";
+  let anchor: string;
   try {
     anchor = decodeURIComponent(location.hash.slice(1));
   } catch {

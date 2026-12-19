@@ -257,7 +257,7 @@ describe('browser login session', () => {
 
     test('escapes prefilled input and serves a self-contained page without saved credentials or the session key', async () => {
         saveProfile({ ...mockProfile, token });
-        const injection = '\"><img src=x onerror="alert(1)">&';
+        const injection = '"><img src=x onerror="alert(1)">&';
         const session = await start({ server: `https://example.com/${injection}`, account: injection, message: injection });
         const response = await fetch(new URL('/', session.url));
         const page = await response.text();

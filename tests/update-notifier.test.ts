@@ -93,6 +93,16 @@ describe('isStableVersion', () => {
 });
 
 describe('fetchLatestVersion', () => {
+    test('keeps the registry error as the cause of the CLI message', async () => {
+        const cause = new Error('offline');
+        globalThis.fetch = (() => Promise.reject(cause)) as unknown as typeof fetch;
+
+        await expect(fetchLatestVersion()).rejects.toMatchObject({
+            message: '无法连接到 npm registry: offline',
+            cause,
+        });
+    });
+
     test('returns the latest package version when it is stable', async () => {
         mockRegistryResponse({ version: '0.1.9' });
 

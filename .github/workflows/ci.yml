@@ -63,11 +63,18 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Typecheck
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck with Bun
         run: bun run typecheck
 
+      - name: Typecheck with TypeScript
+        run: bun run typecheck:tsc
+
       - name: Test
-        run: bun run test
+        # Many tests start CLI subprocesses. Limit contention on two-core runners.
+        run: bun run test -- --parallel=2
 
       - name: Check generated command reference
         run: bun run scripts/generate-command-reference.ts --check

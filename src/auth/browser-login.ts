@@ -46,7 +46,6 @@ export async function startBrowserLogin(options: BrowserLoginOptions = {}): Prom
     let origin = '';
     let finished = false;
     let busy = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     let resolveResult!: (profile: Profile) => void;
     let rejectResult!: (error: ZentaoError) => void;
     const result = new Promise<Profile>((resolve, reject) => {
@@ -185,11 +184,11 @@ export async function startBrowserLogin(options: BrowserLoginOptions = {}): Prom
     }
     const address = server.address() as { port: number };
     origin = `http://127.0.0.1:${address.port}`;
+    const timer = setTimeout(() => finish(new ZentaoError('E1009')), options.waitTimeoutMs ?? 5 * 60_000);
     server.on('error', () => finish(new ZentaoError('E1010')));
     process.once('SIGINT', cancel);
     process.once('SIGTERM', cancel);
     options.signal?.addEventListener('abort', cancel, { once: true });
-    timer = setTimeout(() => finish(new ZentaoError('E1009')), options.waitTimeoutMs ?? 5 * 60_000);
     if (options.signal?.aborted) cancel();
     return { url: `${origin}/#${key}`, result, cancel };
 }
