@@ -103,7 +103,7 @@ export async function executeModuleCommand(
     const processList = shouldProcess && action.type === 'list';
     const processSingle = shouldProcess && action.type === 'get';
     const rawFileWarnings: FileWarning[] = [];
-    const rawWithImages = setHtmlImageInputs(module.name, action, params, rawOutput);
+    const rawWithImages = setHtmlImageInputs(module.name, action, params, rawOutput, client.siteUrl);
 
     const requestOptions: RequestOptions = {
         client,

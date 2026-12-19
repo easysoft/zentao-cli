@@ -298,9 +298,20 @@ zentao doc create-my-doc --help
 
 首个位置参数是首个路径目标的简写，其他路径参数使用各自的 kebab-case 选项。`doc`、`my` 等没有默认 `list` 的模块，在省略操作时会显示帮助。命名的列表、详情、创建、更新和删除操作遵循各自的类型，删除操作仍需确认或显式 `--yes`。
 
-### 在富文本中插入本地图片
+### 在协同文档和富文本中插入本地图片
 
-把本地图片写在需要显示的位置。CLI 会先上传图片，再用同一 Token 和自动生成的 UID 保存对象。下面的命令将两张截图插入产品 12 的 Bug 重现步骤。
+创建或更新协同文档时，直接在 Markdown 正文中写 `![说明](file:./图片.png)`，无需 `--markdown`。CLI 会先上传本地图片，把地址替换为协同编辑器可加载的完整网址，保留正文格式、图片说明和标题。已有网址、普通链接和代码示例保持原样。
+
+```bash
+zentao doc create-my-doc --space-id 1 --lib-id 2 --title '登录说明' \
+  --content '![登录页面](file:./login.png)'
+
+zentao doc update 123 --content '![新版登录页面](<file:./登录 页面.png> "新版界面")'
+```
+
+`doc update` 中的 `--content` 会替换整篇正文。只修改标题时，CLI 不会上传原正文里引用的本地文件。
+
+HTML 字段可直接写 `<img>`，也可用 `--markdown` 转换 Markdown。以下示例在 Bug 重现步骤中插入截图。
 
 ```bash
 zentao bug create --product 12 --opened-build trunk --title '登录失败' \
@@ -310,7 +321,7 @@ zentao bug update 329 --markdown --steps '![复现截图1](file:./screenshot-1.p
 ```
 
 - `file:./` 和 `file:../` 从命令执行目录查找，`file:~/` 从当前用户主目录查找，`file:///` 用于绝对路径。`--data @body.json` 和 `--data @-` 同样以命令执行目录解析相对路径。Markdown 路径中有空格时可写 `![截图](<file:./登录 页面.png>)`。
-- 图片保留磁盘文件名，`alt` 用作正文说明。同一文件在一次对象保存中只上传一次。`--ids` 批量更新时，每个对象使用独立 UID。本地 stdio MCP 可在 HTML 字段中使用相同路径。
+- 图片保留磁盘文件名，`alt` 用作正文说明。同一文件在一次对象保存中只上传一次。CLI 用同一 Token 和 UID 上传图片并保存对象，`--ids` 批量更新时每个对象使用独立 UID。本地 stdio MCP 可使用相同路径。
 - 某张图片读取或上传失败时，其位置显示“图片未上传：说明”，省略说明时显示文件名。其他内容继续保存。JSON 输出在 `meta.fileWarnings` 中列出路径和原因，表格和 `raw` 输出将告警写入 stderr。
 
 自动关联与分步预上传使用相同的服务端 UID 机制，适用版本见下节。

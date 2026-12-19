@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { getMarkdownRenderer } from '../src/utils/markdown.js';
+import { getMarkdownRenderer, markdownFileImages } from '../src/utils/markdown.js';
 
 test.each([
     ['这是**重现步骤**', '这是<strong>重现步骤</strong>'],
@@ -15,4 +15,19 @@ test.each([
 ])('renders Markdown field %j', async (input, expected) => {
     const render = await getMarkdownRenderer();
     expect(render(input)).toBe(expected);
+});
+
+test('locates only rendered local image destinations in Markdown blocks and table cells', async () => {
+    const image = '![示例](file:./a(1).png)';
+    const source = [
+        '    ' + image, '', '[![已有](file:42)](https://example.com)', '',
+        '> ![说明](\r\n> <file:./a b.png>\r\n> "标题")', '',
+        '| 示例 | 图片 |', '| --- | --- |', '| `' + image + '` | ' + image + '\\| |',
+        '', '前缀\0 [' + image + '](https://example.com)',
+    ].join('\r\n');
+    const images = await markdownFileImages(source);
+    expect(images.map(({ attribute }) => source.slice(attribute.startOffset, attribute.endOffset)))
+        .toEqual(['file:./a b.png', 'file:./a(1).png', 'file:./a(1).png']);
+    expect(images.map(({ tag }) => tag.startOffset))
+        .toEqual([source.indexOf('![说明]'), source.indexOf(image + '\\|'), source.lastIndexOf(image)]);
 });

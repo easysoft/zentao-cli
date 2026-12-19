@@ -109,7 +109,7 @@ test('HTTP MCP blocks local images in submitted and auto-filled HTML and preserv
             authentications++;
             return { client: api, config: DEFAULT_CONFIG, identity: { server: api.siteUrl } };
         },
-    }, { modules: ['product'], allowLocalFiles: false });
+    }, { modules: ['product', 'doc'], allowLocalFiles: false });
     const client = new Client({ name: 'rich-text-policy-test', version: '0.0.0' });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     try {
@@ -139,6 +139,9 @@ test('HTTP MCP blocks local images in submitted and auto-filled HTML and preserv
             const result = await call('create', { name: '测试产品', desc: '<img src="' + src + '">' });
             expect(result).toMatchObject(blocked);
         }
+        const doc = await client.callTool({ name: 'zentao_doc', arguments: { action: 'createMyDoc',
+            params: { spaceID: 1, libID: 2, title: '文档', content: '![截图](file:./image.png)' } } });
+        expect(doc).toMatchObject(blocked);
         expect(calls).toEqual([]);
         expect(await call('update', { productID: 1, name: '改名' })).toMatchObject(blocked);
         expect(calls).toEqual([expect.objectContaining({ method: 'GET', path: '/api.php/v2/products/1' })]);
