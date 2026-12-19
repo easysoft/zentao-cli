@@ -219,7 +219,7 @@ zentao link parse 'https://zentao.example.com/bug-view-329.html' --format=json
 
 ### API 覆盖与版本兼容
 
-CLI 使用 `zentao-api 0.9.7` 的注册表，提供 43 个模块、370 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
+CLI 使用 `zentao-api 0.9.8` 的注册表，提供 43 个模块、370 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
 
 | 场景 | CLI 示例 | 使用条件 |
 | --- | --- | --- |
@@ -241,7 +241,7 @@ CLI 和 stdio MCP 保存富文本时可以上传本机图片。图片上传失�
 
 可以把图片地址或附件下载链接直接作为位置参数。相对链接使用当前站点，带域名的链接需要匹配所选站点的协议、主机、端口和安装目录。链接与 `--file-id`、`--ids` 互斥。带有 `&` 的链接请用引号包起来。
 
-读取文档内嵌图片时，从 `zentao doc get <文档ID> --fields html --format=json` 返回的 `data.html` 中取出 `<img>` 的 `src`，直接传给 `zentao file read`。对于 `file-ajaxQuery` 链接，CLI 会核对图片的 gid 和所属文档。同一个 gid 关联其他文档时，CLI 会再按当前文档和图片原文件名查找附件。
+用 `zentao doc get <文档ID> --fields content --format=json` 读取协同文档时，`data.content` 会保留 Markdown 图片链接。将 `![图片说明](URL)` 中的 URL 原样传给 `zentao file read` 即可读取图片。对于 `file-ajaxQuery` 链接，CLI 会核对图片的 gid 和所属文档。同一个 gid 关联其他文档时，CLI 会再按当前文档和图片原文件名查找附件。
 
 ```bash
 zentao file get '/file-read-298.png' --fields id,title,extension,size

@@ -13,7 +13,7 @@
         "parse5": "8.0.0",
         "toml-eslint-parser": "^0.12.0",
         "turndown": "^7.2.5",
-        "zentao-api": "0.9.7",
+        "zentao-api": "0.9.8",
         "zod": "^4.6.7",
       },
       "devDependencies": {
@@ -334,7 +334,7 @@
 
     "xdg-basedir": ["xdg-basedir@5.1.0", "", {}, "sha512-GCPAHLvrIH13+c0SuacwvRYj2SxJXQ4kaVTT5xgL3kPrz56XxkF21IGhjSE1+W0aw7gpBWRGXLCPnPby6lSpmQ=="],
 
-    "zentao-api": ["zentao-api@0.9.7", "", { "dependencies": { "parse5": "7.3.0" } }, "sha512-g33KBaq9DJAoLgZfWWlcY2Xg4D1R5gh1p21L7i0cPMGNDtB1+sfanfX8VzEnNZYZn7iRW9v/QWYWT53zyfU7iQ=="],
+    "zentao-api": ["zentao-api@0.9.8", "", { "dependencies": { "parse5": "8.0.0" } }, "sha512-lGmvVqCMVSBlxdNop6/ROPPH8z7oU0ELptwQATW7jr52IkYL8/Dd1riybP3qHGWNPzJJvCMfKuPJILl5sXiTlQ=="],
 
     "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
@@ -349,9 +349,5 @@
     "parse5/entities": ["entities@6.0.1", "", {}, "sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g=="],
 
     "type-is/content-type": ["content-type@2.1.0", "", {}, "sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag=="],
-
-    "zentao-api/parse5": ["parse5@7.3.0", "", { "dependencies": { "entities": "^6.0.0" } }, "sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw=="],
-
-    "zentao-api/parse5/entities": ["entities@6.0.1", "", {}, "sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g=="],
   }
 }
