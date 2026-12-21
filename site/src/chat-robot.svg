@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 19 17" shape-rendering="crispEdges">
+  <path fill="#092a42" d="M8 0h3v1H8zM8 1h1v1H8zM10 1h1v1H10zM8 2h3v1H8zM9 3h1v1H9zM9 4h1v1H9zM4 5h11v1H4zM3 6h2v1H3zM14 6h2v1H14zM2 7h2v1H2zM15 7h2v1H15zM2 8h1v1H2zM16 8h1v1H16zM0 9h1v1H0zM2 9h1v1H2zM16 9h1v1H16zM18 9h1v1H18zM0 10h1v1H0zM2 10h1v1H2zM16 10h1v1H16zM18 10h1v1H18zM0 11h1v1H0zM2 11h1v1H2zM16 11h1v1H16zM18 11h1v1H18zM0 12h1v1H0zM2 12h1v1H2zM16 12h1v1H16zM18 12h1v1H18zM0 13h1v1H0zM2 13h1v1H2zM16 13h1v1H16zM18 13h1v1H18zM2 14h2v1H2zM15 14h2v1H15zM3 15h2v1H3zM14 15h2v1H14zM4 16h11v1H4z"/>
+  <path fill="#65deee" d="M9 1h1v1H9z"/>
+  <path fill="#fff" d="M5 6h9v1H5zM4 7h10v1H4zM3 8h12v1H3zM3 9h12v1H3zM3 10h12v1H3zM3 11h12v1H3zM3 12h12v1H3zM3 13h1v1H3z"/>
+  <path fill="#d9f4fc" d="M14 7h1v1H14zM15 8h1v1H15zM15 9h1v1H15zM15 10h1v1H15zM15 11h1v1H15zM15 12h1v1H15zM4 13h11v1H4zM4 14h1v1H4z"/>
+  <path fill="#b7ebfb" d="M15 13h1v1H15zM5 14h10v1H5z"/>
+  <path fill="#8bd0ed" d="M5 15h9v1H5z"/>
+  <path class="eyes" fill="#092a42" d="M5 9h3v3H5zM11 9h3v3h-3z"/>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .eyes { transform-origin: 50% 62%; animation: blink 5s steps(1) infinite; }
+      @keyframes blink { 49%, 94% { transform: scaleY(.34) } 52%, 97% { transform: none } }
+    }
+  </style>
+</svg>

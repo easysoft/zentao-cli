@@ -1,13 +1,21 @@
-import { setupShore } from "./shore.js";
+import { setupShore, type ShoreStage } from "./shore.js";
 import { LakeEffects } from "./lake-effects.js";
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
 const crossingTime = 1.1;
 const westPier = 0.35;
 const eastPier = 0.65;
-// A sliver of sky can be visible below the terminal on a short phone.
+// A sliver of sky can be visible below the conversation on a short phone.
 // Wait until the roofs are in view before starting a one-shot effect.
 const effectThreshold = 0.7;
+
+export type TownCue =
+  | ShoreStage
+  | "survey"
+  | "check-wind"
+  | "check-lights"
+  | "review"
+  | "fireworks";
 
 // Position and speed are fractions of the panorama, independent of screen size.
 export class BoatMotion {
@@ -125,7 +133,8 @@ export function setupLake(
   const rotor = turbine.querySelector<SVGGElement>(".rotor")!;
   const breeze = scene.querySelector<SVGSVGElement>(".lake-breeze")!;
   const surface = scene.querySelector<HTMLButtonElement>(".lake-water")!;
-  const boat = scene.querySelector<HTMLButtonElement>(".sailboat")!;
+  const position = scene.querySelector<HTMLElement>(".boat-position")!;
+  const boat = position.querySelector<HTMLButtonElement>(".sailboat")!;
   const sprite = boat.querySelector("img")!;
   const sailor = boat.querySelector<HTMLImageElement>(".sailor img")!;
   const sail = boat.querySelector<SVGPathElement>(".mainsail path")!;
@@ -138,7 +147,7 @@ export function setupLake(
   const wind = new TurbineMotion();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const effects = new LakeEffects(scene, reduced);
-  const clearHighlights = setupShore(scene, reduced, effects);
+  const shore = setupShore(scene, reduced, effects);
   const ripples: { x: number; y: number; start: number; tap: boolean }[] = [];
   const rippleLifetime = 1.4;
   let lastWake = -Infinity;
@@ -256,7 +265,7 @@ export function setupLake(
     water.clearRect(-bankWidth, 0, canvas.width, height);
     if (!boat.disabled) {
       trimSail();
-      boat.style.transform = `translate3d(${(x - width / 2) * scale}px,${bob * scale}px,0)`;
+      position.style.transform = `translate3d(${(x - width / 2) * scale}px,${bob * scale}px,0)`;
       boat.classList.toggle("facing-right", motion.direction > 0);
       reflectBoat(x, height / 4 + bob, waves);
     }
@@ -407,14 +416,25 @@ export function setupLake(
   document.addEventListener("visibilitychange", sync);
   reduced.addEventListener("change", sync);
   return {
-    startReview: () => scene.classList.add("accepted"),
-    finishReview: () => effects.celebrate("review"),
+    play(cue: TownCue) {
+      if (cue === "survey") shore.survey();
+      else if (cue === "check-wind") turbine.click();
+      else if (cue === "check-lights") shore.checkLights();
+      else if (cue === "review") scene.classList.add("accepted");
+      else if (cue === "fireworks") effects.celebrate("review");
+      else {
+        shore.stage(cue);
+        turbine.disabled = cue === "morning";
+        if (cue === "wind") turbine.click();
+      }
+    },
     reset() {
       // A short screen can leave the entire preview paused below the fold.
       // Cancel the gust without moving the boat or rewinding the rotor.
       scene.classList.remove("accepted");
       effects.reset();
-      clearHighlights();
+      turbine.disabled = false;
+      shore.stage("idle");
       wind.stopGust();
       motion.releaseWind();
       blowAcrossLake();

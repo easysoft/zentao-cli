@@ -253,7 +253,7 @@ pre {
   text-underline-offset: 4px;
 }
 
-/* Query playground */
+/* Homepage hero */
 .home {
   --content-width: 1152px;
 }
@@ -314,19 +314,13 @@ pre {
   position: relative;
   isolation: isolate;
 }
-.terminal::before,
-.hero-demo::after {
+.terminal::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   background: var(--terminal);
   clip-path: var(--panel-cut);
-}
-.hero-demo::after {
-  z-index: -2;
-  background: var(--terminal-edge);
-  transform: translate(8px, 8px);
 }
 .terminal :focus-visible {
   outline-color: var(--terminal-accent);
@@ -371,176 +365,11 @@ pre {
 .terminal-tabs button [data-icon] {
   font-size: 1.25em;
 }
-.demo-label {
-  font-size: var(--text-small);
-  white-space: nowrap;
-}
-.demo-panel h2 {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  font-size: 18px;
-  line-height: 1.5;
-  letter-spacing: -0.015em;
-  margin-top: 16px;
-}
-.demo-panel h2 [data-icon] {
-  font-size: 1.06em;
-  margin-left: -0.2em;
-  color: var(--terminal-accent);
-}
-.demo-panel p {
-  line-height: 1.7;
-  margin: 8px 0 16px;
-  color: var(--terminal-muted);
-}
-/* Keep the action beside the reply but after all previews in the tab order. */
-#panel-task {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-.task-feedback,
-#task-review {
-  grid-area: 1 / 1;
-}
-#panel-task:has(#task-review:not([hidden])) p {
-  padding-right: 80px;
-}
-#task-review {
-  place-self: end;
-  margin-bottom: 11px;
-  min-height: 32px;
-  padding: 0 10px;
-  background: var(--terminal-accent);
-  color: var(--terminal);
-  clip-path: var(--pixel-cut);
-  font-size: 13px;
-  font-weight: 700;
-}
-#task-review:hover {
-  background: var(--terminal-ink);
-}
-#task-review:focus-visible {
-  outline-color: var(--terminal);
-  outline-offset: -4px;
-}
-#task-review[aria-disabled] {
-  opacity: 0.7;
-  cursor: wait;
-}
-.demo-results {
-  --row: 38px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-auto-rows: minmax(var(--row), 1fr);
-  min-height: calc(3 * var(--row));
-}
-.demo-results li {
-  min-height: var(--row);
-  border-top: 1px solid var(--terminal-line);
-}
-.demo-results :is(li, button) {
-  display: grid;
-  grid-template-columns: minmax(4.1em, 20%) 1fr auto;
-  align-items: center;
-  padding-inline: clamp(0px, 1vw, 12px);
-}
-#panel-task li {
-  grid-template-columns: 1fr;
-  align-items: stretch;
-  padding: 0;
-}
-.demo-results button {
-  grid-template-columns: minmax(4.5em, 20%) 1fr auto;
-  text-align: left;
-}
-@media (hover: hover) {
-  .demo-results button:enabled:hover:not([aria-current]) {
-    background: #76e3f40d;
-  }
-}
-.demo-results button:is(:focus-visible, [aria-current]) {
-  background: #76e3f414;
-  color: var(--terminal-accent);
-}
-.demo-results button[aria-current] {
-  box-shadow: inset 3px 0 var(--terminal-accent);
-}
-.demo-results code [data-icon="play"] {
-  color: var(--terminal-accent);
-  font-size: 1em;
-  margin-right: 0.35em;
-  vertical-align: -0.1em;
-}
-.demo-results button:disabled {
-  cursor: default;
-}
-.demo-results button:disabled [data-icon="play"] {
-  display: none;
-}
-.demo-results code {
-  font-size: 1em;
-  color: var(--terminal-accent);
-  font-weight: 600;
-}
-.demo-results :is(li, button) > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: var(--text-small);
-  color: var(--terminal-ink);
-  min-width: 5em;
-}
-.demo-results [data-icon] {
-  font-size: 1.22em;
-  color: var(--terminal-muted);
-}
-.demo-results .progress,
-.demo-results .progress [data-icon] {
-  color: var(--terminal-accent);
-}
-.demo-results button.completed > span,
-.demo-results button.completed > span [data-icon] {
-  color: #70e5b7;
-}
-.demo-tools {
-  position: relative;
-  border-top: 1px solid var(--terminal-line);
-}
-.demo-tools summary,
-.demo-tools > button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 500;
-  min-height: 44px;
-  color: var(--terminal-ink);
-}
 .home summary {
   list-style: none;
 }
 .home summary::-webkit-details-marker {
   display: none;
-}
-.demo-tools summary {
-  width: fit-content;
-}
-.demo-tools > button {
-  position: absolute;
-  top: 0;
-  right: 0;
-}
-.demo-tools [data-icon] {
-  font-size: 1.3em;
-}
-.demo-tools summary [data-icon] {
-  font-size: 16px;
-  transform: rotate(90deg);
-}
-.demo-tools details[open] summary [data-icon] {
-  transform: rotate(-90deg);
 }
 .terminal .icon-button {
   color: var(--terminal-muted);
@@ -548,51 +377,9 @@ pre {
 .terminal .icon-button:hover {
   background: var(--terminal-line);
 }
-.demo-tools :is(summary, button):hover,
 .terminal .inline-link,
 .terminal .icon-button:hover {
   color: var(--terminal-accent);
-}
-.demo-tools .command-line {
-  background: #041a2b;
-  color: var(--terminal-ink);
-}
-.demo-tools .inline-link {
-  margin: 6px 0 12px;
-}
-.task-commands {
-  margin-bottom: 12px;
-  clip-path: var(--pixel-cut);
-  background: #041a2b;
-}
-.task-commands .command-line {
-  --line-padding: calc(16px - 0.825em);
-  min-height: 32px;
-  padding-block: 0;
-  gap: 6px;
-  clip-path: none;
-}
-.task-commands code > span {
-  display: inline-block;
-  max-width: 100%;
-}
-.task-commands .inline-link {
-  gap: 2px;
-  min-height: 32px;
-  margin: 0 0 0 auto;
-  white-space: nowrap;
-  font-size: var(--text-small);
-}
-.task-commands .icon-button {
-  margin-left: 0;
-  width: 32px;
-  height: 32px;
-}
-@media (pointer: coarse) {
-  .task-commands .icon-button,
-  .task-commands .inline-link {
-    min-height: 40px;
-  }
 }
 
 /* Setup */
@@ -999,7 +786,7 @@ pre {
    until the module has initialized, including when it fails to load. */
 :root:not(.js-ready)
   .home
-  :is(button:not(.wind-turbine, [data-preview]), [role="tablist"], .guide-heading),
+  :is(button:not(.wind-turbine), [role="tablist"], .guide-heading),
 :root:not(.js-ready) .home .step::before,
 :root:not(.js-ready) .home .step::after,
 :root:not(.js-ready) .github-link::after {
@@ -1021,9 +808,6 @@ pre {
 :root:not(.js-ready) .integration-panel > h3 {
   font-size: 24px;
   margin-bottom: 12px;
-}
-:root:not(.js-ready) .hero-demo .terminal-bar {
-  min-height: 52px;
 }
 :root:not(.js-ready) .github-link {
   width: auto;
@@ -1272,14 +1056,6 @@ pre {
     grid-template-columns: 35% minmax(0, 1fr);
   }
 }
-@media (max-width: 940px) {
-  .demo-results li {
-    padding: 0;
-  }
-  .demo-results button {
-    padding-inline: 6px 0;
-  }
-}
 @media (min-width: 768px) and (max-width: 940px) {
   .wordmark {
     font-size: 18px;
@@ -1413,9 +1189,6 @@ pre {
   .js-ready .navigation.is-open {
     display: flex;
   }
-  .hero-demo::after {
-    transform: translate(5px, 5px);
-  }
   .hero-content {
     grid-template-columns: minmax(0, 1fr);
     padding-top: clamp(28px, 7vw, 44px);
@@ -1437,14 +1210,9 @@ pre {
   .terminal {
     --pad: clamp(16px, 4vw, 24px);
   }
-  .terminal-tabs button,
-  .demo-tools summary,
-  .demo-tools > button {
+  .terminal-tabs button {
     font-size: 13px;
     min-height: 46px;
-  }
-  .demo-panel p {
-    margin-block: 7px 14px;
   }
   .section {
     padding-block: 32px;
@@ -1639,6 +1407,23 @@ pre {
     font-size: 13px;
   }
 }
+/* Leave room for the conversation and the waterline on short phones. */
+@media (max-width: 767px) and (max-height: 799px) {
+  .hero-content {
+    padding-block: clamp(12px, 12vh - 68px, 26px) 4px;
+    gap: clamp(12px, 10vh - 55px, 24px);
+  }
+  .hero-copy h1 {
+    font-size: clamp(34px, min(11.8vw, 5.6vh), 44px);
+  }
+  .hero-copy p {
+    margin-block: 8px 14px;
+    line-height: 1.5;
+  }
+  .hero-actions .button {
+    min-height: 44px;
+  }
+}
 @media (max-width: 510px) {
   .hero-actions {
     display: grid;
@@ -1656,19 +1441,6 @@ pre {
   #copy-guide span + span {
     display: none;
   }
-  .demo-label {
-    font-size: 12px;
-  }
-  .demo-panel h2 {
-    font-size: 16px;
-  }
-  .demo-results li {
-    grid-template-columns: 3.4em 1fr auto;
-  }
-  .demo-results :is(li, button) > span {
-    gap: 6px;
-    min-width: 4.7em;
-  }
   .output-demo,
   .command-line {
     font-size: 13px;
@@ -1685,13 +1457,6 @@ pre {
   }
 }
 @media (max-width: 380px) {
-  .task-commands .command-line {
-    font-size: 12px;
-    gap: 4px;
-  }
-  .task-commands .inline-link [data-icon] {
-    display: none;
-  }
   .hero-actions .button {
     padding-inline: 4px;
     gap: 6px;
@@ -1701,17 +1466,6 @@ pre {
   }
   .terminal-tabs {
     gap: 12px;
-  }
-  .demo-panel p,
-  .demo-results li {
-    font-size: 13px;
-  }
-  .demo-results :is(li, button) > span {
-    font-size: 12px;
-  }
-  .demo-tools summary,
-  .demo-tools > button {
-    gap: 4px;
   }
   .guide-client {
     padding-inline: 10px;

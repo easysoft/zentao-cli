@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, jest, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import workbuddy from '../connectors/workbuddy/connector-meta.json';
 import workbuddyForm from '../connectors/workbuddy/token-schema.json';
@@ -7,12 +7,31 @@ import { renderAgentGuides } from '../site/guide-renderer.js';
 import { agentGuides } from '../site/src/agent-guides.js';
 import { BoatMotion, rippleOrigin, TurbineMotion } from '../site/src/lake.js';
 import { columnProgress, LakeEffects } from '../site/src/lake-effects.js';
+import { paletteDelay, twilightDuration } from '../site/src/shore.js';
 import { createDocumentSearch, searchExcerpt } from '../site/src/search.js';
+import { Conversation, town } from '../site/src/task-demo.js';
 import { ALL_MAINSTREAM_TARGETS, archiveName, CHECKSUMS } from '../scripts/standalone-assets.js';
 import { brandDocument } from '../scripts/brand-config.js';
 
 const home = renderAgentGuides(readFileSync('site/index.html', 'utf8'));
 const reference = readFileSync('docs/command-reference.html', 'utf8');
+
+test('sunrise and sunset keep the foreground legible when the visitor changes direction', () => {
+    expect(paletteDelay(true, 0)).toBe(paletteDelay(false, 1));
+    expect(paletteDelay(false, 0.2)).toBe(0);
+    expect(paletteDelay(true, 0.8)).toBe(0);
+    expect(paletteDelay(true, 0.25)).toBeGreaterThan(0);
+    expect(paletteDelay(true, 0.25)).toBeLessThan(paletteDelay(true, 0));
+    expect(paletteDelay(false, 0.75)).toBe(paletteDelay(true, 0.25));
+});
+
+test('both changes of daylight finish before the next town request', () => {
+    for (const cue of ['morning', 'dusk']) {
+        const turn = town.find(({ beats }) => beats.some(beat => beat.cue === cue))!;
+        const start = turn.beats.find(beat => beat.cue === cue)!.at;
+        expect(start + twilightDuration).toBeLessThanOrEqual(turn.duration);
+    }
+});
 
 test('a gust spins up, coasts and hands rotation back to the base animation without a jump', () => {
     const wind = new TurbineMotion();
@@ -229,17 +248,162 @@ test('replay and reduced motion cancel pending lake effects before any canvas is
     expect(effects.active).toBe(false);
 });
 
-test('the three town tasks point to distinct, keyboard-accessible lake controls', async () => {
-    const previews: string[] = [];
+test('the boat offers a separate entry point to the initially inert town conversation', async () => {
+    const panels: string[] = [];
+    const targets: string[] = [];
+    let boats = 0;
+    const parser = new HTMLRewriter()
+        .on('.hero-demo[inert]', {
+            element(element) { panels.push(element.getAttribute('id')!); },
+        })
+        .on('.lake-scene .boat-position > button.chat-invite', {
+            element(element) {
+                expect(element.getAttribute('type')).toBe('button');
+                expect(element.getAttribute('aria-label')).toContain('Agent');
+                expect(element.hasAttribute('hidden')).toBe(false);
+                targets.push(element.getAttribute('aria-controls')!);
+            },
+        })
+        .on('.lake-scene .boat-position > button.sailboat', { element() { boats++; } });
+    await parser.transform(new Response(home)).text();
+    expect(panels).toEqual(['panel-task']);
+    expect(targets).toEqual(panels);
+    expect(boats).toBe(1);
+});
+
+test('the town conversation opens with only the greeting and an unsent first request', async () => {
+    let greeting = '';
+    let draft = '';
+    let hiddenQuestions = 0;
+    let hiddenResults = 0;
+    const sends: string[] = [];
+    const parser = new HTMLRewriter()
+        .on('#panel-task .question[hidden]', { element() { hiddenQuestions++; } })
+        .on('#panel-task .answer [role=status] .demo-results[hidden]', { element() { hiddenResults++; } })
+        .on('#panel-task .answer p', { text(chunk) { greeting += chunk.text; } })
+        .on('#request-task', { text(chunk) { draft += chunk.text; } })
+        .on('.hero-demo .composer button.send', {
+            element(element) {
+                expect(element.getAttribute('type')).toBe('button');
+                sends.push(element.getAttribute('aria-describedby')!);
+            },
+        });
+    await parser.transform(new Response(home)).text();
+    expect(greeting).toBe('我们从哪里开始？');
+    expect(draft).toBe(town[0]!.request);
+    expect(hiddenQuestions).toBe(1);
+    expect(hiddenResults).toBe(3);
+    expect(sends).toEqual(['request-task']);
+    expect(home).not.toMatch(/data-demo=|对话场景|模拟对话|查看调用命令|复制通用提问/);
+    for (const { request, beats, duration } of town) {
+        expect(request).not.toContain('天黑前');
+        expect(beats[0]!.at).toBe(0);
+        expect(beats[0]!.source).toBeTruthy();
+        expect(beats[0]!.command).toBeTruthy();
+        for (let i = 1; i < beats.length; i++) expect(beats[i]!.at).toBeGreaterThan(beats[i - 1]!.at);
+        expect(beats.at(-1)!.at).toBeLessThan(duration);
+    }
+});
+
+test('a turn hides the next request, ignores repeat sends and waits for another click after replying', () => {
+    jest.useFakeTimers();
+    try {
+        const turns = town;
+        const cues: string[] = [];
+        let replies = 0;
+        const chat = new Conversation(turns, ({ cue }) => { if (cue) cues.push(cue); }, () => replies++);
+        expect(chat.next).toBe(turns[0]);
+        expect(cues).toEqual([]);
+        chat.send(false);
+        chat.send(false);
+        jest.advanceTimersByTime(turns[0]!.duration - 1);
+        expect(chat.next).toBeUndefined();
+        expect(chat.finished).toBe(false);
+        expect(replies).toBe(0);
+        jest.advanceTimersByTime(60000);
+        expect(chat.next).toBe(turns[1]);
+        expect(replies).toBe(1);
+        expect(cues).toEqual(['morning']);
+
+        // Restart while the second request is pending, then send the first again.
+        chat.send(false);
+        jest.advanceTimersByTime(100);
+        chat.reset();
+        chat.send(false);
+        jest.runAllTimers();
+        expect(cues).toEqual(['morning', 'morning']);
+        expect(replies).toBe(2);
+        expect(chat.next).toBe(turns[1]);
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
+test('the second call waits for the task lookup and a restart cancels it', () => {
+    jest.useFakeTimers();
+    try {
+        const commands: string[] = [];
+        const chat = new Conversation(town, ({ command }) => { if (command) commands.push(command); }, () => {});
+        chat.send(true);
+        chat.send(true);
+        chat.send(false);
+        expect(commands).toEqual(['task', 'story', 'task-get']);
+        chat.reset();
+        jest.runAllTimers();
+        expect(commands).not.toContain('story-get');
+        expect(chat.next).toBe(town[0]);
+        for (let i = 0; i < 3; i++) chat.send(true);
+        expect(commands.slice(-2)).toEqual(['task-get', 'story-get']);
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
+test('reduced motion completes just the submitted turn and a review can be interrupted', () => {
+    jest.useFakeTimers();
+    try {
+        const turns = town;
+        const cues: string[] = [];
+        const progress: number[] = [];
+        let replies = 0;
+        const chat = new Conversation(turns, ({ cue, completed }) => {
+            if (cue) cues.push(cue);
+            if (completed !== undefined) progress.push(completed);
+        }, () => replies++);
+        for (let i = 0; i < turns.length - 1; i++) {
+            chat.send(true);
+            expect(chat.next).toBe(turns[i + 1]);
+            expect(replies).toBe(i + 1);
+        }
+        expect(progress).toEqual([0, 1, 2]); // Both Bugs were fixed before review.
+        progress.length = 0;
+        chat.send(false);
+        const firstCheck = turns.at(-1)!.beats.find((step) => step.completed === 1)!;
+        jest.advanceTimersByTime(firstCheck.at);
+        expect(progress).toEqual([0, 1]);
+        chat.reset();
+        jest.runAllTimers();
+        expect(progress).toEqual([0, 1]);
+        expect(cues).not.toContain('fireworks');
+        expect(chat.next).toBe(turns[0]);
+        for (const _ of turns) chat.send(true);
+        expect(chat.finished).toBe(true);
+        expect(chat.next).toBeUndefined();
+        expect(progress.slice(-4)).toEqual([0, 1, 2, 3]);
+        expect(replies).toBe(2 * turns.length - 1);
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
+test('one conversation covers requirements, construction, Bug checks and final acceptance in order', async () => {
+    const turns = town;
+    const tasks: string[] = [];
     const controls: string[] = [];
     let hallCount = 0;
     const parser = new HTMLRewriter()
-        .on('#panel-task .demo-results button', {
-            element(element) {
-                expect(element.getAttribute('type')).toBe('button');
-                expect(element.getAttribute('data-preview')).toBeTruthy();
-                previews.push(element.getAttribute('aria-controls')!);
-            },
+        .on('#results-task li code', {
+            text(chunk) { if (chunk.text) tasks.push(chunk.text); },
         })
         .on('.lake-scene button[id]', {
             element(element) { controls.push(element.getAttribute('id')!); },
@@ -251,46 +415,58 @@ test('the three town tasks point to distinct, keyboard-accessible lake controls'
             },
         });
     await parser.transform(new Response(home)).text();
-    expect(previews).toEqual(['wind-turbine', 'east-halls', 'twin-towers']);
+    expect(tasks).toEqual(['#108', '#109', '#112']);
+    expect(turns.filter((turn) => turn.task).map((turn) => '#' + turn.task)).toEqual(tasks);
+    expect(turns.map((turn) => turn.topic)).toEqual(['task', 'story', 'task', 'task', 'task', 'bug', 'task']);
+    expect(turns.map(({ beats }) => beats.map(({ cue }) => cue).filter(Boolean))).toEqual([
+        ['morning'], ['survey'], ['wind'], ['halls'], ['buildings', 'dusk'],
+        ['check-wind', 'check-lights'], ['review', 'fireworks'],
+    ]);
+    expect(turns[0]!.beats.map(({ rows }) => rows).filter(Boolean)).toEqual([1, 2, 3]);
+    expect(turns.slice(0, -2).flatMap(({ beats }) => beats).every((beat) => beat.completed === undefined)).toBe(true);
+    const bugs = turns.at(-2)!.beats;
+    expect(bugs.map(({ completed }) => completed).filter((n) => n !== undefined)).toEqual([0, 1, 2]);
+    expect(home).toContain('#329</code>风停后帆船仍在加速');
+    expect(home).toContain('#335</code>关灯后倒影没有消失');
+    const review = turns.at(-1)!.beats;
+    expect(review.map(({ completed }) => completed).filter((n) => n !== undefined)).toEqual([0, 1, 2, 3]);
+    expect(review.at(-1)).toMatchObject({ completed: tasks.length, cue: 'fireworks' });
     expect(hallCount).toBe(3);
-    for (const id of previews) expect(controls).toContain(id);
+    for (const id of ['wind-turbine', 'east-halls', 'twin-towers']) expect(controls).toContain(id);
     expect(home).toContain('#86</code>湖畔小镇');
     expect(home).toContain('--search=小镇');
 });
 
-test('the town demo keeps the review local and sample IDs out of the Agent prompt', async () => {
+test('each turn shows its own copyable read-only calls inside the answer and uses a generic guide prompt', async () => {
     const commands: string[] = [];
     const lines: string[] = [];
     const copies: string[] = [];
-    const order: string[] = [];
     const parser = new HTMLRewriter()
-        .on('#panel-task .demo-results button', {
-            element(element) { order.push(element.getAttribute('aria-controls')!); },
-        })
-        .on('#task-review', {
-            element(element) {
-                expect(element.hasAttribute('hidden')).toBe(true);
-                expect(element.getAttribute('type')).toBe('button');
-                order.push('review');
-            },
-        })
-        .on('#panel-task .task-commands code[data-cli-command]', {
+        .on('#panel-task .answer .chat-commands[hidden] .command-line[hidden] code[data-cli-command]', {
             element(element) {
                 commands.push(element.getAttribute('id')!);
                 lines.push('');
             },
             text(chunk) { lines[lines.length - 1] += chunk.text; },
         })
-        .on('#panel-task .task-commands [data-copy-target]', {
+        .on('#panel-task .chat-commands [data-copy-target]', {
             element(element) { copies.push(element.getAttribute('data-copy-target')!); },
         });
     await parser.transform(new Response(home)).text();
-    expect(order).toEqual(['wind-turbine', 'east-halls', 'twin-towers', 'review']);
-    expect(commands).toEqual(['demo-task', 'demo-task-get', 'demo-story-get']);
+    const calls = town.map(({ beats }) => beats.flatMap(({ command }) => command ? [`demo-${command}`] : []));
+    expect(calls).toEqual([
+        ['demo-task'], ['demo-story'], ['demo-task-get', 'demo-story-get'], ['demo-task-get'],
+        ['demo-task-get'], ['demo-bug'], ['demo-task'],
+    ]);
+    expect([...commands].sort()).toEqual([...new Set(calls.flat())].sort());
     expect(copies).toEqual(commands);
-    expect(lines).toEqual(['zentao my tasks --fields=id,name,status', 'zentao task get 108', 'zentao story get 86']);
+    expect(lines).toEqual([
+        'zentao my tasks --fields=id,name,status', 'zentao task get 108', 'zentao story get 86',
+        "zentao bug list --product=1 --all --filter 'status=active' --fields=id,title,status",
+        'zentao story list --product=1 --all --search=小镇 --search-fields=title --fields=id,title,status',
+    ]);
     expect(home).not.toContain('zentao task finish');
-    const prompt = home.match(/id="prompt-task"[^>]*>([^<]+)</)?.[1];
+    const prompt = home.match(/id="guide-prompt"[^>]*>([^<]+)</)?.[1];
     expect(prompt).toContain('等我选一项后，读取关联需求');
     expect(prompt).not.toMatch(/\d/);
 });

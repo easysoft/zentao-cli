@@ -35,6 +35,7 @@
       }
     </script>
     <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="stylesheet" href="/src/chat.css" />
     <link rel="stylesheet" href="/src/sky.css" />
     <link rel="stylesheet" href="/src/lake.css" />
   </head>
@@ -95,6 +96,7 @@
     <main id="main">
       <section class="hero" aria-labelledby="hero-title">
         <div class="sky" aria-hidden="true">
+          <div class="night-sky"></div>
           <div class="stars"><i></i><i></i><i></i><i></i></div>
           <div class="sky-top">
             <span class="moon"></span>
@@ -124,205 +126,79 @@
               >
             </div>
           </div>
-          <div
-            class="hero-demo terminal"
-            role="group"
-            aria-label="Agent 查询示例"
-          >
-            <div class="terminal-bar">
-              <div class="terminal-tabs" role="tablist" aria-label="查询场景">
-                <button
-                  id="tab-task"
-                  role="tab"
-                  aria-selected="true"
-                  aria-controls="panel-task"
-                  data-demo="task"
-                >
-                  <span data-icon="list-bullets"></span>我的任务
-                </button>
-                <button
-                  id="tab-bug"
-                  role="tab"
-                  aria-selected="false"
-                  aria-controls="panel-bug"
-                  tabindex="-1"
-                  data-demo="bug"
-                >
-                  <span data-icon="bug"></span>处理 Bug
-                </button>
-                <button
-                  id="tab-story"
-                  role="tab"
-                  aria-selected="false"
-                  aria-controls="panel-story"
-                  tabindex="-1"
-                  data-demo="story"
-                >
-                  <span data-icon="file-text"></span>查找需求
-                </button>
+          <div class="hero-demo" id="panel-task" role="group" aria-label="小镇任务" inert>
+            <div class="exchange">
+              <div class="question" hidden>
+                <p></p>
+                <img src="/src/chat-user.svg" alt="你" width="40" height="40" />
               </div>
-              <span class="demo-label">示例数据</span>
-            </div>
-            <div
-              id="panel-task"
-              class="demo-panel"
-              role="tabpanel"
-              aria-labelledby="tab-task"
-              tabindex="0"
-            >
-              <div class="task-feedback" role="status" aria-atomic="true">
-                <h2>
-                  <span data-icon="caret-right"></span>
-                  <span id="task-title">我在禅道中有哪些任务？</span>
-                </h2>
-                <p>需求 #86「湖畔小镇」下有 3 项任务。</p>
-              </div>
-              <ul class="demo-results">
-                <li>
-                  <button
-                    type="button"
-                    aria-controls="wind-turbine"
-                    data-preview="风车一转，帆船向右加速。"
-                    disabled
-                  >
-                    <code><span data-icon="play"></span>#108</code>让风车带动帆船
-                    <span><span data-icon="square"></span>未开始</span>
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    aria-controls="east-halls"
-                    data-preview="三座展馆沿岸依次建起。"
-                    disabled
-                  >
-                    <code><span data-icon="play"></span>#109</code>搭建东岸三座展馆
-                    <span><span data-icon="square"></span>未开始</span>
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    aria-controls="twin-towers"
-                    data-preview="窗灯和塔环依次亮起。"
-                    disabled
-                  >
-                    <code><span data-icon="play"></span>#112</code>补齐建筑，点亮两岸
-                    <span><span data-icon="square"></span>未开始</span>
-                  </button>
-                </li>
-              </ul>
-              <button type="button" id="task-review" hidden>模拟验收</button>
-              <div class="demo-tools">
-                <details>
-                  <summary>
-                    <span data-icon="caret-right"></span>查看调用命令
-                  </summary>
-                  <div class="task-commands">
-                    <div class="command-line">
-                      <code id="demo-task" data-cli-command
-                        >zentao my tasks <span>--fields=id,name,status</span></code
-                      >
-                      <a
-                        class="inline-link"
-                        aria-label="查看任务列表参数"
-                        href="%BASE_URL%docs/command-explorer.html#action-my-tasks"
-                        >参数<span data-icon="arrow-up-right"></span
-                      ></a>
-                      <button
-                        class="icon-button"
-                        data-copy-target="demo-task"
-                        aria-label="复制任务查询命令"
-                      >
-                        <span data-icon="copy"></span>
-                      </button>
-                    </div>
-                    <div id="task-reads" hidden>
-                      <div class="command-line">
-                        <code id="demo-task-get" data-cli-command
-                          >zentao <span>task get <span id="demo-task-id">108</span></span></code
-                        >
-                        <a
-                          class="inline-link"
-                          aria-label="查看任务详情参数"
-                          href="%BASE_URL%docs/command-explorer.html#action-task-get"
-                          >参数<span data-icon="arrow-up-right"></span
-                        ></a>
-                        <button
-                          class="icon-button"
-                          data-copy-target="demo-task-get"
-                          aria-label="复制任务详情命令"
-                        >
-                          <span data-icon="copy"></span>
-                        </button>
-                      </div>
-                      <div class="command-line">
-                        <code id="demo-story-get" data-cli-command
-                          >zentao <span>story get 86</span></code
-                        >
-                        <a
-                          class="inline-link"
-                          aria-label="查看关联需求参数"
-                          href="%BASE_URL%docs/command-explorer.html#action-story-get"
-                          >参数<span data-icon="arrow-up-right"></span
-                        ></a>
-                        <button
-                          class="icon-button"
-                          data-copy-target="demo-story-get"
-                          aria-label="复制关联需求命令"
-                        >
-                          <span data-icon="copy"></span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </details>
-                <button
-                  data-copy-target="prompt-task"
-                  data-copy-message="提问已复制"
-                >
-                  <span data-icon="copy"></span>复制提问
-                </button>
-                <span id="prompt-task" hidden
-                  >列出分配给我的未完成任务。等我选一项后，读取关联需求，整理验收条件。</span
-                >
-              </div>
-            </div>
-            <div
-              id="panel-bug"
-              class="demo-panel"
-              role="tabpanel"
-              aria-labelledby="tab-bug"
-              tabindex="0"
-              hidden
-            >
-              <h2>
-                <span data-icon="caret-right"></span>产品 1 有哪些未解决的 Bug？
-              </h2>
-              <p>2 个未解决的 Bug，涉及帆船和窗灯。</p>
-              <ul class="demo-results">
-                <li>
-                  <code>#329</code>风停后帆船仍在加速<span class="progress"
-                    ><span data-icon="square-fill"></span>激活</span
-                  >
-                </li>
-                <li>
-                  <code>#335</code>关灯后倒影没有消失<span class="progress"
-                    ><span data-icon="square-fill"></span>激活</span
-                  >
-                </li>
-              </ul>
-              <div class="demo-tools">
-                <details>
-                  <summary>
-                    <span data-icon="caret-right"></span>查看调用命令
-                  </summary>
-                  <div class="command-line">
-                    <code id="demo-bug" data-cli-command
-                      >zentao bug list --product=1 --all --filter
-                      'status=active' --fields=id,title,status</code
-                    >
+              <div class="answer">
+                <div class="agent-source" role="status">
+                  <img src="/src/chat-robot.svg" width="30" height="27" alt="" />
+                  <span>禅道 Agent</span>
+                </div>
+                <div class="chat-commands" aria-label="本轮调用命令" role="group" hidden>
+                  <div class="command-line" hidden>
+                    <code id="demo-task" data-cli-command>zentao my tasks <span>--fields=id,name,status</span></code>
+                    <a
+                      class="inline-link"
+                      aria-label="查看任务列表参数"
+                      href="%BASE_URL%docs/command-explorer.html#action-my-tasks"
+                      >参数<span data-icon="arrow-up-right"></span
+                    ></a>
                     <button
+                      type="button"
+                      class="icon-button"
+                      data-copy-target="demo-task"
+                      aria-label="复制任务列表命令"
+                    >
+                      <span data-icon="copy"></span>
+                    </button>
+                  </div>
+                  <div class="command-line" hidden>
+                    <code id="demo-task-get" data-cli-command>zentao <span>task get <span id="demo-task-id">108</span></span></code>
+                    <a
+                      class="inline-link"
+                      aria-label="查看任务详情参数"
+                      href="%BASE_URL%docs/command-explorer.html#action-task-get"
+                      >参数<span data-icon="arrow-up-right"></span
+                    ></a>
+                    <button
+                      type="button"
+                      class="icon-button"
+                      data-copy-target="demo-task-get"
+                      aria-label="复制任务详情命令"
+                    >
+                      <span data-icon="copy"></span>
+                    </button>
+                  </div>
+                  <div class="command-line" hidden>
+                    <code id="demo-story-get" data-cli-command>zentao <span>story get 86</span></code>
+                    <a
+                      class="inline-link"
+                      aria-label="查看关联需求参数"
+                      href="%BASE_URL%docs/command-explorer.html#action-story-get"
+                      >参数<span data-icon="arrow-up-right"></span
+                    ></a>
+                    <button
+                      type="button"
+                      class="icon-button"
+                      data-copy-target="demo-story-get"
+                      aria-label="复制关联需求命令"
+                    >
+                      <span data-icon="copy"></span>
+                    </button>
+                  </div>
+                  <div class="command-line" hidden>
+                    <code id="demo-bug" data-cli-command>zentao bug list <span>--product=1 --all</span> <span>--filter 'status=active'</span> <span>--fields=id,title,status</span></code>
+                    <a
+                      class="inline-link"
+                      aria-label="查看 Bug 查询参数"
+                      href="%BASE_URL%docs/command-explorer.html#action-bug-list"
+                      >参数<span data-icon="arrow-up-right"></span
+                    ></a>
+                    <button
+                      type="button"
                       class="icon-button"
                       data-copy-target="demo-bug"
                       aria-label="复制 Bug 查询命令"
@@ -330,60 +206,16 @@
                       <span data-icon="copy"></span>
                     </button>
                   </div>
-                  <a
-                    class="inline-link"
-                    href="%BASE_URL%docs/command-explorer.html#action-bug-list"
-                    >查看参数 <span data-icon="arrow-up-right"></span
-                  ></a>
-                </details>
-                <button
-                  data-copy-target="prompt-bug"
-                  data-copy-message="提问已复制"
-                >
-                  <span data-icon="copy"></span>复制提问
-                </button>
-                <span id="prompt-bug" hidden
-                  >先让我选一个禅道产品，再列出这个产品未解决的
-                  Bug，显示编号和标题。</span
-                >
-              </div>
-            </div>
-            <div
-              id="panel-story"
-              class="demo-panel"
-              role="tabpanel"
-              aria-labelledby="tab-story"
-              tabindex="0"
-              hidden
-            >
-              <h2>
-                <span data-icon="caret-right"></span>产品 1
-                中有哪些小镇相关需求？
-              </h2>
-              <p>找到 2 条需求，已激活和草稿各 1 条。</p>
-              <ul class="demo-results">
-                <li>
-                  <code>#86</code>湖畔小镇<span class="progress"
-                    ><span data-icon="square-fill"></span>激活</span
-                  >
-                </li>
-                <li>
-                  <code>#91</code>小镇夜游路线<span
-                    ><span data-icon="square"></span>草稿</span
-                  >
-                </li>
-              </ul>
-              <div class="demo-tools">
-                <details>
-                  <summary>
-                    <span data-icon="caret-right"></span>查看调用命令
-                  </summary>
-                  <div class="command-line">
-                    <code id="demo-story" data-cli-command
-                      >zentao story list --product=1 --all --search=小镇
-                      --search-fields=title --fields=id,title,status</code
-                    >
+                  <div class="command-line" hidden>
+                    <code id="demo-story" data-cli-command>zentao story list <span>--product=1 --all</span> <span>--search=小镇</span> <span>--search-fields=title</span> <span>--fields=id,title,status</span></code>
+                    <a
+                      class="inline-link"
+                      aria-label="查看需求查询参数"
+                      href="%BASE_URL%docs/command-explorer.html#action-story-list"
+                      >参数<span data-icon="arrow-up-right"></span
+                    ></a>
                     <button
+                      type="button"
                       class="icon-button"
                       data-copy-target="demo-story"
                       aria-label="复制需求查询命令"
@@ -391,30 +223,50 @@
                       <span data-icon="copy"></span>
                     </button>
                   </div>
-                  <a
-                    class="inline-link"
-                    href="%BASE_URL%docs/command-explorer.html#action-story-list"
-                    >查看参数 <span data-icon="arrow-up-right"></span
-                  ></a>
-                </details>
-                <button
-                  data-copy-target="prompt-story"
-                  data-copy-message="提问已复制"
-                >
-                  <span data-icon="copy"></span>复制提问
-                </button>
-                <span id="prompt-story" hidden
-                  >先让我选一个禅道产品并提供关键词，再找出标题包含该关键词的需求，显示编号、标题和状态。</span
-                >
+                </div>
+                <div class="agent-reply" role="status" aria-atomic="true">
+                  <p>我们从哪里开始？</p>
+                  <ul id="results-task" class="demo-results" hidden>
+                    <li><code>#108</code>让风车带动帆船<span>未开始</span></li>
+                    <li><code>#109</code>搭建东岸三座展馆<span>未开始</span></li>
+                    <li><code>#112</code>补齐建筑，点亮两岸<span>未开始</span></li>
+                  </ul>
+                  <ul id="results-bug" class="demo-results" hidden>
+                    <li><code>#329</code>风停后帆船仍在加速<span>激活</span></li>
+                    <li><code>#335</code>关灯后倒影没有消失<span>激活</span></li>
+                  </ul>
+                  <ul id="results-story" class="demo-results" hidden>
+                    <li><code>#86</code>湖畔小镇<span>激活</span></li>
+                    <li><code>#91</code>小镇夜游路线<span>草稿</span></li>
+                  </ul>
+                </div>
               </div>
             </div>
+            <div class="composer">
+              <p id="request-task" aria-live="polite" aria-atomic="true">查一下禅道，湖畔小镇还差什么？</p>
+              <button type="button" aria-describedby="request-task" class="send">
+                <span>发送</span>
+                <span data-icon="send"></span>
+                <span data-icon="replay"></span>
+              </button>
+            </div>
+            <button type="button" class="restart" hidden>
+              <span data-icon="replay"></span>重新体验
+            </button>
           </div>
         </div>
         <div class="twilight" aria-hidden="true"></div>
         <div class="lake">
           <div class="lake-scene">
-            <div class="night-shore" aria-hidden="true"></div>
-            <span class="sunset" aria-hidden="true"><i></i></span>
+            <div class="panorama" aria-hidden="true">
+              <div class="town-work">
+                <i class="meadow"></i>
+                <i class="pavilions"></i>
+                <i class="hills"></i>
+              </div>
+              <div class="night-shore"></div>
+            </div>
+            <span class="sunset" aria-hidden="true"><i><span class="sun-disc"></span></i></span>
             <button
               type="button"
               id="wind-turbine"
@@ -553,70 +405,92 @@
             >
               <canvas width="1086" height="32" aria-hidden="true"></canvas>
             </button>
-            <button
-              type="button"
-              class="sailboat"
-              aria-label="让小船加速"
-              title="让小船加速"
-              disabled
-            >
-              <span class="sailboat-art">
-                <img
-                  src="/src/sailboat.webp"
-                  width="192"
-                  height="177"
-                  alt=""
-                  draggable="false"
-                />
+            <div class="boat-position">
+              <button
+                type="button"
+                class="chat-invite"
+                aria-label="与禅道 Agent 对话"
+                aria-controls="panel-task"
+              >
                 <svg
-                  class="mainsail"
-                  viewBox="0 0 192 177"
+                  viewBox="0 0 28 20"
+                  shape-rendering="crispEdges"
                   aria-hidden="true"
                   focusable="false"
                 >
-                  <path fill="#f5fcff" stroke="#102f48" stroke-width="5" />
+                  <path fill="#092a42" d="M3 0h22v1h2v2h1v10h-1v2h-2v1H11v1H9v1H7v1H5v1H2v-2h1v-2H2v-1H1v-2H0V3h1V1h2z" />
+                  <path fill="#a7dff2" d="M3 1h22v1h1v1h1v10h-1v1h-1v1H10v1H8v1H6v1H4v-3H3v-1H2v-1H1V3h1V2h1z" />
+                  <path fill="#fbfeff" d="M3 1h22v1h1v1h1v8h-1v1h-1v1H9v1H7v1H6v1H4v-3H3v-1H2v-1H1V3h1V2h1z" />
+                  <rect x="6" y="6" width="3" height="3" />
+                  <rect x="12.5" y="6" width="3" height="3" />
+                  <rect x="19" y="6" width="3" height="3" />
                 </svg>
-                <img
-                  class="sailboat-emblem"
-                  src="%BASE_URL%brand/pixel-tao-terminal-blue-flat.svg"
-                  alt=""
-                  draggable="false"
-                />
-                <span class="sailor" aria-hidden="true">
+              </button>
+              <button
+                type="button"
+                class="sailboat"
+                aria-label="让小船加速"
+                title="让小船加速"
+                disabled
+              >
+                <span class="sailboat-art">
                   <img
-                    src="/src/sailor.svg"
-                    width="72"
-                    height="66"
+                    src="/src/sailboat.webp"
+                    width="192"
+                    height="177"
                     alt=""
                     draggable="false"
                   />
                   <svg
-                    viewBox="0 0 24 22"
-                    shape-rendering="crispEdges"
+                    class="mainsail"
+                    viewBox="0 0 192 177"
+                    aria-hidden="true"
                     focusable="false"
                   >
-                    <g class="typing">
-                      <path fill="#217192" d="M11 12h5v2h-5z" />
-                      <path fill="#75c5d4" d="M8 13h4v1H8z" />
-                    </g>
-                    <g class="screen-light">
-                      <path
-                        fill="#93f4ff"
-                        d="M1 9h6v2h1v3H7v-3H6v-1H1zm5 6h6v1H6z"
-                      />
-                      <path
-                        fill="#ffca95"
-                        d="M11 6h1v2h1V6h3v3h-1v1h-3V9h-1V8h-1V7h1zM8 13h4v1H8z"
-                      />
-                      <path
-                        fill="#66d5ee"
-                        d="M13 10h6v1h-6zm0-9h6v1h-6zm-2 2h2v1h-2zm0 9h5v1h-5z"
-                      />
-                    </g>
+                    <path fill="#f5fcff" stroke="#102f48" stroke-width="5" />
                   </svg>
+                  <img
+                    class="sailboat-emblem"
+                    src="%BASE_URL%brand/pixel-tao-terminal-blue-flat.svg"
+                    alt=""
+                    draggable="false"
+                  />
+                  <span class="sailor" aria-hidden="true">
+                    <img
+                      src="/src/sailor.svg"
+                      width="72"
+                      height="66"
+                      alt=""
+                      draggable="false"
+                    />
+                    <svg
+                      viewBox="0 0 24 22"
+                      shape-rendering="crispEdges"
+                      focusable="false"
+                    >
+                      <g class="typing">
+                        <path fill="#217192" d="M11 12h5v2h-5z" />
+                        <path fill="#75c5d4" d="M8 13h4v1H8z" />
+                      </g>
+                      <g class="screen-light">
+                        <path
+                          fill="#93f4ff"
+                          d="M1 9h6v2h1v3H7v-3H6v-1H1zm5 6h6v1H6z"
+                        />
+                        <path
+                          fill="#ffca95"
+                          d="M11 6h1v2h1V6h3v3h-1v1h-3V9h-1V8h-1V7h1zM8 13h4v1H8z"
+                        />
+                        <path
+                          fill="#66d5ee"
+                          d="M13 10h6v1h-6zm0-9h6v1h-6zm-2 2h2v1h-2zm0 9h5v1h-5z"
+                        />
+                      </g>
+                    </svg>
+                  </span>
                 </span>
-              </span>
-            </button>
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -754,7 +628,7 @@
                 <h4 class="step-title">在新对话中提问</h4>
                 <div class="command-line prompt-line">
                   <blockquote id="guide-prompt">
-                    列出我在禅道中的任务，显示编号、名称和状态，并按状态分组。
+                    列出分配给我的未完成任务。等我选一项后，读取关联需求，整理验收条件。
                   </blockquote>
                   <button
                     class="icon-button"

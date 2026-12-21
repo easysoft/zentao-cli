@@ -1,0 +1,1623 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="从 ZenTao CLI 迁移到 zentao-api 0.9.8，读写富文本中的文件、管理附件、读写协同文档，并在本地解析文件链接。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>禅道文件读写指南 · ZenTao CLI × zentao-api</title>
+<script>
+try { document.documentElement.dataset.theme = localStorage.getItem('zentao-files-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') } catch {}
+</script>
+<style>
+/* Match the CLI documentation palette. No external assets. */
+:root {
+  color-scheme: light;
+  --paper:#fff; --mist:#f4f8fa; --sky:#edf6fc; --blue:#11679d; --ink:#0b2a43; --text:#324e61;
+  --muted:#577082; --border:#d9e4ea; --rule:#c1d3de; --soft:#e2f1fa;
+  --primary:#103e5e; --selected:#1681c2; --on:#fff; --inline:#eaf2f6; --good:#0c715e; --warn:#a34a20;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,"PingFang SC",monospace;
+  --code:#0b283f; --toolbar:#11334e; --code-border:#284962;
+  --shadow:0 3px 5px #082a4305,0 12px 26px #092c4109;
+}
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --paper:#0a1926; --mist:#0e2232; --sky:#102e45; --blue:#85d2ff; --ink:#e3f2fc; --text:#c1d7e5;
+  --muted:#96b3c8; --border:#243f54; --rule:#3c5b70; --soft:#1d445d; --primary:#9ddafd;
+  --selected:#59b2e5; --on:#092a40; --inline:#15344a; --good:#70d9b5; --warn:#ffb693;
+  --code:#071624; --toolbar:#0c2133; --code-border:#243e54; --shadow:none;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:78px}
+body{margin:0;color:var(--text);background:var(--paper);font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button,a{touch-action:manipulation}
+button{border:0;background:none;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.45}
+a{color:var(--blue);text-decoration:none}
+button,a,input{transition:background-color .15s,border-color .15s,color .15s}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:3px solid #40a7e7;outline-offset:3px}
+::selection{background:#87ccf570}
+button[disabled]{cursor:default}
+code,pre,kbd{font-family:var(--mono);font-variant-ligatures:none}
+:not(pre)>code{background:var(--inline);color:var(--primary);font-size:.91em;line-height:1.5;border-radius:4px;padding:.12em .34em;overflow-wrap:anywhere}
+h1,h2,h3,strong{color:var(--ink)}
+h1,h2,h3,p,pre{margin:0}
+h1{font-size:clamp(30px,3vw,38px);line-height:1.32;letter-spacing:-.04em;font-weight:735}
+h2{font-size:23px;letter-spacing:-.028em;line-height:1.4;font-weight:680}
+h3{font-size:17px;line-height:1.5}
+.icon{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.22em}
+.wrap{width:min(1192px,calc(100% - 112px));margin-inline:auto}
+header{position:sticky;top:0;z-index:5;border-bottom:1px solid var(--border);background:var(--paper)}
+.bar,.brand,nav,.bar-tools,.headline,.intro,footer,.subhead,.editor-bar,.editor-foot,#views,.modal-head,.samples,.toolrow,.snippet-head{display:flex;align-items:center}
+.bar{height:66px;gap:50px}
+.brand{color:var(--ink);gap:9px;font-size:20px;letter-spacing:-.75px;font-weight:720;line-height:1.2}
+.brand:hover,nav a:hover{text-decoration:none}
+.brand svg{width:33px;height:33px}
+.brand b{color:var(--blue);font-family:var(--mono);font-weight:700}
+nav{height:100%;gap:32px;font-size:14px}
+nav a{display:flex;align-items:center;position:relative;color:var(--text);height:100%;font-weight:510}
+nav a:hover,nav a[aria-current]{color:var(--blue)}
+nav a[aria-current]:after{content:"";height:2px;background:var(--selected);position:absolute;inset:auto 0 -1px}
+.bar-tools{margin-left:auto;gap:17px}
+.square{height:35px;width:35px;border-radius:6px;color:var(--text)}
+.square .icon{width:19px;height:19px}
+.square:hover,.outline:hover{background:var(--mist);color:var(--blue)}
+.primary,.outline{font-size:14px;line-height:1.3;font-weight:560;border-radius:6px;padding:10px 16px;white-space:nowrap}
+.primary{background:var(--primary);color:var(--on)}
+.primary:hover{background:var(--blue)}
+.outline{padding:10px 14px;border:1px solid var(--rule);color:var(--primary);background:var(--paper)}
+.outline:hover{border-color:var(--selected)}
+:root[data-theme="dark"] .dark,:root:not([data-theme="dark"]) .light{display:none}
+.intro{padding:39px 0 26px;justify-content:space-between;gap:20px}
+.headline{gap:17px;flex-wrap:wrap}
+.version{display:inline-flex;align-items:center;gap:6px;font:500 12.5px/1.6 var(--mono);color:var(--blue);background:var(--sky);border-radius:5px;padding:3px 8px}
+.version .icon{width:15px;height:15px}
+.intro p,.subhead p{color:var(--muted);line-height:1.6;margin-top:9px}
+.setup{margin-top:6px;gap:10px}
+.situations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.situations button{position:relative;justify-content:flex-start;border-radius:9px;gap:16px;border:1px solid var(--border);background:var(--paper);padding:19px 16px 19px 21px;min-height:99px;text-align:left}
+.situations strong{font-weight:660;font-size:17px}
+.situations small{display:block;color:var(--muted);font-size:13px;line-height:1.5;margin-top:4px}
+.situations button:hover{background:var(--mist);border-color:var(--rule)}
+.situations button[aria-pressed=true]{border-color:var(--selected);box-shadow:inset 0 0 0 .5px var(--selected);background:var(--sky)}
+.illustration{width:56px;flex:none}
+.tick{align-self:flex-start;margin-left:auto;border-radius:50%;padding:2px;background:var(--blue);color:var(--on);stroke-width:2.5;visibility:hidden;width:17px;height:17px}
+[aria-pressed=true] .tick{visibility:visible}
+#actions{display:flex;gap:29px;align-items:stretch;margin-top:17px;border-bottom:1px solid var(--border);min-height:52px}
+#actions button{font-size:15px;position:relative;font-weight:550;color:var(--muted);white-space:nowrap;padding:10px 2px 13px}
+#actions button[aria-pressed=true],#actions button:hover{color:var(--blue)}
+#actions button[aria-pressed=true]:after{content:"";height:3px;border-radius:3px 3px 0 0;position:absolute;inset:auto 0 -1px;background:var(--selected)}
+.workbench{display:grid;grid-template-columns: minmax(0,37fr) minmax(0,63fr);gap:clamp(24px,4vw,60px);padding:30px 0 45px;align-items:start}
+.instructions{padding-top:3px;min-width:0}
+.steps{padding:21px 0 3px}
+.step{display:flex;position:relative;align-items:flex-start;gap:14px;width:100%;justify-content:flex-start;text-align:left;padding:0 0 21px}
+.step:not(:last-child):before{content:"";width:1px;background:var(--border);position:absolute;left:13px;top:31px;bottom:3px}
+.step .n{display:flex;align-items:center;justify-content:center;flex:0 0 27px;height:27px;background:var(--sky);border:1px solid var(--rule);color:var(--blue);font:600 13px/1 var(--mono);border-radius:50%}
+.step:hover .n,.step[aria-pressed=true] .n{background:var(--blue);border-color:var(--blue);color:var(--on)}
+.step strong{display:block;font-weight:615;font-size:15.5px;line-height:1.65}
+.step:hover strong,.step[aria-pressed=true] strong{color:var(--blue)}
+.step .desc{display:block;line-height:1.75;font-size:14px;color:var(--muted);margin-top:4px}
+.note{font-size:13.5px;display:flex;align-items:flex-start;gap:10px;border-top:1px solid var(--border);padding:16px 0 0;color:var(--text);line-height:1.8;overflow-wrap:anywhere}
+.note .icon{color:var(--blue);margin-top:3px}
+.editor{overflow:hidden;border-radius:10px;background:var(--code);color:#e2f2fc;box-shadow:var(--shadow);border:1px solid var(--code-border);min-width:0}
+.editor-bar,.editor-foot{padding:0 18px 0 22px;justify-content:space-between;gap:8px}
+.editor-bar{background:var(--toolbar);height:50px;border-bottom:1px solid var(--code-border)}
+#views{height:100%;gap:24px}
+#views button,.editor-foot button,.copy{font-weight:520;color:#adc2d2;font-size:13px}
+#views button{position:relative;height:100%;white-space:nowrap}
+#views button[aria-pressed=true],#views button:hover,.editor-foot button:hover,.copy:hover{color:#fff}
+#views button[aria-pressed=true]:after{position:absolute;content:"";inset:auto 0 -1px;height:2px;background:#74d7ef}
+#views button[aria-pressed=true] .icon{color:#77ddf9}
+.copy{padding:5px 9px;border:1px solid #92bac345;border-radius:5px;color:#d2e6f3;white-space:nowrap}
+.copy:hover{background:#94c8df15}
+.copy .icon,.editor-foot .icon{width:15px;height:15px}
+.editor-foot{height:46px;border-top:1px solid var(--code-border)}
+.editor-foot button{color:#b8d3e5}
+.editor-foot button:first-child{color:#8fdaee}
+.codebox,.source,.modal-code{tab-size:2;overflow:auto;color:#e6f3fc;line-height:1.72;font-size:13px;scrollbar-color:#416683 transparent;scrollbar-width:thin}
+.codebox{height:342px;padding:19px 0;overscroll-behavior-x:contain}
+.codebox code,.source code{display:block;width:max-content;min-width:100%;counter-reset:line}
+.line{display:block;counter-increment:line;padding:0 19px 0 0;min-height:1.72em;border-left:3px solid transparent}
+.line:before{content:counter(line);display:inline-block;user-select:none;color:#7798b1;font-size:12px;text-align:right;min-width:40px;margin-right:20px}
+.line.active{background:#3877a148;border-color:#7dd8ef}
+.kw{color:#ceb0fa}.str{color:#9de4c3}.num{color:#ffc78f}.fn{color:#87d9ff}.comment{color:#93adc3}.symbol{color:#ffca8c}
+.panel-section{border-top:1px solid var(--border);padding:36px 0 42px}
+.subhead{gap:10px;justify-content:space-between;align-items:baseline;margin-bottom:21px}
+.subhead p{font-size:14px;margin-top:6px}
+.subhead .soft{font-size:13px;color:var(--muted);white-space:nowrap}
+.analyzer{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:32px;align-items:stretch}
+.analyzer label{display:block;font-size:13px;color:var(--ink);font-weight:590;margin-bottom:6px}
+input{font:13px/1.5 var(--mono);display:block;padding:10px 12px;border:1px solid var(--rule);border-radius:5px;background:var(--paper);width:100%;min-width:0}
+input:focus-visible{outline-offset:1px}
+.samples{margin-top:12px;gap:7px 16px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.samples button,.textlink{font-size:13px;color:var(--blue);font-weight:560}
+.samples button:hover,.textlink:hover{text-decoration:underline;text-underline-offset:4px}
+.input-group{min-width:0}
+.input-group label:not(:first-child){margin-top:13px}
+#result{background:var(--mist);border:1px solid var(--border);border-radius:8px;padding:19px 23px;min-width:0}
+#result h3{display:flex;align-items:center;gap:8px;font-size:16px}
+#result h3 .icon{color:var(--good)}
+#result.bad h3 .icon{color:var(--warn)}
+#result p{font-size:13.5px;color:var(--muted);margin:7px 0;overflow-wrap:anywhere}
+#result code{font-size:13px;white-space:pre-wrap}
+#result .textlink{display:flex;margin-top:9px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-spacing:0;text-align:left;font-size:14px;color:var(--text)}
+th,td{border-bottom:1px solid var(--border);padding:13px 14px;vertical-align:top}
+th{font-size:13px;font-weight:550;background:var(--mist);white-space:nowrap;color:var(--muted)}
+td:first-child button{font:600 13px/1.6 var(--mono);color:var(--blue);white-space:nowrap}
+td:first-child button:hover{text-decoration:underline}
+td:last-child{font-size:13px;color:var(--muted);white-space:nowrap}
+td .icon{width:13px;height:13px}
+details{border-bottom:1px solid var(--border);padding:0}
+summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:15px;color:var(--ink);font-size:15px;font-weight:590;padding:16px 0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font:19px var(--mono);color:var(--muted)}
+details[open] summary:after{content:"−"}
+details p{max-width:90ch;font-size:14px;line-height:1.85;padding:0 0 14px}
+details a{overflow-wrap:anywhere}
+.sources a{margin:0 16px 0 0}
+footer{padding:8px 0 33px;justify-content:space-between;font-size:13px;color:var(--muted)}
+footer b{margin:0 7px;font-weight:400}
+footer a{display:inline-flex;gap:6px;align-items:center}
+dialog{background:var(--paper);border:1px solid var(--border);border-radius:12px;width:min(860px,94vw);max-height:88dvh;padding:0;color:var(--text);box-shadow:0 30px 100px #071e3f38;overscroll-behavior:contain}
+dialog::backdrop{background:#081f3690;backdrop-filter:blur(2px)}
+.modal-head{position:sticky;top:0;background:var(--paper);z-index:2;border-bottom:1px solid var(--border);justify-content:space-between;gap:20px;padding:13px 24px}
+.modal-head h2{font-size:20px}
+#modal{padding:21px 24px 25px;font-size:14px}
+#modal p{margin-bottom:10px}
+#modal p:last-child{margin:0}
+#modal h3{margin:20px 0 7px}
+#modal h3:first-child{margin-top:0}
+.snippet{margin:13px 0 18px;background:var(--code);border-radius:7px;overflow:hidden;color:#cbe3f1}
+.snippet-head{background:var(--toolbar);justify-content:space-between;gap:8px;padding:8px 15px 8px 18px;font:12px var(--mono)}
+.modal-code{padding:15px 19px}
+.source{padding:16px 0;max-height:49dvh}
+.toolrow{flex-wrap:wrap;gap:12px;margin-top:14px}
+#toast{position:fixed;z-index:20;bottom:28px;left:50%;transform:translate(-50%,8px);border-radius:7px;background:var(--primary);color:var(--on);padding:10px 20px;opacity:0;pointer-events:none;transition:.15s;font-size:14px;white-space:nowrap;box-shadow:var(--shadow)}
+#toast.show{transform:translate(-50%,0);opacity:1}
+[hidden]{display:none!important}
+@media (min-width:1550px){.wrap{width:1256px}.intro{padding-top:48px}.codebox{font-size:14px;height:367px}}
+@media (max-width:1180px){
+  .wrap{width:calc(100% - 68px)}.workbench{gap:30px}.illustration{width:47px}
+  .situations button{gap:11px;padding:17px 13px}.situations small{font-size:12.5px}.tick{position:absolute;right:10px;top:10px}
+  .bar{gap:36px}.codebox{font-size:12.5px}.line:before{min-width:31px;margin-right:14px}
+}
+@media (max-width:960px){
+  .wrap{width:calc(100% - 48px)}.situations button{padding:14px 10px;gap:6px;min-height:85px}
+  .situations strong{font-size:16px}.situations small{max-width:16em}.bar{gap:26px}nav{gap:21px}.illustration{width:40px}
+  .intro{padding-top:29px}.workbench{grid-template-columns:minmax(0,38fr) minmax(0,62fr);gap:20px}
+  #views{gap:16px}.editor-bar,.editor-foot{padding:0 14px}.step{gap:10px}.step .desc{font-size:13.5px}
+  .codebox{height:360px}.copy span{display:none}.copy{border:0}
+}
+@media (max-width:800px){
+  html{scroll-padding-top:98px}.bar{height:auto;display:grid;grid-template-columns:1fr auto;gap:0;padding-top:10px}
+  nav{grid-row:2;grid-column:1/-1;height:42px;justify-content:space-between;padding-top:1px;gap:12px;font-size:13px}
+  .bar-tools{gap:10px}.primary,.outline{font-size:13px;padding:9px 12px}
+  .brand{font-size:18px}.brand svg{width:29px;height:29px}
+  .intro{padding:25px 0 20px;align-items:flex-start}
+  .intro p{font-size:14px}.headline{gap:8px 13px}.setup{margin:2px 0 0}.setup .icon:last-child{display:none}
+  .situations{gap:10px}.situations button{flex-direction:column;align-items:flex-start;gap:4px;padding:12px 15px}
+  .situations small{display:none}.illustration{width:46px}.workbench,.analyzer{grid-template-columns:minmax(0,1fr);gap:22px}
+  .workbench{padding:24px 0 32px}h2{font-size:21px}.instructions{padding:0}.steps{padding-top:16px}
+  .step{padding-bottom:14px;gap:12px}.step .desc{margin:1px 0 0;font-size:14px}
+  .note{padding-top:11px}.editor-bar{height:47px}.codebox{height:auto;min-height:230px;max-height:390px}
+  #actions{margin-top:9px;min-height:48px;overflow-x:auto;gap:20px;padding-inline:3px;scrollbar-width:thin}
+  #actions button{font-size:14px;padding-bottom:10px}#actions button[aria-pressed=true]:after{bottom:0}
+  .panel-section{padding:28px 0 32px}.subhead{margin-bottom:17px}.subhead .soft{display:none}
+  td,th{padding:12px 8px}.copy span{display:inline}dialog{max-width:96vw}summary{font-size:14px}
+}
+@media (max-width:560px){
+  .wrap{width:calc(100% - 32px)}.intro{display:grid;grid-template-columns:1fr auto;gap:10px 6px}
+  .intro>div,.headline{display:contents}h1{font-size:26px;letter-spacing:-.055em}
+  .version{grid-row:1;grid-column:1/-1;justify-self:start;font-size:11.5px;padding:2px 6px}
+  .intro p{grid-column:1/-1;grid-row:3;margin:0;font-size:13.5px}
+  .setup{grid-row:2;grid-column:2;align-self:center;font-size:12px;gap:5px;padding:6px 8px}
+  .setup .icon{height:14px;width:14px}.situations{gap:6px}
+  .situations button{align-items:center;padding:10px 4px;border-radius:6px;min-height:80px}
+  .situations strong{font-size:14px}.illustration{width:40px}.tick{width:13px;height:13px;top:6px;right:6px}
+  #actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 6px;padding:0}
+  #actions button{font-size:clamp(12px,3.6vw,14px);padding:10px 0}
+  #actions button[aria-pressed=true]:after{left:12%;right:12%}
+  .editor{border-radius:7px}#views{gap:14px}#views button{font-size:12px;gap:4px}
+  #views .icon{display:none}.copy span{display:none}.copy{padding:6px}.codebox,.modal-code,.source{font-size:12px}
+  .editor-foot{height:43px}.step strong{font-size:15px}.step .desc{font-size:13.5px}
+  .modal-head{padding:9px 15px}.modal-head h2{font-size:17px}#modal{padding:16px 13px 20px}.snippet-head{padding:7px 12px}
+  .samples{gap:8px 12px}#result{padding:15px}.subhead p{font-size:13px}
+  table{min-width:630px}.table-wrap{margin-right:-16px;padding-right:16px}
+}
+@media (max-width:360px){
+  .wrap{width:calc(100% - 24px)}
+  .brand{font-size:16px;gap:6px;white-space:nowrap}.brand svg{width:24px;height:24px}
+  .bar-tools{gap:4px}.bar-tools .primary{padding:8px 9px;font-size:12px}
+  h1{font-size:22px}.intro .setup{gap:3px;padding:6px}.intro .setup .icon{display:none}
+  .situations button{padding-inline:2px}.situations strong{font-size:12.5px}
+  .editor-bar{padding:0 10px}#views{gap:9px}.subhead{flex-wrap:wrap}.table-wrap{margin-right:-12px;padding-right:12px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media print{header,.bar-tools,.setup,.copy,.editor-foot,#parser,footer,.tick,.situations button[aria-pressed=false],#actions button[aria-pressed=false],#views button[aria-pressed=false]{display:none}.workbench{display:block}.wrap{width:100%}.editor{margin:16px 0;break-inside:avoid}.codebox{height:auto;max-height:none}.codebox,.editor,.editor-bar,.codebox *{background:white!important;color:black!important}.section{break-inside:avoid}}
+
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
+<defs>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="m9 15 6-6m-5.5-2.5 2-2a5.65 5.65 0 0 1 8 8l-2 2m-3 3-2 2a5.65 5.65 0 0 1-8-8l2-2"/></symbol>
+<symbol id="i-go" viewBox="0 0 24 24"><path d="M3 12h17m-6-6 6 6-6 6"/></symbol>
+<symbol id="i-jump" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 21V4m-6 6 6-6 6 6"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-4v.5"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 10L3 7m9 5 9-5m-9 5v10M7 4.8l9 5"/></symbol>
+<symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m8 0h8"/></symbol>
+<symbol id="i-data" viewBox="0 0 24 24"><path d="M9 3H7a2 2 0 0 0-2 2v5l-2 2 2 2v5a2 2 0 0 0 2 2h2m6 0h2a2 2 0 0 0 2-2v-5l2-2-2-2V5a2 2 0 0 0-2-2h-2"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></symbol>
+</defs></svg>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#examples" aria-label="ZenTao CLI 文件读写指南首页"><svg viewBox="0 0 100 100" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" transform="scale(6.25)" d="
+    M6 1h4v1H6z M4 2h8v1H4z M3 3h10v1H3z
+    M2 4h2v1H2z M9 4h5v1H9z
+    M2 5h1v1H2z M4 5h2v1H4z M10 5h4v1h-4z
+    M1 6h5v1H1z M11 6h4v1h-4z
+    M1 7h4v1H1z M6 7h4v1H6z M13 7h2v1h-2z
+    M1 8h3v1H1z M5 8h3v1H5z M10 8h5v1h-5z
+    M1 9h3v1H1z M5 9h2v1H5z M8 9h1v1H8z M11 9h4v1h-4z
+    M2 10h2v1H2z M5 10h5v1H5z M11 10h3v1h-3z
+    M2 11h2v1H2z M6 11h3v1H6z M11 11h3v1h-3z
+    M3 12h2v1H3z M10 12h3v1h-3z
+    M4 13h8v1H4z M6 14h4v1H6z
+  "/></svg><span>ZenTao <b>CLI</b></span></a>
+    <nav aria-label="文档章节">
+      <a href="#examples">读写示例</a><a href="#parser">链接解析</a><a href="#api">接口速查</a><a href="#faq">常见问题</a>
+    </nav>
+    <div class="bar-tools">
+      <button id="theme" class="square" aria-label="切换浅色或深色主题" title="切换主题"><svg class="icon dark"><use href="#i-moon"/></svg><svg class="icon light"><use href="#i-sun"/></svg></button>
+      <button id="download" class="primary" title="下载所有示例函数组成的 zentao-files.mjs"><svg class="icon"><use href="#i-download"/></svg>下载示例</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+<section id="examples" aria-labelledby="main-title">
+  <div class="intro">
+    <div>
+      <div class="headline"><h1 id="main-title">禅道文件读写指南</h1><span class="version"><svg class="icon"><use href="#i-box"/></svg>zentao-api 0.9.8</span></div>
+      <p>从 ZenTao CLI 命令到 JavaScript 实现，按文件所在的位置选择读写方式。</p>
+    </div>
+    <button class="outline setup"><svg class="icon"><use href="#i-terminal"/></svg>接入准备<svg class="icon"><use href="#i-go"/></svg></button>
+  </div>
+  <div class="situations" role="group" aria-label="选择文件位置">
+    <button data-scene="rich" aria-pressed="true">
+      <svg class="illustration" viewBox="0 0 60 52" aria-hidden="true" shape-rendering="crispEdges">
+        <path fill="#0b4265" opacity=".1" d="M7 46h46v3H7z"/>
+        <path fill="#174365" d="M7 5h36v4h4v33h-4v3H7z"/>
+        <path fill="#f8fcff" d="M10 8h31v4h3v30H10z"/>
+        <path fill="#87c2e6" d="M10 8h31v4h3v3H10z"/>
+        <path fill="#174365" d="M13 10h2v2h-2zm4 0h2v2h-2zm4 0h2v2h-2zm-7 9h21v3H14zm0 6h12v2H14zm0 5h9v2h-9zm0 5h9v2h-9z"/>
+        <path fill="#153e5b" d="M26 24h29v22H26z"/>
+        <path fill="#bde9fb" d="M29 27h23v16H29z"/>
+        <path fill="#ffc252" d="M44 29h5v5h-5z"/>
+        <path fill="#3798ad" d="M29 39h3v-3h3v-3h4v3h3v3h4v4H29z"/>
+        <path fill="#146281" d="M37 41h4v-3h4v-2h3v3h4v4H37z"/>
+      </svg>
+      <span><strong>对象富文本</strong><small>Bug 步骤、任务描述中的图片和链接</small></span>
+      <svg class="icon tick"><use href="#i-check"/></svg>
+    </button>
+    <button data-scene="attachments" aria-pressed="false">
+      <svg class="illustration" viewBox="0 0 60 52" aria-hidden="true" shape-rendering="crispEdges">
+        <path fill="#0b4265" opacity=".1" d="M6 45h48v3H6z"/>
+        <path fill="#594125" d="M5 10h16v3h5v3h24v29H5z"/>
+        <path fill="#e7a53c" d="M8 13h12v3h4v3h23v23H8z"/>
+        <path fill="#344f62" d="M20 6h20v3h4v3h3v19H20z"/>
+        <path fill="#fffdfa" d="M23 9h16v4h5v17H23z"/>
+        <path fill="#7593a5" d="M26 14h10v2H26zm0 4h15v2H26z"/>
+        <path fill="#604724" d="M12 22h45v7h-2v7h-2v6h-2v3H5v-6h2v-7h2v-6h3z"/>
+        <path fill="#ffd379" d="M15 25h39v3h-2v7h-2v7H9v-3h1v-6h2v-5h3z"/>
+        <path fill="#f1b84d" d="M10 39h40v3H10z"/>
+        <path fill="#284457" d="M33 27h8v2h2v10h-2v2h-8v-2h-2v-9h2v8h6v-8h-4v6h-2z"/>
+      </svg>
+      <span><strong>对象附件列表</strong><small>随对象保存的 PDF、表格等文件</small></span>
+      <svg class="icon tick"><use href="#i-check"/></svg>
+    </button>
+    <button data-scene="doc" aria-pressed="false">
+      <svg class="illustration" viewBox="0 0 60 52" aria-hidden="true" shape-rendering="crispEdges">
+        <path fill="#0b4265" opacity=".1" d="M8 46h44v3H8z"/>
+        <path fill="#1e4957" d="M9 10h31v36H9z"/>
+        <path fill="#76c1b4" d="M12 13h25v30H12z"/>
+        <path fill="#1e4957" d="M15 4h24v3h4v4h4v30H15z"/>
+        <path fill="#fbffff" d="M18 7h19v7h7v24H18z"/>
+        <path fill="#73d0b6" d="M21 11h11v4H21z"/>
+        <path fill="#406578" d="M21 19h18v2H21zm0 5h13v2H21zm0 5h10v2H21z"/>
+        <path fill="#1e4957" d="M32 34h3v-4h4v-4h4v-4h4v-4h4v-3h4v3h3v6h-3v4h-4v4h-4v4h-4v4h-4v2h-8z"/>
+        <path fill="#50bca2" d="M36 34h3v-4h4v-4h4v-4h4v3h1v1h-4v4h-4v4h-4v4h-4z"/>
+        <path fill="#ffbd76" d="M51 18h3v3h2v2h-3v-2h-2zM34 36h3v3h-3z"/>
+      </svg>
+      <span><strong>协同文档</strong><small>Markdown 正文中的图片和链接</small></span>
+      <svg class="icon tick"><use href="#i-check"/></svg>
+    </button>
+  </div>
+  <div id="actions" role="group" aria-label="选择操作"></div>
+  <div class="workbench">
+    <div class="instructions">
+      <h2 id="opTitle"></h2>
+      <div class="steps" id="steps" aria-label="操作步骤"></div>
+      <div class="note"><svg class="icon"><use href="#i-info"/></svg><div id="note"></div></div>
+    </div>
+    <div class="editor" id="editor">
+      <div class="editor-bar">
+        <div id="views" role="group" aria-label="选择示例类型">
+          <button data-mode="js" aria-pressed="true"><svg class="icon"><use href="#i-code"/></svg>JavaScript</button>
+          <button data-mode="cli" aria-pressed="false"><svg class="icon"><use href="#i-terminal"/></svg>CLI 命令</button>
+          <button data-mode="data" aria-pressed="false"><svg class="icon"><use href="#i-data"/></svg>数据示例</button>
+        </div>
+        <button id="copy" class="copy" aria-label="复制当前示例"><svg class="icon"><use href="#i-copy"/></svg><span>复制</span></button>
+      </div>
+      <pre class="codebox" tabindex="0" aria-label="示例代码"><code id="code"></code></pre>
+      <div class="editor-foot">
+        <button id="run"><svg class="icon"><use href="#i-play"/></svg>调用示例</button>
+        <button id="full"><svg class="icon"><use href="#i-expand"/></svg>完整源码</button>
+      </div>
+    </div>
+  </div>
+</section>
+<section id="parser" class="panel-section" aria-labelledby="parse-title">
+  <div class="subhead">
+    <div><h2 id="parse-title">文件链接解析器</h2><p>粘贴禅道链接，判断下一步用文件 ID 读取，还是先按 GID 查找图片。</p></div>
+    <span class="soft">仅在本地解析，不发送请求</span>
+  </div>
+  <div class="analyzer">
+    <div class="input-group">
+      <label for="site">禅道站点根地址</label>
+      <input id="site" type="text" spellcheck="false" autocomplete="off" value="https://pm.example.com/zentao">
+      <label for="url">文件链接或数字 ID</label>
+      <input id="url" autocomplete="off" type="text" spellcheck="false" placeholder="粘贴 file-read、file-download 或 file-ajaxQuery 链接">
+      <div class="samples"><span>试一试</span><button data-sample="read">图片</button><button data-sample="download">附件</button><button data-sample="query">查询参数</button><button data-sample="doc">协同文档</button><button data-sample="external">站外链接</button></div>
+    </div>
+    <div id="result" aria-live="polite" aria-atomic="true"></div>
+  </div>
+</section>
+
+<section id="api" class="panel-section" aria-labelledby="api-title">
+  <div class="subhead"><div><h2 id="api-title">接口速查</h2><p>点击接口名查看示例。最低版本依次为开源版、企业版、旗舰版和 IPD 版。</p></div><button class="textlink setup">初始化 SDK <svg class="icon"><use href="#i-go"/></svg></button></div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="接口、参数及版本">
+    <table>
+      <thead><tr><th>SDK 调用</th><th>传入参数</th><th>读取或核对</th><th>最低版本</th></tr></thead>
+      <tbody id="apiRows"></tbody>
+    </table>
+  </div>
+</section>
+
+<section id="faq" class="panel-section" aria-labelledby="faq-title">
+  <div class="subhead"><h2 id="faq-title">常见问题</h2></div>
+  <details>
+    <summary>图片能显示，为什么 files 为空，或者 objectID 仍是 0？</summary>
+    <p>普通附件上传时用 <code>extra: ''</code>，同时指定 <code>objectType</code> 和 <code>objectID</code>。编辑器图片用 <code>extra: 'editor'</code>，通常不会出现在对象的普通附件列表里。预上传成功后，尚未保存对象时，<code>objectID</code> 可以是 0。</p>
+    <p>对象保存后，用 <code>file/get</code> 核对文件的 <code>objectType</code>、<code>objectID</code>。若仍为 0，检查上传请求中的 <code>uid</code> 与对象保存 JSON 里的值是否相同，期间是否换过 Token，服务端是否保留了客户端 UID。长期 Token 需要跨请求保留批次，文档更新也需要在没有新 multipart 文件时执行绑定。</p>
+    <p>每次保存一个对象使用独立的随机 UID。只用字母、数字、下划线和连字符，避开 <code>0</code>、<code>1</code>、<code>used</code> 和 <code>apiv2</code>。同批所有预上传文件都可能被绑定。</p>
+  </details>
+  <details>
+    <summary>直接用 SDK 时，哪些 CLI 行为需要自己实现？</summary>
+    <p>普通附件的 SDK 默认值是 <code>extra: 'editor'</code>，CLI 默认传空字符串。HTML 字段里 SDK 可处理 <code>file:///</code> 和 <code>file:42</code>。CLI 还会展开 <code>file:./</code>、<code>file:../</code> 与用户主目录，保留图片说明，并按规范化路径去重。HTTP MCP 禁止从服务端任意读取本地路径。</p>
+    <p>对协同文档，CLI 用 markdown-it 找出图片地址的位置，在 <code>beforeRequest</code> 中临时把图片交给 SDK 的 HTML 上传逻辑处理，序列化时将完整 URL 写回 Markdown。这里的独立示例使用公开的 <code>file/create</code> 和显式 UID，无需改写 SDK 注册表。示例只处理行内图片语法，跳过代码、普通链接和已有网址。</p>
+    <p>读取 <code>file-ajaxQuery</code> 时，CLI 多做了一层 GID 和所属文档校验。<code>parseFileUrl</code> 只处理标准的读取或下载链接。<button class="textlink" data-jump="resolveDocFile">查看 GID 查找代码 →</button></p>
+  </details>
+  <details>
+    <summary>怎样区分富文本、协同文档和旧版 HTML 文档？</summary>
+    <p><strong>对象富文本</strong>　SDK 识别请求体中标明 <code>textType: 'html'</code> 或描述以 <code>(HTML)</code> 结尾的顶层字段。例如 Bug 的 <code>steps</code>、任务的 <code>desc</code>。普通字符串字段不会自动处理图片。</p>
+    <p><strong>协同文档</strong>　<code>contentType: 'doc'</code> 接收原生 Markdown。服务器保存区块快照。<code>doc/get</code> 默认将可识别的快照转换为 <code>content</code>，保留原始 <code>rawContent</code>，并借助 <code>html</code> 补全图片地址。无法识别时保留原文。<code>raw: true</code> 可查看未归一化的服务端响应。</p>
+    <p>示例传入 <code>renderMarkdown: text =&gt; text</code>，让 SDK 0.9.8 将协同文档的 <code>content</code> 排除在 HTML 图片处理之外。这样即使代码块里写了 <code>&lt;img&gt;</code>，也不会因此上传本地文件。实际上传的图片由 <code>assets</code> 显式指定。</p>
+    <p><strong>旧版文档</strong>　<code>contentType: 'html'</code> 直接保存 HTML。读取时示例从 <code>content</code> 查找图片和超链接。更新时沿用富文本做法，调用 <code>doc/update</code> 并显式提交 <code>docID</code>、<code>title</code>、<code>contentType: 'html'</code> 和完整的 <code>content</code>。</p>
+  </details>
+  <details>
+    <summary>如何处理正文中的 PDF、压缩包和普通超链接？</summary>
+    <p><code>extractFileIdsFromHtml</code> 只提取匹配的图片。对 HTML 中的 <code>&lt;a href&gt;</code>，用 DOM 或 parse5 取得 <code>href</code>，再用 <code>parseFileUrl(href, client.siteUrl)</code> 校验。对 Markdown，提取链接节点的目标地址。匹配站内文件路由后，把数字 ID 交给 <code>file/read</code>。外部链接保持原样。</p>
+    <p>写入时先给受支持的对象上传普通附件，确认归属后，把上传回执提供的链接写成 <code>[需求说明](完整链接)</code> 或 HTML 链接。上传文件与插入链接是两步，SDK 不会把普通 <code>href</code> 当作待上传的图片。引用其他对象的文件不会转移归属，读者仍需原对象权限。</p>
+    <div class="toolrow" style="padding-bottom:15px"><button class="textlink" data-jump="readRichLinks">读取 HTML 文件链接 →</button><button class="textlink" data-jump="writeRichLink">写入 HTML 文件链接 →</button><button class="textlink" data-jump="linkAttachment">插入 Markdown 链接 →</button></div>
+  </details>
+  <details>
+    <summary>如何选择原始字节、Base64 和流式下载？</summary>
+    <p>SDK 的 <code>file/read</code> 默认返回 <code>ArrayBuffer</code>。传 <code>stream: 1</code> 得到 Base64 字符串，两者都把完整文件读入内存。只看常见图片可用 <code>readImageFile(url, { client })</code>，它按扩展名判断格式，非图片或空内容会返回 <code>undefined</code>。保留原始文件时优先用 <code>file/read</code>。</p>
+    <p>CLI 的普通输出和 JSON 默认使用 Base64，<code>--format=raw</code> 可输出原始字节，<code>--output</code> 会流式写入磁盘。应用下载大文件可用 <code>client.request</code> 配合 <code>responseType: 'response'</code>。<button class="textlink" data-jump="streamAttachment">查看流式下载 →</button></p>
+  </details>
+  <details>
+    <summary>上传失败、保存超时或收到 fileWarnings 时怎么办？</summary>
+    <p><strong>解析或上传失败</strong>　SDK 默认在解析失败时中止，上传失败则可能写入带错误说明的图片并继续保存。设 <code>continueOnFileUploadError: false</code> 可在上传失败时停止。CLI 会用文字占位，单项 JSON 查看 <code>meta.fileWarnings</code>。SDK 查看结果顶层的 <code>fileWarnings</code>，或通过 <code>onFileError</code> 收集 <code>resolve</code>、<code>upload</code>、<code>cleanup</code> 警告。</p>
+    <p><strong>写入结果不确定</strong>　检查 <code>writeOutcome</code>。遇到 <code>unknown</code> 或网络中断，先按业务对象和文件 ID 回读，再决定是否重试。SDK 自动上传时异常可带 <code>details.uid</code> 和 <code>details.fileIDs</code>。本页的文档示例把手动批次保留在 <code>error.batch</code>。</p>
+    <p><strong>清理</strong>　SDK 在提交前中止或收到明确拒绝时，会尝试清理本次自动上传的文件。手动预上传由应用管理。记录批次和新文件 ID，确认对象保存失败、文件仍未绑定且不再需要后，再决定如何清理。不要根据超时直接删除文件或重复创建对象。</p>
+  </details>
+  <details>
+    <summary>怎样验证协同文档创建和更新时都关联了图片？</summary>
+    <p>以文档 186 的 GIF、SVG 和 PNG 为例。下载原图后，在私有测试库新建文档，再用独立 UID 换序上传并更新。两次都回读正文，逐个执行 <code>file/get</code> 和 <code>file/read</code>，核对归属和 SHA-256。下表记录了此前在测试站点使用 CLI 联调的结果，开发时请换成自己的 ID。</p>
+    <div class="table-wrap"><table><thead><tr><th>阶段</th><th>GIF</th><th>SVG</th><th>PNG</th><th>归属</th></tr></thead>
+      <tbody><tr><td>源文档</td><td>243</td><td>244</td><td>245</td><td>doc / 186</td></tr>
+      <tr><td>创建 v1</td><td>361</td><td>362</td><td>363</td><td>doc / 20444</td></tr>
+      <tr><td>更新 v2</td><td>365</td><td>366</td><td>364</td><td>doc / 20444</td></tr></tbody>
+    </table></div>
+    <p style="margin-top:12px">该站点把 SVG 的扩展名记作 <code>txt</code>，回读字节仍与原图一致。更新后旧版本的三张图继续归属同一文档。</p>
+  </details>
+  <details class="sources">
+    <summary>源码与版本依据</summary>
+    <p>本指南按 CLI 提交 <code>a96f062</code> 中的文件处理逻辑和 <code>zentao-api@0.9.8</code> 编写。源码链接需要联网，示例、复制、下载和链接解析均可离线使用。</p>
+    <p><strong>CLI</strong>
+    <a href="https://github.com/easysoft/zentao-cli/blob/a96f062/src/modules/executor.ts">请求执行</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/a96f062/src/modules/cli-input.ts">附件默认值</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/a96f062/src/modules/file-url.ts">链接解析</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/a96f062/src/modules/file-read.ts">文档图片查找</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/a96f062/src/modules/html-images.ts">图片上传和替换</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/a96f062/src/utils/markdown.ts">Markdown 图片定位</a></p>
+    <p><strong>SDK</strong>
+    <a href="https://github.com/easysoft/zentao-api/blob/2c1929e/docs/guide/examples.md">官方示例</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/2c1929e/src/modules/override.ts">文件与文档动作</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/2c1929e/src/request/html-file-request.ts">上传批次与恢复</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/2c1929e/src/utils/html.ts">图片提取</a></p>
+  </details>
+</section>
+
+</main>
+<footer class="wrap"><span>ZenTao CLI <b>/</b> zentao-api 0.9.8</span><a href="#examples">返回顶部<svg class="icon"><use href="#i-up"/></svg></a></footer>
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <div class="modal-head"><h2 id="dialog-title"></h2><button class="square" id="close" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+  <div id="modal"></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="text/plain" id="module-code">
+// ZenTao CLI file examples · zentao-api 0.9.8 · Node.js 18+ / Bun
+// bun add zentao-api@0.9.8 parse5@8 markdown-it@14
+import { ZentaoClient, request, extractFileIdsFromHtml, parseFileUrl, supportsFileBinding, createLink } from 'zentao-api'
+import { pathToFileURL } from 'node:url'
+import { randomUUID } from 'node:crypto'
+import { createWriteStream } from 'node:fs'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import { parseFragment } from 'parse5'
+import MarkdownIt from 'markdown-it'
+// @part connect
+export function connect(baseUrl, token) {
+  if (!baseUrl || !token) throw new Error('缺少站点或 Token')
+  return new ZentaoClient({ baseUrl, token })
+}
+
+// @part readRichText
+export async function readRichText(client, bugID) {
+  const options = { client, throwOnFail: true }
+  const { data: bug } = await request('bug/get', { bugID }, options)
+  const refs = extractFileIdsFromHtml(bug.steps ?? '', client.siteUrl)
+
+  const files = new Map()
+  for (const [, fileID] of refs) {
+    if (files.has(fileID)) continue
+    const { data } = await request('file/read', { fileID }, options)
+    files.set(fileID, new Uint8Array(data))
+  }
+  return { refs, files }
+}
+
+// @part writeRichText
+export async function writeRichText(client, bugID, path) {
+  const src = pathToFileURL(path).href
+  const steps = '<p>登录后出现白屏</p><img src="' + src + '">'
+  const result = await request('bug/update', { bugID, steps }, {
+    client, autoFill: true, throwOnFail: true,
+    continueOnFileUploadError: false
+  })
+  if (result.fileWarnings?.length) console.warn(result.fileWarnings)
+  return result
+}
+
+// @part uploadFromPicker
+export async function uploadFromPicker(client, bugID, file) {
+  if (!file) throw new Error('请先选择图片')
+  const steps = '<p>登录后出现白屏</p><img src="shot" alt="现场截图">'
+  return request('bug/update', { bugID, steps }, {
+    client, autoFill: true, throwOnFail: true,
+    fileResolver: { shot: { blob: file, name: file.name } },
+    continueOnFileUploadError: false
+  })
+}
+
+// @part preupload
+export async function preupload(client, bugID, file) {
+  const uid = randomUUID()
+  const options = { client, throwOnFail: true }
+  const { data } = await request('file/create', {
+    file, uid, extra: 'editor'
+  }, options)
+  if (!data?.id) throw new Error('上传回执缺少文件 ID')
+  const steps = '<img src="file:' + data.id + '" alt="shot.png">'
+  const saved = await request('bug/update',
+    { bugID, uid, steps }, { ...options, autoFill: true })
+  const meta = await verifyOwner(client, data.id, 'bug', bugID)
+  return { saved, meta, uid }
+}
+
+// @part listAttachments
+export async function listAttachments(client, bugID) {
+  const { data: bug } = await request('bug/get', { bugID }, {
+    client, throwOnFail: true
+  })
+  const files = Object.values(bug.files ?? {})
+  return files.filter(file => Number(file?.id) > 0)
+}
+
+// @part readAttachment
+export async function readAttachment(client, bugID, fileID) {
+  const files = await listAttachments(client, bugID)
+  const item = files.find(f => Number(f.id) === Number(fileID))
+  if (!item) throw new Error('文件不在此 Bug 的附件列表中')
+  const meta = await verifyOwner(client, fileID, 'bug', bugID)
+  const { data } = await request('file/read', { fileID }, {
+    client, throwOnFail: true
+  })
+  return { meta, bytes: new Uint8Array(data) }
+}
+
+// @part verifyOwner
+export async function verifyOwner(client, fileID, type, id) {
+  const { data } = await request('file/get', { fileID }, {
+    client, throwOnFail: true
+  })
+  if (!data || Number(data.id) !== Number(fileID) ||
+      data.objectType !== type || Number(data.objectID) !== Number(id)) {
+    throw new Error('请核对文件归属 #' + fileID)
+  }
+  return data
+}
+
+// @part addAttachment
+export async function addAttachment(client, bugID, file) {
+  const result = await request('file/create', {
+    file, objectType: 'bug', objectID: bugID, extra: ''
+  }, { client, throwOnFail: true })
+  const fileID = result.data?.id
+  if (!fileID) throw new Error('请先核实上传结果，避免重复上传')
+  const meta = await verifyOwner(client, fileID, 'bug', bugID)
+  const files = await listAttachments(client, bugID)
+  if (!files.some(f => Number(f.id) === Number(fileID))) {
+    throw new Error('文件尚未出现在附件列表 #' + fileID)
+  }
+  return meta
+}
+
+// @part renameAttachment
+export async function renameAttachment(client, bugID, fileID, fileName) {
+  await verifyOwner(client, fileID, 'bug', bugID)
+  const result = await request('file/update', { fileID, fileName }, {
+    client, throwOnFail: true
+  })
+  const meta = await verifyOwner(client, fileID, 'bug', bugID)
+  return { outcome: result.writeOutcome, title: meta.title }
+}
+
+// @part removeAttachment
+export async function removeAttachment(client, bugID, fileID, confirm) {
+  const files = await listAttachments(client, bugID)
+  if (!files.some(f => Number(f.id) === Number(fileID))) {
+    throw new Error('文件不在目标附件列表中')
+  }
+  const meta = await verifyOwner(client, fileID, 'bug', bugID)
+  if (await confirm(meta) !== true) return { cancelled: true }
+  const result = await request('file/delete', { fileID }, {
+    client, throwOnFail: true
+  })
+  const after = await listAttachments(client, bugID)
+  const present = after.some(f => Number(f.id) === Number(fileID))
+  return { outcome: result.writeOutcome, present }
+}
+
+// @part streamAttachment
+export async function streamAttachment(client, fileID, destination) {
+  if (!Number.isSafeInteger(fileID) || fileID < 1) {
+    throw new Error('需要正整数文件 ID')
+  }
+  const response = await client.request('/files/' + fileID + '/read', {
+    query: { stream: 0 }, responseType: 'response', timeout: 120000
+  })
+  if (!response.ok || !response.body) throw new Error('下载失败')
+  await pipeline(Readable.fromWeb(response.body),
+    createWriteStream(destination, { flags: 'wx' }))
+}
+
+// @part readRichLinks
+export async function readRichLinks(client, bugID) {
+  const options = { client, throwOnFail: true }
+  const { data: bug } = await request('bug/get', { bugID }, options)
+  const refs = []
+  const files = new Map()
+  for (const { href } of htmlAttributes(bug.steps, 'a')) {
+    const route = href && parseFileUrl(href, client.siteUrl)
+    if (!route) continue
+    const { fileID } = route
+    refs.push({ href, fileID })
+    if (files.has(fileID)) continue
+    const { data } = await request('file/read', { fileID }, options)
+    files.set(fileID, new Uint8Array(data))
+  }
+  return { refs, files }
+}
+
+// @part writeRichLink
+export async function writeRichLink(client, bugID, fileID) {
+  const file = await verifyOwner(client, fileID, 'bug', bugID)
+  const serverConfig = await client.getZentaoConfig()
+  const url = createLink({ server: client.siteUrl, serverConfig }, {
+    moduleName: 'file', methodName: 'download',
+    vars: 'fileID=' + Number(file.id), viewType: 'html', relative: false
+  })
+  const escape = value => String(value).replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  const label = escape(file.title || '下载附件')
+  const link = '<a href="' + escape(url) + '">' + label + '</a>'
+
+  const options = { client, throwOnFail: true }
+  const { data: bug } = await request('bug/get', { bugID }, options)
+  const html = bug.steps ?? ''
+  if (htmlAttributes(html, 'img').some(i => /^file:/i.test(i.src?.trim()))) {
+    throw new Error('请先核对正文中的本地图片引用')
+  }
+  const steps = html + '<p>' + link + '</p>'
+  return request('bug/update', { bugID, steps }, { ...options, autoFill: true })
+}
+
+
+// @part parseDocImage
+export function parseDocImage(src, siteUrl) {
+  const value = src.trim()
+  if (!value || /[\\\p{Cc}]/u.test(value)) return
+  try {
+    const root = new URL(siteUrl.replace(/\/+$/, '')
+      .replace(/\/api\.php\/v2$/i, '') + '/')
+    if (!/^https?:$/.test(root.protocol) || root.username ||
+        root.password || root.search || root.hash) return
+    const absolute = /^(?:https?:)?\/\//i.test(value)
+    if (!absolute && /^[a-z][\w+.-]*:/i.test(value)) return
+    const base = absolute ? root : new URL('https://local.invalid/')
+    const url = new URL(value, base)
+    if (!url.href.startsWith(base.href) || url.username || url.password) return
+    const q = new URLSearchParams(url.search.replace(/&amp;/gi, '&'))
+    const keys = ['m', 'f', 'module', 'method', 'fileID',
+                  'objectType', 'objectID', 'extra', 'title']
+    let encoded, doc
+    const path = /\/file-ajaxQuery-([^-]+)-doc-(\d+)-[^-]*-editor\.html$/i
+      .exec(url.pathname)
+    if (path) {
+      if (keys.some(k => q.has(k))) return
+      encoded = decodeURIComponent(path[1])
+      doc = path[2]
+    } else {
+      if (!/\/(?:index\.php)?$/.test(url.pathname)) return
+      if (keys.some(k => q.getAll(k).length > 1)) return
+      const short = q.has('m') || q.has('f')
+      if (short && (q.has('module') || q.has('method'))) return
+      if (q.get(short ? 'm' : 'module') !== 'file' ||
+          q.get(short ? 'f' : 'method')?.toLowerCase() !== 'ajaxquery' ||
+          q.get('objectType') !== 'doc' || q.get('extra') !== 'editor') return
+      doc = q.get('objectID')
+      encoded = q.get('fileID')
+    }
+    if (!/^\d+$/.test(doc) || !Number.isSafeInteger(+doc) || +doc < 1) return
+    const key = atob(encoded)
+    if (!/^g-[\w+/-]+={0,2}$/.test(key)) return
+    const full = btoa(key)
+    const fileID = full.replace(/=+$/, '')
+    if (encoded !== full && encoded !== fileID) return
+    return { docID: Number(doc), gid: key.slice(2), fileID }
+  } catch { return }
+}
+
+// @part htmlAttributes
+function htmlAttributes(html, tag) {
+  const attributes = []
+  const nodes = parseFragment(html ?? '').childNodes.slice().reverse()
+  while (nodes.length) {
+    const node = nodes.pop()
+    if (!node.tagName) continue
+    if (node.tagName === tag &&
+        node.namespaceURI === 'http://www.w3.org/1999/xhtml') {
+      const attrs = Object.fromEntries(node.attrs.map(a => [a.name, a.value]))
+      if (tag !== 'img' || attrs.src) attributes.push(attrs)
+    }
+    const children = node.content?.childNodes ?? node.childNodes
+    for (let i = children.length - 1; i >= 0; i--) {
+      nodes.push(children[i])
+    }
+  }
+  return attributes
+}
+
+// @part resolveDocFile
+export async function resolveDocFile(client, doc, src) {
+  const direct = parseFileUrl(src, client.siteUrl)
+  if (direct) return direct.fileID
+
+  const ref = parseDocImage(src, client.siteUrl)
+  if (!ref || ref.docID !== Number(doc.id)) {
+    throw new Error('请检查站点、图片地址及文档 ID')
+  }
+  const { data } = await request('file/get', { fileID: ref.fileID },
+    { client, throwOnFail: true })
+  const matches = file => file?.objectType === 'doc' &&
+    Number(file.objectID) === ref.docID && file.gid === ref.gid &&
+    Number.isSafeInteger(Number(file.id)) && Number(file.id) > 0
+  if (matches(data)) return Number(data.id)
+
+  // Look up this document if another copy has the same GID.
+  const image = htmlAttributes(doc.html, 'img').find(({ src, alt }) => {
+    const other = parseDocImage(src, client.siteUrl)
+    return alt && other?.docID === ref.docID && other.gid === ref.gid
+  })
+  if (image) {
+    const scoped = await client.request('/files/0', {
+      query: { objectType: 'doc', objectID: ref.docID,
+        extra: 'editor', title: btoa(encodeURIComponent(image.alt)) }
+    })
+    if (matches(scoped?.data)) return Number(scoped.data.id)
+  }
+  throw new Error('未找到归属当前文档且 GID 一致的图片')
+}
+
+// @part docReferences
+export function docReferences(doc) {
+  const refs = []
+  if (doc.contentType === 'html') {
+    const html = doc.content || doc.html || ''
+    for (const { src } of htmlAttributes(html, 'img')) {
+      refs.push({ kind: 'image', src })
+    }
+    for (const { href } of htmlAttributes(html, 'a')) {
+      if (href) refs.push({ kind: 'link', src: href })
+    }
+    return refs
+  }
+  const parser = new MarkdownIt({ html: true })
+  for (const block of parser.parse(doc.content ?? '', {})) {
+    for (const item of block.children ?? []) {
+      if (item.type === 'image') {
+        refs.push({ kind: 'image', src: item.attrGet('src') })
+      }
+      if (item.type === 'link_open') {
+        refs.push({ kind: 'link', src: item.attrGet('href') })
+      }
+    }
+  }
+  if (!refs.some(r => r.kind === 'image')) {
+    for (const image of htmlAttributes(doc.html, 'img')) {
+      refs.push({ kind: 'image', src: image.src })
+    }
+  }
+  return refs.filter(r => r.src)
+}
+
+// @part readDocument
+export async function readDocument(client, docID) {
+  const options = { client, throwOnFail: true }
+  const { data: doc } = await request('doc/get', { docID }, options)
+  const refs = docReferences(doc)
+  const files = new Map()
+  for (const ref of refs) {
+    const src = ref.src
+    if (!parseFileUrl(src, client.siteUrl) &&
+        !parseDocImage(src, client.siteUrl)) continue
+    const fileID = await resolveDocFile(client, doc, src)
+    ref.fileID = fileID
+    if (files.has(fileID)) continue
+    const { data } = await request('file/read', { fileID }, options)
+    files.set(fileID, new Uint8Array(data))
+  }
+  return { doc, refs, files }
+}
+
+// @part createDocument
+export async function createDocument(client, target, markdown, assets) {
+  const { spaceID, libID, title } = target
+  const batch = await uploadMarkdown(client, markdown, assets)
+  return saveAndVerify(client, batch, undefined, () =>
+    request('doc/createMyDoc', {
+      spaceID, libID, title, contentType: 'doc',
+      content: batch.content, uid: batch.uid
+    }, { client, throwOnFail: true, renderMarkdown: text => text }))
+}
+
+// @part updateDocument
+export async function updateDocument(client, docID, version, markdown, assets) {
+  const options = { client, throwOnFail: true }
+  const { data: doc } = await request('doc/get', { docID }, options)
+  if (doc.contentType !== 'doc' || String(doc.version) !== String(version)) {
+    throw new Error('文档格式或版本已变化，请重新核对正文')
+  }
+  const batch = await uploadMarkdown(client, markdown, assets)
+  return saveAndVerify(client, batch, docID, () =>
+    request('doc/update', {
+      docID, title: doc.title, contentType: 'doc',
+      content: batch.content, uid: batch.uid
+    }, { ...options, renderMarkdown: text => text }))
+}
+
+// @part saveAndVerify
+async function saveAndVerify(client, batch, existingID, save) {
+  try {
+    const saved = await save()
+    const docID = Number(existingID ?? saved.data?.id ?? saved.data?.data?.id)
+    if (!Number.isSafeInteger(docID) || docID < 1 ||
+        saved.writeOutcome !== 'confirmed') {
+      throw new Error('保存结果待确认，请先回读再决定是否重试')
+    }
+    const { data: doc } = await request('doc/get', { docID },
+      { client, throwOnFail: true })
+    for (const fileID of batch.fileIDs) {
+      await verifyOwner(client, fileID, 'doc', docID)
+    }
+    return { doc, saved, ...batch }
+  } catch (error) {
+    error.batch = { uid: batch.uid, fileIDs: batch.fileIDs }
+    throw error
+  }
+}
+
+// @part uploadMarkdown
+export async function uploadMarkdown(client, markdown, assets) {
+  const refs = localImages(markdown)
+  if (!refs.length) return { content: markdown, fileIDs: [] }
+  if (await supportsFileBinding({ client }) !== true) {
+    throw new Error('未确认站点支持 UID 绑定')
+  }
+  const sources = new Set(refs.map(r => r.src))
+  for (const src of sources) {
+    if (!assets?.has(src)) throw new Error('没有授权此图片来源 ' + src)
+  }
+  const uid = randomUUID()
+  const urls = new Map()
+  const fileIDs = []
+  try {
+    for (const src of sources) {
+      const file = assets.get(src)
+      const { data } = await request('file/create', {
+        file, uid, extra: 'editor'
+      }, { client, throwOnFail: true })
+      if (!data?.id) throw new Error('上传回执缺少文件 ID')
+      fileIDs.push(data.id)
+      const link = data.url || await buildReadUrl(client, data.id)
+      const url = new URL(link, client.siteUrl + '/')
+      if (!/^https?:$/.test(url.protocol) || url.username || url.password) {
+        throw new Error('上传回执含无效地址')
+      }
+      urls.set(src, url.href.replaceAll('(', '%28').replaceAll(')', '%29'))
+    }
+    let content = markdown
+    for (const { start, end, src } of refs.reverse()) {
+      content = content.slice(0, start) + urls.get(src) + content.slice(end)
+    }
+    return { content, uid, fileIDs }
+  } catch (error) {
+    error.batch = { uid, fileIDs }
+    throw error
+  }
+}
+
+// @part buildReadUrl
+async function buildReadUrl(client, fileID) {
+  const { data } = await request('file/get', { fileID },
+    { client, throwOnFail: true })
+  const serverConfig = await client.getZentaoConfig()
+  const viewType = data?.extension
+  if (!/^[a-z0-9]{1,16}$/i.test(viewType || '')) {
+    throw new Error('无法确认上传文件的扩展名')
+  }
+  return createLink({ server: client.siteUrl, serverConfig }, {
+    moduleName: 'file', methodName: 'read',
+    vars: 'fileID=' + fileID, viewType, relative: false
+  })
+}
+
+// @part localImages
+// Adapted from zentao-cli/src/utils/markdown.ts. Preserve original offsets.
+function localImages(markdown) {
+  const md = new MarkdownIt({ html: true })
+  md.inline.ruler.before('image', 'local_image', (state, silent) => {
+    const { src, pos, posMax } = state
+    if (!src.startsWith('![', pos)) return false
+    const close = md.helpers.parseLinkLabel(state, pos + 1, false)
+    if (close < 0 || src[close + 1] !== '(') return false
+    const skip = i => {
+      while (i < posMax && /[ \t\n]/.test(src[i])) i++
+      return i
+    }
+    const start = skip(close + 2)
+    const link = md.helpers.parseLinkDestination(src, start, posMax)
+    if (!link.ok || !/^file:(?:\.\.?\/|~\/|\/\/)/i.test(link.str)) return false
+    let end = skip(link.pos)
+    if (end > link.pos && src[end] !== ')') {
+      const title = md.helpers.parseLinkTitle(src, end, posMax)
+      if (!title.ok) return false
+      end = skip(title.pos)
+    }
+    if (end >= posMax || src[end] !== ')') return false
+    if (!silent) {
+      const token = state.push('image', 'img', 0)
+      const bracket = src[start] === '<' ? 1 : 0
+      token.meta = { start: start + bracket, end: link.pos - bracket, src: link.str }
+      token.children = []
+    }
+    state.pos = end + 1
+    return true
+  })
+  const source = markdown.replaceAll('\0', '\uFFFD')
+  const lines = [0]
+  for (const m of source.matchAll(/\r\n?|\n/g)) lines.push(m.index + m[0].length)
+  const found = []
+  let cursor = 0
+  for (const block of md.parse(markdown, {})) {
+    if (block.map) cursor = lines[block.map[0]]
+    if (block.type !== 'inline' || !block.content.includes('![')) continue
+    const chunks = block.content.matchAll(block.map ? /[^\n]+/g : /[^|]+|\|/g)
+    let limit = 0, shift = 0
+    function locate(index) {
+      while (index >= limit) {
+        const part = chunks.next().value
+        if (!part) throw new Error('无法定位图片所在的行')
+        const text = part[0].trimStart()
+        const start = source.indexOf(text, cursor)
+        if (start < 0) throw new Error('无法匹配原始 Markdown')
+        cursor = start + text.length
+        limit = part.index + part[0].length
+        shift = cursor - limit
+      }
+      return index + shift
+    }
+    for (const token of block.children ?? []) {
+      if (token.type !== 'image' || !token.meta) continue
+      const { start, end, src } = token.meta
+      found.push({ start: locate(start), end: locate(end - 1) + 1, src })
+    }
+    if (!block.map) locate(block.content.length - 1)
+  }
+  return found
+}
+
+// @part linkAttachment
+export function linkAttachment(client, href, label = '下载附件') {
+  const route = parseFileUrl(href, client.siteUrl)
+  if (!route) throw new Error('需要当前站点的读取或下载链接')
+  const url = new URL(href.replace(/&amp;/gi, '&'), client.siteUrl + '/')
+  const root = client.siteUrl.replace(/\/+$/, '') + '/'
+  if (!url.href.startsWith(root) || url.username || url.password) {
+    throw new Error('链接必须包含正确的安装目录')
+  }
+  const text = label.replace(/[\\[\]]/g, '\\$&').replace(/[\r\n]/g, ' ')
+  return '[' + text + '](<' + url.href + '>)'
+}
+
+</script>
+<script>
+'use strict'
+// Offline route recognition from zentao-api 0.9.8 (MIT).
+/*
+MIT License
+
+Copyright (c) 2026 Sun Hao
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+function tryNormalizeSiteUrl(baseUrl) {
+  const trimmed = baseUrl.trim().replace(/\/+$/, "");
+  const siteUrl = trimmed.replace(/\/api\.php\/v2$/i, "");
+  let parsed;
+  try {
+    parsed = new URL(siteUrl);
+  } catch {
+    return;
+  }
+  if (!["http:", "https:"].includes(parsed.protocol) || parsed.search || parsed.hash) {
+    return;
+  }
+  return parsed.toString().replace(/\/+$/, "");
+}
+function fileQueryParams(url, mode) {
+  if (mode === "imageSrc")
+    return url.searchParams;
+  const search = url.search.replace(mode === "strict" ? /&amp;/gi : /&amp;/g, "&");
+  return search === url.search ? url.searchParams : new URLSearchParams(search);
+}
+function parseFileRoute(url, siteUrl, source) {
+  const src = typeof url === "string" ? url.trim() : "";
+  if (!src || /[\\\u0000-\u001f]/.test(src))
+    return;
+  let parsed;
+  try {
+    let base = "https://zentao.invalid/";
+    if (/^(?:https?:)?\/\//i.test(src)) {
+      const site = siteUrl && tryNormalizeSiteUrl(siteUrl);
+      if (!site)
+        return;
+      base = `${site}/`;
+    } else if (/^[a-z][a-z\d+.-]*:/i.test(src)) {
+      return;
+    }
+    parsed = new URL(src, base);
+    if (!parsed.href.startsWith(base))
+      return;
+  } catch {
+    return;
+  }
+  if (!parsed.pathname.endsWith("/") && !parsed.pathname.endsWith("/index.php")) {
+    if (source === "strict" && parsed.search) {
+      const params = fileQueryParams(parsed, source);
+      if (["module", "method", "m", "f", "fileID"].some((key) => params.has(key)))
+        return;
+    }
+    const read = /\/file-read-(\d+)(?:\.([A-Za-z0-9]+))?$/.exec(parsed.pathname);
+    if (read && (read[2] || source === "strict"))
+      return fileRoute(read[1], "read", read[2]?.toLowerCase());
+    if (source === "imageSrc")
+      return;
+    const download = /\/file-download-(\d+)(?:-left)?\.html$/.exec(parsed.pathname);
+    return download ? fileRoute(download[1], "download") : undefined;
+  }
+  const params = fileQueryParams(parsed, source);
+  if (source === "strict" && (params.getAll("fileID").length !== 1 || params.getAll("module").length + params.getAll("m").length !== 1 || params.getAll("method").length + params.getAll("f").length !== 1))
+    return;
+  for (const [moduleKey, methodKey] of [["module", "method"], ["m", "f"]]) {
+    const method = params.get(methodKey);
+    if (params.get(moduleKey) === "file" && (method === "read" || source !== "imageSrc" && method === "download")) {
+      const digits = params.get("fileID");
+      if (digits && /^\d+$/.test(digits))
+        return fileRoute(digits, method);
+    }
+  }
+}
+function fileRoute(digits, method, extension) {
+  const fileID = Number(digits);
+  if (Number.isSafeInteger(fileID) && fileID > 0) {
+    return extension ? { fileID, method, extension } : { fileID, method };
+  }
+}
+// @part parseDocImage
+function parseDocImage(src, siteUrl) {
+  const value = src.trim()
+  if (!value || /[\\\p{Cc}]/u.test(value)) return
+  try {
+    const root = new URL(siteUrl.replace(/\/+$/, '')
+      .replace(/\/api\.php\/v2$/i, '') + '/')
+    if (!/^https?:$/.test(root.protocol) || root.username ||
+        root.password || root.search || root.hash) return
+    const absolute = /^(?:https?:)?\/\//i.test(value)
+    if (!absolute && /^[a-z][\w+.-]*:/i.test(value)) return
+    const base = absolute ? root : new URL('https://local.invalid/')
+    const url = new URL(value, base)
+    if (!url.href.startsWith(base.href) || url.username || url.password) return
+    const q = new URLSearchParams(url.search.replace(/&amp;/gi, '&'))
+    const keys = ['m', 'f', 'module', 'method', 'fileID',
+                  'objectType', 'objectID', 'extra', 'title']
+    let encoded, doc
+    const path = /\/file-ajaxQuery-([^-]+)-doc-(\d+)-[^-]*-editor\.html$/i
+      .exec(url.pathname)
+    if (path) {
+      if (keys.some(k => q.has(k))) return
+      encoded = decodeURIComponent(path[1])
+      doc = path[2]
+    } else {
+      if (!/\/(?:index\.php)?$/.test(url.pathname)) return
+      if (keys.some(k => q.getAll(k).length > 1)) return
+      const short = q.has('m') || q.has('f')
+      if (short && (q.has('module') || q.has('method'))) return
+      if (q.get(short ? 'm' : 'module') !== 'file' ||
+          q.get(short ? 'f' : 'method')?.toLowerCase() !== 'ajaxquery' ||
+          q.get('objectType') !== 'doc' || q.get('extra') !== 'editor') return
+      doc = q.get('objectID')
+      encoded = q.get('fileID')
+    }
+    if (!/^\d+$/.test(doc) || !Number.isSafeInteger(+doc) || +doc < 1) return
+    const key = atob(encoded)
+    if (!/^g-[\w+/-]+={0,2}$/.test(key)) return
+    const full = btoa(key)
+    const fileID = full.replace(/=+$/, '')
+    if (encoded !== full && encoded !== fileID) return
+    return { docID: Number(doc), gid: key.slice(2), fileID }
+  } catch { return }
+}
+const groups = {
+  rich: ['readRichText','writeRichText','uploadFromPicker','preupload','readRichLinks','writeRichLink'],
+  attachments: ['listAttachments','readAttachment','addAttachment','renameAttachment','removeAttachment','streamAttachment'],
+  doc: ['readDocument','resolveDocFile','createDocument','updateDocument','uploadMarkdown','linkAttachment']
+}
+const recipes = {}
+function example(key, tab, title, steps, note, call, cli, data) {
+  recipes[key] = { key, tab, title, steps, note, call, cli, data }
+}
+const D = (a,b,c) => [a,b,c]
+example('readRichText','读取图片','从 Bug 重现步骤中读取图片',[
+ D('获取原始 HTML','调用 ~bug/get~ 读取 ~steps~。任务的 ~desc~、需求的 ~spec~ 也可以用同一方式处理。','2-3'),
+ D('提取站内文件 ID','把 HTML 和站点根地址传给 ~extractFileIdsFromHtml~，得到按出现顺序排列的 ~[src, fileID]~。','4'),
+ D('按 ID 读取文件','保留每个引用的位置，相同 ID 只下载一次。~file/read~ 默认返回 ~ArrayBuffer~。','6-12')
+], '普通附件请选择“读取文件链接”解析 ~href~。对于协同文档里的 ~file-ajaxQuery~，请切换到“协同文档”。',
+"const { refs, files } = await readRichText(client, 329)\nconsole.log(refs, files.size)",
+"zentao bug get 329 --fields steps --format=json\n\n# 从 img 元素取得 src 后读取原始文件\nzentao file read '/file-read-298.png' --output ./screen.png",
+'// bug/get → data.steps\n<p>登录后出现白屏</p>\n<img src="/file-read-298.png">\n<img src="/file-read-298.png">\n\n// refs 保留两个位置\n[["/file-read-298.png", 298], ["/file-read-298.png", 298]]\n\n// files 只下载一次\nMap { 298 => Uint8Array(2048) }')
+example('writeRichText','写入本地图片','把本地截图写入 HTML 字段',[
+ D('用文件 URL 指向图片','Node.js 用 ~pathToFileURL~ 处理绝对路径、空格和中文。CLI 的 ~file:./~ 是路径简写。','2-3'),
+ D('保存完整的富文本字段','SDK 处理声明为 HTML 的顶层字段。自动预上传新图片、替换 ~src~，用相同 UID 保存对象。','4-7'),
+ D('检查保存结果','这里选择上传失败时停止。读取 ~fileWarnings~ 和 ~writeOutcome~，再回读 ~steps~ 核对图片链接。','8-9')
+], '示例会替换整个 ~steps~。SDK 默认用图片 ~alt~ 作为上传文件名。若要用 Markdown 写 HTML 字段，传 ~renderMarkdown~ 渲染函数。',
+"const saved = await writeRichText(client, 329, './shot.png')\nconsole.log(saved.writeOutcome)",
+"zentao bug update 329 --steps '<p>登录后出现白屏</p><img src=\"file:./shot.png\">'\n\n# 也可以从 Markdown 写入 HTML 字段\nzentao bug update 329 --markdown --steps '![复现截图](file:./shot.png)'",
+'// SDK 内部的请求顺序，省略鉴权和补全请求\nPOST /files?uid=batch_1&extra=editor\nfile = shot.png\n\nPUT /bugs/329\n{\n  "uid": "batch_1",\n  "steps": "<p>登录后出现白屏</p><img src=\'/file-read-298.png\'>"\n}')
+example('uploadFromPicker','浏览器上传','使用用户选中的 File',[
+ D('从文件选择器取值','由页面取得 ~input.files[0]~，不要让浏览器读取服务端路径。','1-2'),
+ D('用标识代替本地路径','给图片一个可识别的 ~src~。用 ~fileResolver~ 把它映射为 ~{ blob, name }~，保留原始文件名。','3-6'),
+ D('随对象提交','SDK 负责 multipart 上传、替换链接和 UID 绑定。解析器也支持异步函数。','4-8')
+], '浏览器使用当前用户授权的客户端。请勿把长期 Token 写进静态页面、源码或前端构建变量。',
+"const file = document.querySelector('input[type=file]').files[0]\nconst saved = await uploadFromPicker(client, 329, file)\nconsole.log(saved.writeOutcome)",
+"# CLI 用本地路径实现相同效果\nzentao bug update 329 --steps '<p>登录后出现白屏</p><img src=\"file:./shot.png\" alt=\"现场截图\">'",
+'// 选择文件\nFile { name: "shot.png", type: "image/png" }\n\n// 方法输入\n<img src="shot" alt="现场截图">\n\n// 发给 Bug 更新接口的 HTML 片段\n<img src="/file-read-298.png" alt="现场截图">')
+example('preupload','分步上传','用同一个 UID 关联预上传图片',[
+ D('为一次保存生成 UID','每个目标对象用不同的 ~uid~。先用 ~file/create~ 上传编辑器图片，记录 ~data.id~。','2-7'),
+ D('在 HTML 中引用文件 ID','用 ~file:298~ 引用已有图片。SDK 按路由配置生成站内链接，不会重新上传。','8-10'),
+ D('回查文件归属','保存时传相同 UID，保持同一 Token。用 ~file/get~ 核对类型及对象 ID。','11-12')
+], '只有需要随本次保存绑定的文件才加入该批次。单纯引用已有 ID 不会改变文件归属。手动上传失败后由应用保管回执。',
+"const { uid, meta } = await preupload(client, 329, './shot.png')\nconsole.log(uid, meta.objectID)",
+"uid=$(node -p \"require('node:crypto').randomUUID()\")\nzentao file create --file ./shot.png --extra=editor --uid \"$uid\" --format=json\n\n# 用真实回执里的 ID 替换 298\nzentao bug update 329 --uid \"$uid\" --steps '<img src=\"file:298\" alt=\"shot.png\">'\nzentao file get 298 --fields id,objectType,objectID",
+'// 上传完成，等待业务对象保存\n{ "id": 298, "objectID": 0 }\n\n// 保存后回查 file/get\n{ "id": 298, "objectType": "bug", "objectID": 329 }')
+example('listAttachments','读取列表','从对象详情取出普通附件',[
+ D('查询对象详情','以 Bug 为例，调用 ~bug/get~。需求和任务分别使用 ~story/get~、~task/get~。','2-4'),
+ D('统一列表形状','~data.files~ 可能是按 ID 索引的对象、数组或空值。用 ~Object.values~ 统一成数组。','5'),
+ D('用条目 ID 操作附件','保留 ~id~、~title~、~extension~ 和 ~size~。下载、改名或删除时使用文件本身的 ID。','6')
+], '文件模块没有通用的 ~file/list~。正文里的 ~editor~ 图片通常不会出现在普通附件列表中。',
+"const files = await listAttachments(client, 329)\nconsole.table(files.map(({ id, title }) => ({ id, title })))",
+'zentao bug get 329 --fields id,title,files --format=json\nzentao task get 42 --fields id,files --format=json\nzentao story get 101 --fields id,files --format=json',
+'// bug/get → data\n{\n  "id": 329,\n  "files": {\n    "312": { "id": 312, "title": "report.pdf", "size": 24576 },\n    "313": { "id": 313, "title": "log.txt", "size": 448 }\n  }\n}')
+example('readAttachment','下载附件','核对归属后读取文件',[
+ D('选取列表中的文件','区分 ~bugID~ 和 ~fileID~，确认用户选中的附件属于该对象。','2-4'),
+ D('读取文件元数据','~verifyOwner~ 内部调用 ~file/get~，检查 ~id~、~objectType~ 和 ~objectID~。','5'),
+ D('获取实际字节','用 ~file/read~ 读出内容。需要 Base64 时添加 ~stream: 1~，直接使用返回的字符串。','6-9')
+], '传入站内链接时，先用 ~parseFileUrl~ 提取数字 ID。需要写入磁盘的大文件请选“流式下载”。',
+"const file = await readAttachment(client, 329, 312)\nconsole.log(file.meta.title, file.bytes.length)",
+'zentao file get 312 --fields id,title,objectType,objectID,size\nzentao file read 312 --output ./report.pdf\nzentao file read 312 --format=json',
+'// file/get → data\n{ "id": 312, "title": "report.pdf",\n  "objectType": "bug", "objectID": 329 }\n\n// file/read 默认返回\nArrayBuffer(24576)\n\n// 添加 stream: 1 后\n"JVBERi0xLjcK..."')
+example('addAttachment','上传附件','将普通附件直接挂到已有对象',[
+ D('同时指定对象和文件','传入路径、File 或 Blob。设置 ~objectType~ 和 ~objectID~，显式使用 ~extra: \'\'~。','2-4'),
+ D('检查上传回执','~data.id~ 是新附件 ID。SDK 负责 multipart 编码，默认单文件上限为 50 MiB。','5-7'),
+ D('回读对象确认列表','用 ~file/get~ 检查归属，再用 ~bug/get~ 检查 ~files~ 中是否有该 ID。','8-12')
+], 'CLI 默认上传普通附件，SDK 默认使用 ~editor~。此处不使用上传批次，也无需把整个 ~files~ 数组写回对象。',
+"const file = await addAttachment(client, 329, './report.pdf')\nconsole.log(file.id)",
+'zentao file create --file ./report.pdf --object-type bug --object-id 329 --format=json\nzentao bug get 329 --fields files --format=json',
+'// POST /files，multipart/form-data\nfile = report.pdf\nobjectType = bug\nobjectID = 329\nextra = ""\n\n// 上传回执示例\n{ "id": 312, "url": "/file-read-312.pdf" }')
+example('readRichLinks','读取文件链接','从 HTML 超链接读取 PDF 等文件',[
+ D('取出链接目标','先用 ~bug/get~ 取原始 HTML。用 parse5 遍历 ~<a>~ 元素，得到实体解码后的 ~href~。','2-6'),
+ D('识别站内路由','~parseFileUrl~ 识别读取和下载链接，忽略外部网站、普通页面与无效地址。保留引用位置和文件 ID。','7-10'),
+ D('按 ID 读取字节','对重复的文件只调用一次 ~file/read~。大文件可改用附件列表中的流式下载示例。','11-15')
+], '同一富文本里，图片看 ~img.src~，普通文件看 ~a.href~。本例只读取当前账户有权访问的站内文件，不访问链接指向的其他网站。',
+"const { refs, files } = await readRichLinks(client, 329)\nconsole.log(refs, files.size)",
+"zentao bug get 329 --fields steps --format=json\n# 从 HTML 取得 href 后\nzentao file read '/file-download-312.html' --output ./report.pdf",
+'<p><a href="/file-download-312.html">报告</a></p>\n<a href="https://example.org/help">说明页</a>\n\n// 只匹配第一项\n[{ "href": "/file-download-312.html", "fileID": 312 }]')
+example('writeRichLink','插入文件链接','在 Bug 重现步骤末尾插入附件链接',[
+ D('先上传并确认归属','已有附件直接传文件 ID。新文件先用“对象附件列表”里的上传示例获取 ID，再核对归属。','1-2'),
+ D('按站点配置生成链接','用 ~createLink~ 生成下载地址，兼容子目录和查询参数路由。把链接与标题转义后写入 ~<a>~。','3-11'),
+ D('保留原文，追加链接','回读完整 ~steps~，检查是否含待处理的本地图片。追加链接再保存，回查时可用“读取文件链接”。','13-20')
+], 'SDK 的自动上传只处理图片。插入普通链接不会上传文件，也不会改变文件归属。多人编辑时请核对最新内容，避免覆盖其他人的修改。',
+"// 312 是已上传到 Bug 329 的附件 ID\nconst saved = await writeRichLink(client, 329, 312)\nconsole.log(saved.writeOutcome)",
+"zentao file create --file ./report.pdf --object-type bug --object-id 329 --format=json\nzentao bug get 329 --fields steps --format=json\n# 根据回执和站点路由，将链接追加到完整的 steps.html 后\nzentao bug update 329 --steps \"$(cat ./steps.html)\"",
+'// 原始 steps\n<p>登录后出现白屏</p>\n\n// 更新后的 steps\n<p>登录后出现白屏</p>\n<p><a href="https://pm.example.com/file-download-312.html">report.pdf</a></p>')
+
+example('renameAttachment','重命名','修改已有附件的文件名',[
+ D('确认目标','用文件 ID 回查元数据，避免误改同名附件。','2'),
+ D('提交新名称','~file/update~ 接收 ~fileID~ 与 ~fileName~，只能修改名称。','3-5'),
+ D('回读标题','核对返回的 ~title~。若需要替换字节，先新增附件并更新引用。','6-7')
+], '保留扩展名，避免名称与文件实际内容不一致。',
+"const result = await renameAttachment(client, 329, 312, 'v2.pdf')\nconsole.log(result)",
+"zentao file update 312 --file-name 'v2.pdf'\nzentao file get 312 --fields id,title",
+'PUT /files/312\n{ "fileName": "v2.pdf" }\n\nGET /files/312\n{ "id": 312, "title": "v2.pdf" }')
+example('removeAttachment','删除附件','经用户确认后删除指定附件',[
+ D('核对列表和文件归属','检查文件 ID、对象类型与对象 ID。提前确认其他文档或历史版本是否仍在引用。','2-6'),
+ D('等待明确确认','把元数据交给应用的确认函数，返回 ~true~ 后才调用 ~file/delete~。','7-10'),
+ D('复查附件列表','核对 ~writeOutcome~ 并重新读取列表。若结果未知，先查明状态再重试。','11-13')
+], '删除文件可能影响引用它的内容。只想移除正文链接时，编辑正文即可。示例调用默认取消。',
+"const result = await removeAttachment(client, 329, 312, meta => {\n  console.log(meta.title, meta.objectID)\n  return false // 接入应用的确认流程后再启用\n})",
+'# 先确认文件名、所属对象和引用范围\nzentao file get 312 --fields id,title,objectType,objectID\n# 执行时需要交互确认\nzentao file delete 312\nzentao bug get 329 --fields files --format=json',
+'// 用户取消\n{ "cancelled": true }\n\n// 确认且删除成功\n{ "outcome": "confirmed", "present": false }')
+example('streamAttachment','流式下载','大文件边下载边写入磁盘',[
+ D('校验数字 ID','仅把有效的数字文件 ID 放入请求路径。','2-4'),
+ D('保留原生 Response','使用 ~client.request~，传 ~responseType: \'response\'~。~stream: 0~ 选择原始字节。','5-8'),
+ D('连接读写流','Node.js 通过 ~pipeline~ 处理背压。~wx~ 防止覆盖已有文件。','9-10')
+], '示例直接写入新路径，中断时可能留下不完整文件。正式应用可先写独立临时文件，成功后再移动到目标路径。',
+"await streamAttachment(client, 312, './download.pdf')",
+"zentao file read 312 --output ./download.pdf\n\n# 需要交给其他程序处理时也可输出原始字节\nzentao file read 312 --format=raw | wc -c",
+'GET /files/312/read?stream=0\n\nResponse.body\n  → Readable.fromWeb()\n  → pipeline()\n  → ./download.pdf')
+example('readDocument','读取正文','读取协同文档中的图片和文件',[
+ D('获取 Markdown 正文','~doc/get~ 将可识别的协同文档快照转成 ~content~。~html~ 可用于找原始图片，~rawContent~ 可用于核对快照。','2-4'),
+ D('区分两类地址','标准读取或下载链接可直接解析数字 ID。~file-ajaxQuery~ 要先按文档 ID 和 GID 查找。外部链接不自动下载。','5-11'),
+ D('按文件 ID 下载','~file/read~ 读取字节。保留原始引用，并对重复 ID 去重。','12-16')
+], 'CLI 可把 Markdown 中的完整图片地址直接交给 ~zentao file read~。SDK 0.9.8 保留图片链接，GID 查找由示例代码补充。',
+"const { doc, refs, files } = await readDocument(client, 186)\nconsole.log(doc.version, refs, files.size)",
+"zentao doc get 186 --fields id,contentType,content,html --format=json\n\n# 将 Markdown 图片括号内的完整地址传给 file read\n# 以下数字 ID 来自文档 186 的验证记录\nzentao file read 243 --output ./image.gif",
+'// 文档 186 读取记录\n{ "id": 186, "contentType": "doc", "files": [] }\n\n// 根据正文图片链接解析出的数字文件 ID\n243   GIF    2,147 bytes\n244   SVG    1,207 bytes\n245   PNG   48,659 bytes\n\n// 三张图片都属于 doc / 186')
+example('resolveDocFile','解析 GID','将编辑器图片链接转换为文件 ID',[
+ D('先校验链接','验证站点和安装目录。从路径或查询参数取出 ~fileID~，解码 Base64 得到 ~g-~ 开头的值。~#g~ 片段可省略。','2-8'),
+ D('按 GID 查找','去除末尾的 Base64 填充后调用 ~file/get~。仅在 ~docID~、~gid~、对象类型全部吻合时使用数字 ID。','9-14'),
+ D('处理同 GID 的副本','若查到其他文档的副本，从原 HTML 找同一图片的 ~alt~ 文件名，再调用 ~/files/0~ 限定文档并重新校验。','16-29')
+], '这是 CLI 的兼容逻辑，无需数据库查询。文件名匹配后仍须核对 GID。若不能确认归属，应停止读取。',
+"const { data: doc } = await request('doc/get', { docID: 186 }, { client })\nconst src = docReferences(doc).find(r => r.kind === 'image').src\nconst fileID = await resolveDocFile(client, doc, src)\nconsole.log(fileID)",
+"# URL 为从 content 提取的完整地址\nzentao file read \"$URL\" --format=json\n# file get 不能直接使用 file-ajaxQuery，改传解析后的数字 ID\nzentao file get 243 --fields id,objectType,objectID",
+'// 结构示例，GID 为演示值\nfile-ajaxQuery-Zy1hYmM=-doc-186-YWJj-editor.html\n\nBase64 解码 → g-abc\nfile/get    → fileID = "Zy1hYmM"\n\n// 仅在这些字段匹配时读取返回的 id\n{ "objectType": "doc", "objectID": 186, "gid": "abc" }')
+const mdAssets = "const assets = new Map([['file:./shot.png', './shot.png']])\n"
+example('createDocument','创建文档','用本地图片创建协同文档',[
+ D('准备 Markdown 与文件映射','提供 ~spaceID~、~libID~、标题和正文。用 ~assets~ 明确列出允许上传的来源。','1-2'),
+ D('先上传，再替换链接','~uploadMarkdown~ 预上传本地图片，把返回链接补全为绝对 URL。只改图片地址，保留说明、标题和其他正文。','3'),
+ D('创建并检查归属','将相同 UID 与 ~contentType: \'doc\'~、完整正文一起传给 ~doc/createMyDoc~，取新文档 ID 逐张回查。','4-8')
+], 'SDK 不会自动上传 Markdown 中的 ~file:./~。CLI 已封装这一步，创建协同文档时无需 ~--markdown~。',
+mdAssets+"const target = { spaceID: 1, libID: 2, title: '登录指南' }\nconst markdown = '## 登录\\n\\n![登录页](file:./shot.png)'\nconst result = await createDocument(client, target, markdown, assets)\nconsole.log(result.doc.id, result.fileIDs)",
+"zentao doc create-my-doc --space-id 1 --lib-id 2 --title '登录指南' --content '![登录页](file:./shot.png)'",
+'POST /files?uid=doc_A&extra=editor\n{ "id": 363, "url": "/file-read-363.png" }\n\nPOST /doc/my/spaces/1/libs/2/docs\n{\n  "title": "登录指南", "contentType": "doc", "uid": "doc_A",\n  "content": "![登录页](https://pm.example.com/file-read-363.png)"\n}\n\n// 保存后查询元数据\n{ "id": 363, "objectType": "doc", "objectID": 20444 }')
+example('updateDocument','更新文档','用完整 Markdown 更新协同文档',[
+ D('先读版本和标题','使用编辑开始时记录的版本。保存前重新取详情，发现变化就停止。该检查无法消除并发写入的时间差。','2-6'),
+ D('为本轮上传生成新批次','仅映射新增本地图片，保留已有网址。~uploadMarkdown~ 会为本轮生成新的 UID。','7'),
+ D('提交全文，回查新版本','调用 ~doc/update~，传完整正文与标题。读取新版本的正文和图片归属，保留旧版本引用。','8-12')
+], '更新会覆盖原文。复杂区块转成 Markdown 可能损失信息，请先核对原始快照和完整正文。不要把局部片段直接当成全文。',
+mdAssets+"// 读取已经审阅的完整正文，版本号来自开始编辑时\nconst { readFile } = await import('node:fs/promises')\nconst full = await readFile('./document.md', 'utf8')\nconst result = await updateDocument(client, 123, 1, full, assets)\nconsole.log(result.doc.version, result.fileIDs)",
+"zentao doc get 123 --fields title,version,content,rawContent --format=json\n\n# document.md 是已核对的完整正文\nzentao doc update 123 --content \"$(cat ./document.md)\"\nzentao doc get 123 --fields version,content --format=json",
+'// 更新示意，真实请求要包含全部正文\nPUT /doc/docs/123\n{\n  "title": "登录指南", "contentType": "doc", "uid": "doc_B",\n  "content": "![新版](https://pm.example.com/file-read-364.png)"\n}\n\n// file/get\n{ "id": 364, "objectType": "doc", "objectID": 123 }')
+example('uploadMarkdown','替换图片链接','只替换本地图片的目标地址',[
+ D('定位并验证来源','使用 Markdown 解析器定位行内图片，跳过代码和普通链接。所有本地引用必须命中授权映射。','2-10'),
+ D('逐张上传新文件','同一来源字符串只上传一次。每次传相同 UID 和 ~extra: \'editor\'~。优先使用回执 URL，缺少 URL 时按站点配置构造。','11-26'),
+ D('从后往前替换','保留图片说明和标题。把返回的 ~content~ 和 ~uid~ 一起交给保存接口，不能只完成上传。','27-36')
+], 'CLI 内部使用 HTML 图片上传流程。本示例用公开 API 分步实现。手动上传由调用方负责失败恢复，详见常见问题。',
+mdAssets+"const md = '![现场](file:./shot.png)'\nconst batch = await uploadMarkdown(client, md, assets)\nconsole.log(batch.content, batch.uid)\n// 接下来用 batch.content 和 batch.uid 一起保存，勿再次上传",
+"# CLI 将链接替换与文档保存合并执行\nzentao doc create-my-doc --space-id 1 --lib-id 2 --title '复现步骤' --content '![现场](file:./shot.png)'",
+'// 替换前\n![登录](<file:./登录 截图.png> "步骤 1")\n\n// 替换后\n![登录](<https://pm.example.com/file-read-42.png> "步骤 1")\n\n// 普通网页链接和代码示例保持原样')
+example('linkAttachment','插入文件链接','在正文中链接已有附件',[
+ D('获取可访问的附件地址','选用已有的站内读取或下载链接。先用 ~parseFileUrl~ 验证路由与所属站点。','2-3'),
+ D('保留站点安装目录','补全为 HTTP(S) 完整 URL，并检查用户名、密码和安装目录。','4-8'),
+ D('生成普通 Markdown 链接','将链接插入审阅后的完整正文再保存。图片语法在左方括号前带 ~!~。','9-10')
+], '读取文件时可直接用地址解析出的数字 ID 调用 ~file/read~。引用其他对象的附件时，读者也需要对原对象有访问权。',
+"const link = linkAttachment(client, 'file-download-312.html', '需求说明')\nconsole.log(link)",
+"zentao file get 312 --fields title,objectType,objectID\nzentao file read '/file-download-312.html' --output ./report.pdf\n# 将完整链接写进 Markdown 正文后，再保存文档",
+'[需求说明](<https://pm.example.com/zentao/file-download-312.html>)')
+
+const $ = selector => document.querySelector(selector)
+const $$ = selector => [...document.querySelectorAll(selector)]
+const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"','&quot;')
+const inline = text => escape(text).replace(/~([^~]+)~/g, '<code>$1</code>')
+const icon = id => '<svg aria-hidden="true" class="icon"><use href="#i-' + id + '"/></svg>'
+const moduleCode = $('#module-code').textContent.trim()
+const sections = moduleCode.split(/^\/\/ @part /m)
+const header = sections.shift().trim()
+const parts = Object.fromEntries(sections.map(text => {
+  const index = text.indexOf('\n')
+  return [text.slice(0, index), text.slice(index+1).trim()]
+}))
+const fullModule = moduleCode.replace(/^\/\/ @part \w+\n/gm, '') + '\n'
+const deps = {
+  readRichLinks:['htmlAttributes'], writeRichLink:['verifyOwner','htmlAttributes'],
+  preupload: ['verifyOwner'], readAttachment:['listAttachments','verifyOwner'],
+  addAttachment:['listAttachments','verifyOwner'], renameAttachment:['verifyOwner'],
+  removeAttachment:['listAttachments','verifyOwner'],
+  docReferences:['htmlAttributes'], resolveDocFile:['parseDocImage','htmlAttributes'],
+  readDocument:['docReferences','resolveDocFile'],
+  uploadMarkdown:['localImages','buildReadUrl'], saveAndVerify:['verifyOwner'],
+  createDocument:['uploadMarkdown','saveAndVerify'], updateDocument:['uploadMarkdown','saveAndVerify']
+}
+function source(key) {
+  const names = new Set(['connect'])
+  function include(name) {
+    if (names.has(name)) return
+    names.add(name)
+    for (const dep of deps[name] ?? []) include(dep)
+  }
+  include(key)
+  if (key === 'resolveDocFile') include('docReferences')
+  const functions = [...names].map(name => parts[name]).join('\n\n')
+  const imports = header.split('\n').filter(line => {
+    if (!line.startsWith('import ')) return true
+    return line.split(' from ')[0].slice(7).replace(/[{}]/g,'').split(',').some(word => functions.includes(word.trim()))
+  }).map(line => line.replace(/^import \{ (.+?) \}/, (_, names) =>
+    'import { ' + names.split(', ').filter(name => functions.includes(name)).join(', ') + ' }'
+  )).join('\n')
+  return imports.replace(/^\/\/ bun add .+$/m, '// ' + installation(imports)) + '\n\n' + functions + '\n'
+}
+
+function highlight(text, mode='js') {
+  const regex = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/.*$|^(\s*)#.*$|\b(?:function|export|import|from|async|await|return|throw|new|const|let|var|if|else|of|for|while|break|try|catch|continue|instanceof|true|false|undefined|null)\b|\b\d+(?:\.\d+)?\b|[A-Za-z_$][\w$]*(?=\()|--[\w-]+|\b(?:zentao|GET|PUT|DELETE|POST)\b/g
+  let cursor = 0, out = ''
+  for (const match of text.matchAll(regex)) {
+    const s = match[0]
+    let type = /^(\/\/|\s*#)/.test(s)?'comment':/^["']/.test(s)?'str':/^\d/.test(s)?'num':
+      text[match.index+s.length]==='('?'fn':s.startsWith('--')?'symbol':mode==='cli'?'fn':'kw'
+    out += escape(text.slice(cursor, match.index)) + '<span class="' + type + '">' + escape(s) + '</span>'
+    cursor = match.index+s.length
+  }
+  return out+escape(text.slice(cursor))
+}
+function lines(text,mode) {
+  return text.split('\n').map(line => '<span class="line">'+highlight(line,mode)+'</span>').join('')
+}
+let key = 'readRichText', mode = 'js', activeStep = -1
+const remembered = { rich:key, attachments:'listAttachments', doc:'readDocument' }
+const sceneFor = k => Object.keys(groups).find(name => groups[name].includes(k))
+function display() {
+  const item = recipes[key], scene = sceneFor(key)
+  remembered[scene] = key
+  $$('[data-scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scene===scene))
+  if ($('#actions').dataset.group !== scene) {
+    $('#actions').innerHTML = groups[scene].map(id => '<button data-key="'+id+'">'+recipes[id].tab+'</button>').join('')
+    $('#actions').dataset.group = scene
+    $('#actions').scrollLeft=0
+  }
+  $$('[data-key]').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.key===key)
+    if(b.dataset.key===key){
+      const holder=$('#actions'), rect=b.getBoundingClientRect(), frame=holder.getBoundingClientRect()
+      if(rect.right>frame.right || rect.left<frame.left) holder.scrollLeft+=rect.left-frame.left-10
+    }
+  })
+  $('#opTitle').textContent=item.title
+  $('#steps').innerHTML=item.steps.map(([title, desc],n) =>
+    '<button type="button" aria-pressed="false" title="定位对应的 JavaScript 代码" class="step" data-step="'+n+'"><span class="n">'+(n+1)+'</span><span><strong>'+escape(title)+'</strong><span class="desc">'+inline(desc)+'</span></span></button>').join('')
+  $('#note').innerHTML=inline(item.note)
+  paint()
+}
+function paint() {
+  const item = recipes[key]
+  $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode===mode))
+  $('#code').innerHTML=lines(mode==='js'?parts[key]:item[mode],mode)
+  $('#copy').setAttribute('title',mode==='js'?'复制此示例的完整模块，包含导入和依赖函数':'复制当前示例')
+  $('#copy').setAttribute('aria-label',$('#copy').title)
+  const box=$('.codebox')
+  box.scrollTop=0
+  box.scrollLeft=0
+  $$('[data-step]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.step===activeStep))
+  if (activeStep>=0) {
+    const [from,to] = item.steps[activeStep][2].split('-').map(Number)
+    const codeLines=$$('#code .line')
+    codeLines.slice(from-1,to || from).forEach(el=>el.classList.add('active'))
+    const line=codeLines[from-1]
+    if (line) box.scrollTop = line.getBoundingClientRect().top-box.getBoundingClientRect().top-52
+  }
+}
+function choose(next, view = 'js', scroll = false) {
+  if(!Object.hasOwn(recipes,next)) return
+  key=next
+  mode=view
+  activeStep=-1
+  display()
+  try {history.replaceState(null,'','#example/'+key+'/'+mode)}catch{}
+  if (scroll) $('#examples').scrollIntoView({block:'start'})
+}
+$('#actions').onclick = e => {
+  const button=e.target.closest('[data-key]')
+  if (button) choose(button.dataset.key,mode)
+}
+$$('[data-scene]').forEach(b => b.onclick = () => choose(remembered[b.dataset.scene],mode))
+$$('[data-mode]').forEach(b => b.onclick = () => choose(key,b.dataset.mode))
+$('#steps').onclick=e=>{
+  const b=e.target.closest('[data-step]')
+  if(!b)return
+  activeStep=activeStep===+b.dataset.step?-1:+b.dataset.step
+  mode='js'
+  paint()
+  if(matchMedia('(max-width:800px)').matches && activeStep!==-1) $('#editor').scrollIntoView({block:'nearest'})
+}
+function loadHash(){
+  const [section,id,target] = location.hash.slice(1).split('/')
+  if(section==='example' && Object.hasOwn(recipes,id)) choose(id,['data','cli','js'].includes(target)?target:'js',true)
+  else display()
+}
+loadHash()
+window.addEventListener('hashchange',loadHash)
+const nav=$$('nav a')
+function current() {
+  let index=0
+  nav.forEach((a,i)=>{ if($(a.hash).getBoundingClientRect().top<=132) index=i })
+  if(Math.ceil(scrollY+innerHeight)>=document.documentElement.scrollHeight-3)index=nav.length-1
+  nav.forEach((a,i)=> i===index?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'))
+}
+window.addEventListener('scroll',current,{passive:true})
+window.addEventListener('resize',current)
+current()
+$('#theme').onclick=()=>{
+  const root=document.documentElement
+  root.dataset.theme=root.dataset.theme==='dark'?'light':'dark'
+  try{localStorage.setItem('zentao-files-theme',root.dataset.theme)}catch{}
+}
+const dialog=$('#dialog')
+const modal=$('#modal')
+function show(title, html) {
+  $('#dialog-title').textContent=title
+  modal.innerHTML=html
+  if(!dialog.open)dialog.showModal()
+  dialog.scrollTop=0
+  $('#close').focus({preventScroll:true})
+}
+$('#close').onclick=()=>dialog.close()
+dialog.addEventListener('click',event=>{
+  const rect=dialog.getBoundingClientRect()
+  if(event.target===dialog && (event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom))dialog.close()
+})
+let timer
+function notify(text){
+  $('#toast').textContent=text
+  $('#toast').classList.add('show')
+  clearTimeout(timer)
+  timer=setTimeout(()=>$('#toast').classList.remove('show'),2000)
+}
+async function copy(text,b){
+  const initial=b.innerHTML
+  let copied=false
+  try{await navigator.clipboard.writeText(text);copied=true}catch{
+    const field=document.createElement('textarea')
+    field.value=text
+    field.style.cssText='position:fixed;left:0;top:0;opacity:0'
+    ;(dialog.open?modal:document.body).append(field)
+    field.select()
+    try{copied=document.execCommand('copy')}catch{}
+    field.remove()
+    b.focus({preventScroll:true})
+  }
+  if(!copied){
+    show('手动复制','<p>浏览器未允许访问剪贴板，请复制下方已选中的内容。</p><pre class="snippet modal-code" tabindex="0" id="manual"></pre>')
+    $('#manual').textContent=text
+    const range=document.createRange()
+    range.selectNodeContents($('#manual'))
+    getSelection().removeAllRanges()
+    getSelection().addRange(range)
+    return
+  }
+  b.innerHTML=icon('check')+'<span>已复制</span>'
+  b.disabled=true
+  setTimeout(()=>{b.innerHTML=initial;b.disabled=false},1500)
+}
+$('#copy').onclick=e=>copy(mode==='js'?source(key):recipes[key][mode],e.currentTarget)
+function download(name,content) {
+  const url=URL.createObjectURL(new Blob([content],{type:'text/javascript;charset=utf-8'}))
+  const a=document.createElement('a')
+  a.href=url
+  a.download=name
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+$('#download').onclick=()=>{download('zentao-files.mjs',fullModule);notify('已生成 zentao-files.mjs · 包含全部示例')}
+function snippet(title, text, big=false) {
+  return '<div class="snippet"><div class="snippet-head"><span>'+escape(title)+'</span><button class="copy copy-mini" aria-label="复制'+escape(title)+'">'+icon('copy')+'<span>复制</span></button></div>'+
+    (big?'<pre class="source" tabindex="0"><code>'+lines(text.trim(),'js')+'</code></pre>':'<pre class="modal-code" tabindex="0"><code>'+text.split('\n').map(s=>highlight(s)).join('\n')+'</code></pre>')+'</div>'
+}
+function installation(code) {
+  return 'bun add zentao-api@0.9.8' +
+    (code.includes("from 'markdown-it'") ? ' markdown-it@14' : '') +
+    (code.includes("from 'parse5'") ? ' parse5@8' : '')
+}
+const install=installation(fullModule)
+const init="import { connect, readRichText } from './zentao-files.mjs'\n\nconst client = connect(process.env.ZENTAO_URL, process.env.ZENTAO_TOKEN)\nconst { refs } = await readRichText(client, 329)\nconsole.log(refs)"
+function setup(){
+  show('接入准备',
+    '<h3>1. 安装依赖</h3><p>使用 Node.js 18+ 或 Bun 的 ESM 项目。只用基础接口时安装 <code>zentao-api@0.9.8</code> 即可。完整模块还用到 Markdown 和 HTML 解析器。</p>'+
+    snippet('终端',install)+
+    '<h3>2. 下载示例模块</h3><p>将 <code>zentao-files.mjs</code> 放进项目目录。导入模块不会自动发请求。使用当前用户授权的 Token 和禅道站点根地址，子目录安装时保留子目录。SDK 会自动追加 <code>/api.php/v2</code>。</p>'+
+    '<button class="outline all-download">'+icon('download')+'下载全部示例</button>'+
+    '<h3>3. 调用第一个函数</h3><p>在运行环境设置 <code>ZENTAO_URL</code> 和 <code>ZENTAO_TOKEN</code>。把 329 换成有权访问的 Bug ID。将下面的代码保存为 <code>demo.mjs</code>，执行 <code>node demo.mjs</code>。</p>'+
+    snippet('demo.mjs',init)+
+    '<p>示例中的 <code>connect</code> 封装了 <code>new ZentaoClient({ baseUrl, token })</code>。例如 <code>zentao bug get 329</code> 对应 <code>request(&#39;bug/get&#39;, { bugID: 329 }, { client, throwOnFail: true })</code>，结果取 <code>data</code>。业务失败会抛出异常。</p>'+
+    '<p>更新对象时，<code>autoFill: true</code> 会先读取对象，补齐未传入的字段。对显式传入的正文仍须提交完整内容。</p>'+
+    '<h3>4. 检查版本能力</h3><p>UID 绑定和 <code>file/read</code> 的最低版本为开源 23.0、企业 14.0、旗舰 9.0、IPD 6.0。<code>supportsFileBinding</code> 判断版本能力，实际绑定还依赖服务端实现。首次接入请用测试对象回查文件归属。</p>'+
+    snippet('能力检查',"import { supportsFileBinding } from 'zentao-api'\nconst supported = await supportsFileBinding({ client })\nconsole.log(supported)")+
+    '<p>网页应用使用浏览器选图示例的独立模块。整个文件包包含 Node.js 内置模块，适合在服务端运行。</p>')
+}
+$$('.setup').forEach(b=>b.onclick=setup)
+$('#full').onclick=()=>{
+  const item=recipes[key]
+  show(item.title+' · 完整源码',
+   '<p>包含当前操作的全部依赖函数。复制后保存为 <code>'+key+'.mjs</code>，再从应用中导入。</p>'+
+   snippet(key+'.mjs',source(key),true)+
+   '<div class="toolrow"><button class="primary single-download">'+icon('download')+'下载当前模块</button><button class="outline how">'+icon('play')+'调用示例</button></div>')
+  $('.source').dataset.plain='true'
+}
+$('#run').onclick=()=>{
+  const browser=key==='uploadFromPicker'
+  const imports=['connect',key,...(key==='resolveDocFile'?['docReferences']:[])]
+  const start="import { "+imports.join(', ')+" } from './"+key+".mjs'\n"+(key==='resolveDocFile'?"import { request } from 'zentao-api'\n":"")
+  const conn=browser?"// 由应用提供当前用户的站点地址和临时授权\nconst client = connect(siteUrl, userToken)":"const client = connect(process.env.ZENTAO_URL, process.env.ZENTAO_TOKEN)"
+  const call=start+'\n'+conn+'\n'+recipes[key].call
+  show(recipes[key].title+' · 调用示例',
+    '<p>先下载当前模块 <code>'+key+'.mjs</code>，将示例中的 ID、路径或文件映射换成自己的值。'+(browser?'在应用的选图事件中调用，使用打包工具加载依赖。':'在独立的 <code>demo.mjs</code> 文件中执行下面的代码。')+'</p>'+
+    snippet('安装依赖',installation(source(key)))+snippet(browser?'浏览器 · 选图后调用':'demo.mjs',call)+
+    '<div class="toolrow"><button class="primary single-download">'+icon('download')+'下载当前模块</button><button class="outline show-source">'+icon('code')+'查看源码</button><button class="textlink setup-open">接入准备 →</button></div>')
+}
+modal.addEventListener('click',e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  if(b.matches('.single-download')) download(key+'.mjs',source(key))
+  if(b.matches('.all-download'))download('zentao-files.mjs',fullModule)
+  if(b.matches('.how'))$('#run').click()
+  if(b.matches('.show-source'))$('#full').click()
+  if(b.matches('.setup-open'))setup()
+  if(b.matches('.copy-mini')){
+    const pre=b.closest('.snippet').querySelector('pre')
+    copy(pre.matches('.source')?source(key):pre.textContent,b)
+  }
+})
+const examples = {
+  read:'/zentao/file-read-298.png',
+  download:'/zentao/file-download-312-left.html',
+  query:'/zentao/index.php?m=file&f=read&fileID=298&t=png',
+  doc:'/zentao/file-ajaxQuery-Zy1hYmM=-doc-186-YWJj-editor.html#g=YWJj',
+  external:'https://elsewhere.example.org/file-read-298.png'
+}
+const urlInput=$('#url'), siteInput=$('#site'), result=$('#result')
+function analyze(){
+  const value=urlInput.value.trim(), site=siteInput.value.trim()
+  function present(title,desc,example,jump,bad=false){
+    result.classList.toggle('bad',bad)
+    result.innerHTML='<h3>'+icon(bad?'info':'check')+escape(title)+'</h3><p>'+inline(desc)+'</p>'+
+      (example?'<code>'+escape(example)+'</code>':'')+
+      (jump?'<button class="textlink" data-jump="'+jump+'">查看「'+escape(recipes[jump].tab)+'」示例 '+icon('go')+'</button>':'')
+  }
+  if(!value) return present('等待输入','请填写链接或使用左侧示例。','','',true)
+  let base
+  try{
+    base = new URL(site)
+    if(!/^https?:$/.test(base.protocol) || base.username || base.password || base.search || base.hash)throw new Error()
+  }catch{return present('检查站点根地址','需要 HTTP(S) 站点地址，保留安装目录，去掉账号、查询参数和片段。','','',true)}
+  const numeric=/^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && +value>0
+  const file = numeric?{fileID:+value}:parseFileRoute(value,site,'strict')
+  if(file) return present((numeric?'数字文件 ID':file.method==='read'?'图片或文件读取链接':'附件下载链接')+' · #'+file.fileID,
+    (numeric?'可以直接按 ID 获取元数据或文件内容。':'~parseFileUrl~ 已识别路由。')+'用 ~file/get~ 查归属，用 ~file/read~ 读字节。',
+    "await request('file/read', { fileID: "+file.fileID+" }, { client })",'readAttachment')
+  const ref = parseDocImage(value,site)
+  if(ref) return present('协同文档图片 · #'+ref.docID,
+    'GID 为 ~'+ref.gid+'~。先核对文件归属，再用返回的数字 ID 读取。离线时无法确认最终文件 ID。',
+    "await request('file/get', { fileID: '"+ref.fileID+"' }, { client })",'resolveDocFile')
+  if(/^file:/i.test(value))return present('这是写入时的图片来源','~file:42~ 是富文本里的已有文件引用。~file:./~ 用于 CLI 本地图片上传。读取时请用数字 ID 或站内链接。','','writeRichText',true)
+  present('未匹配当前站点的文件链接','检查协议、主机、端口、安装目录和路由参数。重复或混用路由参数的链接会被拒绝。','','',true)
+}
+for(const button of $$('[data-sample]')) button.onclick=()=>{urlInput.value=examples[button.dataset.sample];analyze()}
+siteInput.oninput=analyze
+urlInput.oninput=analyze
+urlInput.value=examples.read
+analyze()
+const versions=['22.0 / 13.0 / 8.0 / 5.0','22.5 / 13.5 / 8.5 / 5.5','23.0 / 14.0 / 9.0 / 6.0']
+const apiRows=[
+ ['bug/get','bugID','~data.steps~ 为 HTML，~data.files~ 为附件列表',0,'listAttachments'],
+ ['bug/update','bugID, steps','提交完整 HTML，按需启用 ~autoFill~',0,'writeRichText'],
+ ['file/get','fileID','~data.id~、~title~、~objectType~、~objectID~',1,'readAttachment'],
+ ['file/read','fileID, stream?','默认 ~ArrayBuffer~，传 1 得到 Base64',2,'streamAttachment'],
+ ['file/create','file, objectType?, objectID?, extra?, uid?','~data.id~ 和可选的 ~data.url~。UID 及 extra 需 23.0 系列',0,'addAttachment'],
+ ['file/update','fileID, fileName','重命名后回查 ~title~',1,'renameAttachment'],
+ ['file/delete','fileID','检查 ~writeOutcome~ 并回读对象',0,'removeAttachment'],
+ ['doc/get','docID','~content~、~html~、~rawContent~、~version~',1,'readDocument'],
+ ['doc/createMyDoc','spaceID, libID, title, content','协同文档使用 ~contentType: \u0027doc\u0027~',1,'createDocument'],
+ ['doc/update','docID, title, content','更新全文，核对版本和图片归属',1,'updateDocument']
+]
+$('#apiRows').innerHTML=apiRows.map(([name,args,notes,version,id])=>'<tr><td><button data-jump="'+id+'">'+name+icon('jump')+'</button></td><td><code>'+escape(args)+'</code></td><td>'+inline(notes)+'</td><td>'+versions[version]+'</td></tr>').join('')
+document.addEventListener('click',e=>{
+  const jump=e.target.closest('[data-jump]')
+  if(jump) choose(jump.dataset.jump,'js',true)
+})
+$$('details').forEach(d=>d.addEventListener('toggle',current))
+
+</script>
+</body>
+</html>

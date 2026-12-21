@@ -1,6 +1,6 @@
 import { copyCommand } from "./ui.js";
 import { setupLake } from "./lake.js";
-import { setupTaskDemo } from "./task-demo.js";
+import { setupTaskDemo, type Topic } from "./task-demo.js";
 
 const picker = document.querySelector<HTMLSelectElement>("#agent-picker")!;
 const install = document.querySelector<HTMLDetailsElement>(".install")!;
@@ -74,23 +74,21 @@ function setInstall(tab: HTMLButtonElement) {
   }
 }
 
-function setPrompt() {
-  const demo = selected("demo").dataset.demo!;
-  document.getElementById("guide-prompt")!.textContent =
-    (activeGuide().dataset.verify ?? "") +
-    document.getElementById(`prompt-${demo}`)!.textContent;
-}
+const guidePrompt = document.getElementById("guide-prompt")!;
+const prompts = {
+  task: guidePrompt.textContent!.trim(),
+  bug: "先让我选一个禅道产品，再列出这个产品未解决的 Bug，显示编号和标题。",
+  story: "先让我选一个禅道产品并提供关键词，再找出标题包含该关键词的需求，显示编号、标题和状态。",
+};
+// Shared guide links still select an example without skipping any town turns.
+const example = new URLSearchParams(location.search).get("demo");
+let topic: Topic = example === "bug" || example === "story" ? example : "task";
 
-function setDemo(tab: HTMLButtonElement) {
-  clearPreview();
-  const { open } = document.querySelector<HTMLDetailsElement>(
-    ".demo-panel:not([hidden]) details",
-  )!;
-  selectTab(tab);
-  // Keep the command visible while comparing different queries.
-  const panel = document.getElementById(tab.getAttribute("aria-controls")!)!;
-  panel.querySelector("details")!.open = open;
-  setPrompt();
+function setPrompt(next = topic) {
+  guidePrompt.textContent = (activeGuide().dataset.verify ?? "") + prompts[next];
+  if (next === topic) return;
+  topic = next;
+  if (location.hash === "#agents" && picker.value !== "cli") updateAddress();
 }
 
 function setMethod(panel: HTMLElement, useMcp: boolean) {
@@ -158,8 +156,7 @@ function guideUrl(deploy = false) {
     url.hash = "agents";
     url.searchParams.set("agent", picker.value);
     if (!methods.hidden && mcp.checked) url.searchParams.set("method", "mcp");
-    const demo = selected("demo").dataset.demo!;
-    if (demo !== "task") url.searchParams.set("demo", demo);
+    if (topic !== "task") url.searchParams.set("demo", topic);
   }
   const installMethod = selected("install").dataset.install!;
   if (!install.hidden && installMethod !== "npm")
@@ -167,17 +164,15 @@ function guideUrl(deploy = false) {
   return url;
 }
 
-function updateAddress(section: "guide" | "deploy" | "demo" = "guide") {
+function updateAddress(section: "guide" | "deploy" = "guide") {
   if (location.protocol === "file:") return;
   const url = new URL(location.href);
   const settings = guideUrl(section === "deploy");
-  if (section !== "demo") url.hash = settings.hash;
+  url.hash = settings.hash;
   for (const key of ["agent", "method", "demo", "install", "deploy"])
     url.searchParams.delete(key);
-  for (const [key, value] of settings.searchParams) {
-    if (section !== "demo" || key !== "agent" || value !== "claude-code")
-      url.searchParams.set(key, value);
-  }
+  for (const [key, value] of settings.searchParams)
+    url.searchParams.set(key, value);
   history.replaceState(history.state, "", url);
 }
 
@@ -189,12 +184,6 @@ function applyRoute(initial: boolean) {
     ).find((tab) => tab.dataset.deployInstall === query.get("deploy"));
     if (method) showInstaller(method);
     if (!initial) return updateAddress("deploy");
-  }
-  if (initial) {
-    const demo = Array.from(
-      document.querySelectorAll<HTMLButtonElement>("[data-demo]"),
-    ).find((tab) => tab.dataset.demo === query.get("demo"));
-    setDemo(demo ?? selected("demo"));
   }
   const cli = location.hash === "#start";
   if (cli) {
@@ -228,10 +217,6 @@ function activate(tab: HTMLButtonElement) {
     if (tab.dataset.guide === picker.value) return;
     setGuide(tab);
     updateAddress();
-  } else if (tab.dataset.demo) {
-    setDemo(tab);
-    if (picker.value !== "cli" && location.hash !== "#deploy")
-      updateAddress("demo");
   } else if (tab.dataset.install) {
     setInstall(tab);
     updateAddress();
@@ -339,9 +324,6 @@ sections.forEach((section) => observer.observe(section));
 const lake = setupLake(document.querySelector<HTMLElement>(".lake-scene")!, {
   rootMargin,
 });
-const clearPreview = setupTaskDemo(
-  document.getElementById("panel-task")!,
-  lake,
-);
+setupTaskDemo(lake, setPrompt);
 applyRoute(true);
 window.addEventListener("hashchange", () => applyRoute(false));
