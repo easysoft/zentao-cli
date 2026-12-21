@@ -22,6 +22,7 @@
 | 1011 | 配置文件写入失败，请检查目录权限和磁盘空间；`error.details.systemCode` 提供 `EACCES`、`ENOSPC` 等系统错误码 |
 | 1012 | 未能确认远端会话已撤销，已保留本地登录记录；请重试断开连接或联系禅道管理员 |
 | 1013 | Token 的实际账号与指定账号不一致，请核对所选 Profile 和 Token 所属账号 |
+| 1014 | 技能操作失败。检查提示中的目录、文件冲突和写入权限。若 CLI 已升级，可用新版 CLI 运行 `zentao skill update` 重试 |
 | **API 调用 (20xx)** | |
 | 2001 | 未找到指定的模块（moduleName），请通过 `zentao help` 查看支持的模块 |
 | 2002 | 未找到指定的对象（objectType #id），请检查对象 ID 是否正确 |

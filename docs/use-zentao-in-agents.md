@@ -225,21 +225,23 @@ BUG 329 是什么问题？可能的原因是什么？有解决方案吗？
 
 ## 升级
 
-如果禅道 CLI 本身或者技能有新版本发布，可以通过如下命令来升级：
+通过 npm 或 Bun 安装的 CLI，运行 `zentao self update` 升级。升级成功后，CLI 会列出可更新的技能，确认后再更新。
+
+通过包管理器直接升级或替换离线版后，首次在终端使用新版 CLI 时会检查本地技能。有更新时，每个 CLI 版本只提醒一次。
 
 ```sh
-# 升级 CLI 本身
-$ zentao self update
+# 检查已安装的技能
+$ zentao skill update --check
 
-# 然后通过 skill install 命令升级技能
-$ zentao skill install
+# 更新已安装的技能，也可只更新指定 Agent
+$ zentao skill update
+$ zentao skill update codex
+
+# 在脚本中同时升级 CLI 和技能
+$ zentao self update --with-skills --yes
 ```
 
-也可以要求 Agent 帮你升级：
-
-```txt
-请帮我升级 zentao-cli，并通过 zentao skill install 命令重新安装最新的技能。
-```
+CLI 按各技能的版本分别更新，保留你添加的文件，跳过已修改的技能。旧版安装没有文件摘要，CLI 无法判断是否有本地改动，首次更新需单独确认。`--yes` 会跳过这类技能。通过 `skill export` 导出的技能需自行维护。
 
 ## FAQ
 

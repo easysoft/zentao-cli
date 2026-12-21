@@ -93,7 +93,7 @@ Agent 发起 API 操作时，通过全局 `--assistant` 标注自身，例如 `z
 
 创建产品时，部分站点要求填写 `workflowGroup`。SDK 0.9.6 起支持此字段，工具版本不明时先核对创建帮助。已有本站选定的产品流程 ID 时直接使用，已知本站无需流程且用户未指定时可省略。其他情况在首次提交前查询 `workflowgroup/productOptions`。[产品流程选择与传参](references/writes.md#创建产品时选择流程)
 
-安装技能使用 `zentao skill install codex`；导出使用 `zentao skill export ./exported-skills`。MCP 安装为 `zentao mcp install codex`，服务为 `zentao mcp serve`。
+安装技能使用 `zentao skill install codex`，导出使用 `zentao skill export ./exported-skills`。升级 CLI 后用 `zentao skill update --check` 检查技能，确认后用 `zentao skill update` 更新。MCP 安装为 `zentao mcp install codex`，服务为 `zentao mcp serve`。
 
 ## 错误处理
 

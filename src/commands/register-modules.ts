@@ -101,6 +101,10 @@ export function registerModuleCommands(program: Command, version?: string): void
                     fileTargetAtSite(url, source.server);
                 });
                 const { client, profile } = await ensureAuth(options, source);
+                // Post-action hooks need the effective output format even when no flag was passed.
+                if (!options.format && profile.config?.defaultOutputFormat) {
+                    command.setOptionValueWithSource('format', profile.config.defaultOutputFormat, 'config');
+                }
                 if (fileRead && options.output !== undefined) {
                     const format = options.format ?? getProfileConfig(profile).defaultOutputFormat;
                     if (format === 'raw') throw new ZentaoError('E2009', { option: 'output', reason: '写入文件时请使用 table、markdown 或 json 输出下载结果' });

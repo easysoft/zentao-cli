@@ -31,7 +31,7 @@ export function registerAllCommands(program: Command, version?: string): void {
     registerLinkCommand(program);
     registerVersionCommand(program);
     registerAutocompleteCommand(program);
-    const skill = program.command('skill').description('安装或导出技能');
+    const skill = program.command('skill').description('安装、更新或导出技能');
     skill.action(() => skill.outputHelp());
     registerAddSkillCommand(skill);
     const mcp = registerMcpCommand(program);

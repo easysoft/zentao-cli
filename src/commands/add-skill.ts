@@ -1,75 +1,17 @@
-import { brandText } from '../brand.js';
-import { commandSignal } from '../utils/lifecycle.js';
-import { emitResult } from '../utils/output.js';
 import { Command } from 'commander';
-import { cpSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { ZentaoError } from '../errors.js';
+import { AGENT_NAMES, AGENT_TARGETS, assertDestination, readBundle, resolveAgents, SKILL_NAMES, writeFiles } from '../skills/bundle.js';
+import { installBundle, scanSkills, type SkillResult, type SkillStatus } from '../skills/installed.js';
+import { isInteractive, recordSkillCheck } from '../skills/notice.js';
+import type { GlobalOptions } from '../types/index.js';
+import { commandSignal } from '../utils/lifecycle.js';
+import { emitResult } from '../utils/output.js';
 
-interface AgentTarget {
-    label: string;
-    dir: string;
-}
-
-type SkillSource =
-    | { type: 'directory'; path: string }
-    | { type: 'embedded'; files: Record<string, string> };
-
-declare const BUILD_SKILL_FILES: Record<string, string> | undefined;
-
-const SKILL_NAMES = [brandText('zentao-cli'), brandText('zentao-tour')] as const;
-
-const AGENT_TARGETS: Record<string, AgentTarget> = {
-    'claude-code': { label: 'Claude Code', dir: join(homedir(), '.claude', 'skills') },
-    'cursor':      { label: 'Cursor',      dir: join(homedir(), '.cursor', 'skills') },
-    'cherry-studio': { label: 'Cherry Studio', dir: join(homedir(), '.cherrystudio', 'skills') },
-    'codex':       { label: 'Codex',       dir: join(homedir(), '.agents', 'skills') },
-    'opencode':    { label: 'OpenCode',    dir: join(homedir(), '.config', 'opencode', 'skills') },
-    'vscode':      { label: 'VS Code',     dir: join(homedir(), '.copilot', 'skills') },
-    'antigravity': { label: 'Antigravity', dir: join(homedir(), '.gemini', 'antigravity', 'skills') },
-    'gemini':      { label: 'Gemini',      dir: join(homedir(), '.gemini', 'skills') },
-};
-
-export const AGENT_NAMES = Object.keys(AGENT_TARGETS);
-
-function resolveSkillSource(skillName: string): SkillSource {
-    if (typeof BUILD_SKILL_FILES !== 'undefined') {
-        const prefix = `${skillName}/`;
-        const files = Object.fromEntries(
-            Object.entries(BUILD_SKILL_FILES)
-                .filter(([path]) => path.startsWith(prefix))
-                .map(([path, content]) => [path.slice(prefix.length), content]),
-        );
-        if (files['SKILL.md'] === undefined) {
-            throw new ZentaoError('E2009', {
-                option: 'add-skill',
-                reason: brandText`找不到内置技能: ${skillName}，请重新安装完整的 zentao-cli。`,
-            });
-        }
-        return { type: 'embedded', files };
-    }
-
-    const thisFile = fileURLToPath(import.meta.url);
-    const thisDir = dirname(thisFile);
-
-    const candidates = [
-        join(thisDir, '..', '..', 'skills', skillName),       // from src/commands/
-        join(thisDir, '..', 'skills', skillName),             // from dist/
-        join(thisDir, '..', '..', '..', 'skills', skillName), // from dist/ in node_modules
-    ];
-
-    for (const candidate of candidates) {
-        if (existsSync(candidate)) return { type: 'directory', path: candidate };
-    }
-
-    throw new Error(
-        `找不到技能源目录，已尝试路径:\n${candidates.map((p) => `  - ${p}`).join('\n')}\n` +
-        brandText('请确认 zentao-cli 安装完整，或从源码目录运行。'),
-    );
-}
+export { AGENT_NAMES };
 
 async function promptAgentSelection(): Promise<string[]> {
     if (!process.stdin.isTTY || !process.stderr.isTTY) {
@@ -102,56 +44,10 @@ async function promptAgentSelection(): Promise<string[]> {
     }
 }
 
-function resolveAgents(agent: string): string[] {
-    const normalized = agent.toLowerCase();
-    if (normalized === 'all') return [...AGENT_NAMES];
-    if (AGENT_TARGETS[normalized]) return [normalized];
-    throw new ZentaoError('E2009', { option: 'agent', reason:
-        `不支持的 agent: ${agent}\n可用选项: ${AGENT_NAMES.join('、')}、all`,
-    });
-}
-
-function assertDestinationOutsideSource(srcDir: string, destDir: string): void {
-    const relativeDestination = relative(resolve(srcDir), resolve(destDir));
-    const parentPrefix = '..' + sep;
-    const destinationIsWithinSource = relativeDestination === ''
-        || (!isAbsolute(relativeDestination)
-            && relativeDestination !== '..'
-            && !relativeDestination.startsWith(parentPrefix));
-    if (destinationIsWithinSource) {
-        throw new Error('技能目标路径不能是技能源目录或其子目录: ' + destDir);
-    }
-}
-
-function assertSkillDestination(source: SkillSource, destDir: string): void {
-    if (source.type === 'directory') {
-        assertDestinationOutsideSource(source.path, destDir);
-    }
-
-    if (existsSync(destDir) && !statSync(destDir).isDirectory()) {
-        throw new Error(`技能目标路径必须是目录: ${destDir}`);
-    }
-}
-
-function copySkill(source: SkillSource, destDir: string): void {
-    assertSkillDestination(source, destDir);
-
-    if (source.type === 'directory') {
-        cpSync(source.path, destDir, { recursive: true, dereference: true });
-        return;
-    }
-
-    for (const [path, content] of Object.entries(source.files)) {
-        const target = join(destDir, path);
-        mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, Buffer.from(content, 'base64'));
-    }
-}
-
 function resolveOutputDir(output: string): string {
     const trimmed = output.trim();
     if (!trimmed) {
-        throw new Error('导出路径不能为空');
+        throw new ZentaoError('E1014', { reason: '导出路径不能为空' });
     }
 
     const expanded = trimmed === '~'
@@ -160,47 +56,93 @@ function resolveOutputDir(output: string): string {
     const outputDir = resolve(expanded);
 
     if (existsSync(outputDir) && !statSync(outputDir).isDirectory()) {
-        throw new Error(`导出路径必须是目录: ${outputDir}`);
+        throw new ZentaoError('E1014', { reason: `导出路径必须是目录: ${outputDir}` });
     }
 
     return outputDir;
 }
 
-function installSkill(agent: string, skillName: string) {
-    const target = AGENT_TARGETS[agent];
-    const source = resolveSkillSource(skillName);
-    const destDir = join(target.dir, skillName);
-
-    copySkill(source, destDir);
-
-    return { skill: skillName, agent, path: destDir };
-}
-
 function exportSkills(output: string) {
     const outputDir = resolveOutputDir(output);
-    const skills = SKILL_NAMES.map((skillName) => ({
-        skillName,
-        source: resolveSkillSource(skillName),
-        destDir: join(outputDir, skillName),
-    }));
+    const skills = SKILL_NAMES.map(name => ({ bundle: readBundle(name, true), path: join(outputDir, name) }));
+    for (const { bundle, path } of skills) assertDestination(bundle, path);
+    for (const { bundle, path } of skills) writeFiles(path, bundle.files);
+    return skills.map(({ bundle, path }) => ({ skill: bundle.name, path }));
+}
 
-    for (const { source, destDir } of skills) {
-        assertSkillDestination(source, destDir);
-    }
+const labels: Record<SkillStatus, string> = {
+    current: '已是最新', newer: '本地版本更高', outdated: '可更新', unverified: '无摘要，需手动确认',
+    modified: '已手动修改，跳过', invalid: '无法校验，跳过', updated: '已更新', skipped: '已跳过',
+};
 
-    for (const { source, destDir } of skills) {
-        copySkill(source, destDir);
+export function emitSkills(results: SkillResult[], options: GlobalOptions): void {
+    if (options.format === 'json') return emitResult(results, options);
+    if (!results.length) return console.log('未发现已安装的技能。');
+    emitResult(results.map(item => ({
+        Agent: AGENT_TARGETS[item.agent].label, 技能: item.skill, 已安装: item.installedVersion ?? '未知',
+        内置版本: item.bundledVersion, 状态: labels[item.status],
+    })), options);
+}
+
+async function confirmSkills(items: SkillResult[], legacy: boolean): Promise<boolean> {
+    for (const item of items) {
+        process.stderr.write(`  ${AGENT_TARGETS[item.agent].label}  ${item.skill}  ${item.installedVersion} → ${item.bundledVersion}\n`);
     }
-    return skills.map(({ skillName, destDir }) => ({ skill: skillName, path: destDir }));
+    const rl = createInterface({ input: process.stdin, output: process.stderr });
+    try {
+        const question = legacy ? '这些技能没有安装摘要，更新可能覆盖本地修改。确认更新？[y/N] ' : '是否更新以上技能？[Y/n] ';
+        const answer = (await rl.question(question, { signal: commandSignal() })).trim().toLowerCase();
+        return answer === 'y' || answer === 'yes' || (!answer && !legacy);
+    } finally { rl.close(); }
+}
+
+type UpdateOptions = GlobalOptions & { check?: boolean; yes?: boolean };
+
+export async function updateSkills(agent: string, options: UpdateOptions): Promise<SkillResult[]> {
+    const { bundles, results } = scanSkills(resolveAgents(agent));
+    if (options.check) return results;
+    const interactive = isInteractive(options);
+    for (const status of ['outdated', 'unverified'] as const) {
+        const items = results.filter(item => item.status === status);
+        if (!items.length) continue;
+        const legacy = status === 'unverified';
+        if (legacy && (options.yes || !interactive)) continue;
+        if (!options.yes && !interactive) {
+            throw new ZentaoError('E2009', { option: 'yes', reason: '非交互模式下更新技能必须显式传入 --yes' });
+        }
+        const confirmed = options.yes || await confirmSkills(items, legacy);
+        for (const item of items) {
+            item.status = confirmed ? installBundle(item.path, bundles.get(item.skill)!, item) : 'skipped';
+            if (item.status === 'updated') {
+                item.previousVersion = item.installedVersion!;
+                item.installedVersion = item.bundledVersion;
+            }
+        }
+    }
+    if (interactive && !options.yes && agent.toLowerCase() === 'all') recordSkillCheck();
+    return results;
 }
 
 export function registerAddSkillCommand(program: Command): void {
-    program.command('install').description('安装技能到指定 Agent').argument('[agent]', AGENT_NAMES.join('|') + '|all')
+    const targets = AGENT_NAMES.join('|') + '|all';
+    program.command('install').description('安装技能到指定 Agent').argument('[agent]', targets)
         .action(async (agent: string | undefined, _opts, cmd: Command) => {
             const options = cmd.optsWithGlobals();
             if (!agent && options.input === false) throw new ZentaoError('E2009', { option: 'agent', reason: '--no-input 时必须指定安装目标' });
             const agents = agent ? resolveAgents(agent) : await promptAgentSelection();
-            emitResult(agents.flatMap(name => SKILL_NAMES.map(skill => installSkill(name, skill))), options);
+            const bundles = SKILL_NAMES.map(name => readBundle(name));
+            emitResult(agents.flatMap(agent => bundles.map(bundle => {
+                const path = join(AGENT_TARGETS[agent].dir, bundle.name);
+                installBundle(path, bundle);
+                return { skill: bundle.name, agent, path };
+            })), options);
+        });
+    program.command('update').description('用 CLI 内置版本更新已安装的技能').argument('[agent]', targets, 'all')
+        .option('--check', '仅检查版本和本地修改')
+        .option('-y, --yes', '跳过确认，仅更新有摘要且未修改的技能')
+        .action(async (agent: string, _opts, cmd: Command) => {
+            const options = cmd.optsWithGlobals();
+            emitSkills(await updateSkills(agent, options), options);
         });
     program.command('export').description('导出技能到指定目录').argument('<directory>')
         .action((directory: string, _opts, cmd: Command) => emitResult(exportSkills(directory), cmd.optsWithGlobals()));

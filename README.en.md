@@ -179,9 +179,15 @@ npm install -g zentao-cli && zentao login && zentao skill install
 zentao skill install claude-code
 zentao skill install all
 
+# Check and update installed skills
+zentao skill update --check
+zentao skill update
+
 # Export all built-in skills to a directory
 zentao skill export ./skills
 ```
+
+After upgrading the CLI, run `zentao skill update codex` to update Codex alone. The CLI skips skills with local changes. Older installations without file checksums require separate confirmation in the terminal.
 
 Supported agents include Claude Code, Cursor, Cherry Studio, Codex, OpenCode, VS Code, Antigravity, and Gemini. After installation, ask your agent questions in natural language:
 

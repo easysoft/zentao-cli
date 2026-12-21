@@ -422,6 +422,23 @@ zentao mcp serve --read-only --modules product,story,task,bug
 zentao mcp serve --transport http --url https://zentao.example.com
 ```
 
+<a id="skill-updates"></a>
+## 更新已安装的技能
+
+```bash
+zentao skill update --check             # 只检查版本和本地修改
+zentao skill update                     # 确认后更新所有 Agent 已安装的技能
+zentao skill update codex               # 只更新 Codex
+zentao skill update --yes               # 跳过确认，只更新可校验且未修改的技能
+zentao self update --with-skills --yes  # 同时升级包管理器安装的 CLI 和技能
+```
+
+`skill update` 按每个技能的 `metadata.version` 与 CLI 内置版本比较，检查和更新都无需联网。版本相同或更高、文件被修改或删除、新文件与本地文件重名时都会跳过。更新保留用户添加的其他文件。`skill export` 导出的目录需自行维护。
+
+旧版安装没有文件摘要，首次更新需在终端单独确认。`--yes` 会跳过这些技能。脚本可用 `zentao skill update --check --format=json` 查看状态，`outdated` 表示可更新，`unverified` 表示需要手动确认，`modified` 表示检测到本地改动。
+
+交互执行 `zentao self update` 升级成功后，CLI 会询问是否同时更新技能。单独使用 `self update --yes` 只升级 CLI。通过 npm、Bun 或替换离线版升级后，首次交互运行会检查本地技能，每个 CLI 版本最多提醒一次。JSON、raw、Shell 补全、MCP 和非交互调用不显示提醒。
+
 <a id="data-options"></a>
 ## 分页与输出
 

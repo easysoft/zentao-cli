@@ -11,6 +11,7 @@ import type { GlobalOptions } from './types/index.js';
 import { ZentaoError, fileRecoveryDetails, formatError, mapSdkError } from './errors.js';
 import { setConfigPath } from './config/store.js';
 import { startCommandLifecycle, commandAbortReason } from './utils/lifecycle.js';
+import { notifySkillUpdates } from './skills/notice.js';
 
 const argv = process.argv.slice(2);
 function argumentValue(name: string): string | undefined {
@@ -70,6 +71,9 @@ try {
         }
     }
     registerAllCommands(program, version);
+    program.hook('postAction', (_root, command) => {
+        if (!process.exitCode) notifySkillUpdates(name, command.optsWithGlobals());
+    });
     await program.parseAsync(process.argv);
 } catch (error) {
     if (error instanceof CommanderError && error.exitCode === 0) {

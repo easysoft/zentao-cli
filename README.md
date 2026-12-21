@@ -179,9 +179,15 @@ npm install -g zentao-cli && zentao login && zentao skill install
 zentao skill install claude-code
 zentao skill install all
 
+# 检查并更新已安装的技能
+zentao skill update --check
+zentao skill update
+
 # 将所有内置技能导出到指定目录
 zentao skill export ./skills
 ```
+
+升级 CLI 后可运行 `zentao skill update codex` 单独更新 Codex。更新会跳过已修改的技能。旧版安装没有文件摘要，首次更新需单独确认。详见[技能升级说明](docs/use-zentao-in-agents.md#升级)。
 
 支持 Claude Code、Cursor、Cherry Studio、Codex、OpenCode、VS Code、Antigravity 和 Gemini。安装后即可在 Agent 中用自然语言提问：
 
