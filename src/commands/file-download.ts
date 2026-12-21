@@ -1,18 +1,41 @@
 import { randomUUID } from 'node:crypto';
 import { open, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { getModuleAction } from 'zentao-api';
-import type { ZentaoClient } from '../api/index.js';
+import { getModuleAction, type ZentaoClient } from 'zentao-api';
 import { mapSdkError, ZentaoError } from '../errors.js';
+import { readDocumentImage } from '../modules/file-read.js';
+import { DocumentImage } from '../modules/file-url.js';
 import type { ModuleAction, ModuleActionOptions } from '../types/index.js';
 import { commandSignal } from '../utils/lifecycle.js';
 
+const imageName = /\.(?:png|jpe?g|gif|webp|bmp|svg|avif|ico|tiff?)$/i;
+
+/** A proxy can return a login page with HTTP 200, even with an image MIME type. */
+function checkImageResponse(response: Response, prefix: Buffer) {
+    const text = prefix.toString('utf8').trimStart();
+    const type = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+    const html = type === 'text/html' || type === 'application/xhtml+xml'
+        || /^(?:<!doctype\s+html\b|<(?:html|head|body|form|script|title)\b)/i.test(text);
+    const json = type === 'application/json' || /^\{\s*"/.test(text);
+    if (!html && !json) return;
+    throw new ZentaoError('E2008', {
+        url: response.url, status: String(response.status),
+        serverResponse: '读取图片附件时返回了网页或错误信息，请检查登录状态和附件权限',
+    });
+}
+
 /** Keep the target intact until all bytes have been received and written. */
-export async function downloadFile(client: ZentaoClient, action: ModuleAction, fileID: string, path: string, options: ModuleActionOptions) {
+export async function downloadFile(
+    client: ZentaoClient, action: ModuleAction, target: unknown, path: string, options: ModuleActionOptions, source?: string,
+) {
     const signal = options.signal ?? commandSignal();
-    const { version } = await client.getZentaoConfig({ timeout: options.timeout, insecure: options.insecure, signal });
-    if (!getModuleAction('file', 'read', { version })) {
-        throw new ZentaoError('E2010', { action: 'file/read', version, minVersion: action.minVersion.join(' / ') });
+    const transport = { signal, timeout: options.timeout, insecure: options.insecure };
+    // Numeric reads only need file/read. Avoid an extra metadata request for them.
+    if (!(target instanceof DocumentImage)) {
+        const { version } = await client.getZentaoConfig(transport);
+        if (!getModuleAction('file', 'read', { version })) {
+            throw new ZentaoError('E2010', { action: 'file/read', version, minVersion: action.minVersion.join(' / ') });
+        }
     }
     const fileError = (error: unknown): never => {
         throw new ZentaoError('E5005', { path, reason: error instanceof Error ? error.message : String(error) });
@@ -21,17 +44,28 @@ export async function downloadFile(client: ZentaoClient, action: ModuleAction, f
     const file = await open(temporary, 'wx', 0o600).catch(fileError);
     let saved = false;
     try {
-        const response = await client.request(action.path.replace('{fileID}', fileID), {
-            method: 'GET', query: { stream: 0 }, responseType: 'response',
-            actionAssistant: options.assistant, timeout: options.timeout, insecure: options.insecure, signal,
-        });
+        const response = target instanceof DocumentImage
+            ? await readDocumentImage(client, target, 'response', { ...options, signal })
+            : await client.request(action.path.replace('{fileID}', String(target)), {
+                ...transport, method: 'GET', query: { stream: 0 }, responseType: 'response', actionAssistant: options.assistant,
+            });
+        const image = target instanceof DocumentImage || imageName.test(path)
+            || (source && imageName.test(source.trim().split(/[?#]/, 1)[0]))
+            || /^image\//i.test(response.headers.get('content-type') ?? '');
+        // Keep only a bounded prefix across chunks. HTML and JSON are valid non-image attachments.
+        const prefix = image ? Buffer.alloc(512) : undefined;
         let bytes = 0;
         if (response.body) {
             for await (const chunk of response.body) {
+                if (prefix && bytes < prefix.length) {
+                    prefix.set(chunk.subarray(0, prefix.length - bytes), bytes);
+                    if (bytes + chunk.byteLength >= prefix.length) checkImageResponse(response, prefix);
+                }
                 await file.writeFile(chunk).catch(fileError);
                 bytes += chunk.byteLength;
             }
         }
+        if (prefix && bytes < prefix.length) checkImageResponse(response, prefix.subarray(0, bytes));
         await file.close().catch(fileError);
         if (signal?.aborted) throw new ZentaoError('E5003');
         await rename(temporary, path).catch(fileError);

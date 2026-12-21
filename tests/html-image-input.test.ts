@@ -11,6 +11,7 @@ const second = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklE
 const uploadedUrl = '/zentao/read.png?size=full&v=1';
 const htmlUrl = uploadedUrl.replace('&', '&amp;');
 const create = ['bug', 'create', '--product', '12', '--opened-build', 'trunk', '--title', 'bug title'];
+const createDoc = ['doc', 'create-my-doc', '--space-id=1', '--lib-id=2', '--title=文档'];
 let directory: string, cwd: string, userDirectory: string, oldSteps: string;
 let server: ReturnType<typeof Bun.serve>;
 const uploads: Array<{ name: string; type: string; bytes: Buffer; uid: string | null; extra: string | null; token: string | null }> = [];
@@ -31,6 +32,7 @@ async function mockApi(req: Request) {
     }
     if (req.method === 'GET') {
         if (path.startsWith('/bugs/')) return Response.json({ bug: { id: 329, title: 'old', steps: oldSteps } });
+        if (path.startsWith('/doc/docs/')) return Response.json({ doc: { id: 7, title: 'old', contentType: 'doc', content: oldSteps } });
         if (path.startsWith('/weeklies/')) return Response.json({ report: { title: 'weekly' } });
         throw new Error('Unexpected GET ' + path);
     }
@@ -130,7 +132,7 @@ test('keeps fetched HTML unchanged and uses a separate batch for each explicit t
 
 test('applies the HTML field contract to documents and weekly reports', async () => {
     const content = '<img src="file:./screenshot-1.png" alt="本周进展">';
-    const doc = ['doc', 'create-my-doc', '--space-id=1', '--lib-id=2', '--title=文档', '--content', content];
+    const doc = [...createDoc, '--content', content];
     await run(doc);
     expect(uploads).toHaveLength(0);
     expect(saves[0].body.content).toBe(content);
@@ -139,6 +141,49 @@ test('applies the HTML field contract to documents and weekly reports', async ()
     expect(uploads).toHaveLength(2);
     expect(saves[1].body.content).toBe('<img src="' + htmlUrl + '" alt="本周进展">');
     expect(saves[2].body.content).toBe('<img src="/file-read-82.png" alt="本周进展">');
+});
+
+test('uploads Markdown images in native documents without reformatting the source', async () => {
+    const image = '![**截图**](file:./screenshot-1.png "预览")';
+    const untouched = [
+        '# 文档', '', '`' + image + '`', '\\' + image, '[链接](file:./screenshot-1.png)',
+        '![站内](/file-read-12.png) ![外部](https://example.com/image.png) ![相对](./image.png)',
+        '<!-- ' + image + ' -->', '', '~~~md', image, '~~~', '',
+    ].join('\r\n');
+    const content = untouched + '\r\n> ' + image + '\r\n> ![](file:~/imgs/screenshot-2.png)  \r\n\r\n- ![重复](file:../work/screenshot-1.png)\r\n';
+    await run([...createDoc, '--content', content]);
+    expect(uploads.map(file => file.name)).toEqual(['screenshot-1.png', 'screenshot-2.png']);
+    const { body, token } = saves[0];
+    expect(body.uid).toBeTruthy();
+    for (const upload of uploads) expect(upload).toMatchObject({ uid: body.uid, token, extra: 'editor' });
+    const url = server.url.origin + uploadedUrl;
+    expect(body.content).toBe(untouched + '\r\n> ![**截图**](' + url + ' "预览")\r\n> ![](' + server.url.origin + '/file-read-82.png)  \r\n\r\n- ![重复](' + url + ')\r\n');
+    expect(body.contentType).not.toBe('html');
+});
+
+test('updates only explicitly supplied Markdown with local images, preserving titles and reporting missing files', async () => {
+    oldSteps = '![历史图片](file:./screenshot-1.png)';
+    await run(['doc', 'update', '7', '--title', '只改标题']);
+    expect(uploads).toHaveLength(0);
+    expect(saves[0].body.content).toBe(oldSteps);
+    const name = '预览 (1).png';
+    writeFileSync(join(cwd, name), first);
+    const content = '![图片](<file:./' + name + '> "说明") ![缺失](file:./missing.png) ![](' + pathToFileURL(join(cwd, name)).href + ')';
+    const result = await run(['doc', 'update', '7', '--data', '@-'], JSON.stringify({ contentType: 'doc', content, uid: 'doc_upload' }));
+    expect(uploads.map(file => file.name)).toEqual([name]);
+    expect(uploads[0].uid).toBe('doc_upload');
+    const url = server.url.origin + uploadedUrl;
+    expect(saves[1].body).toMatchObject({ title: 'old', contentType: 'doc', uid: 'doc_upload',
+        content: '![图片](<' + url + '> "说明") 图片未上传：缺失 ![](' + url + ')' });
+    expect(result.meta.fileWarnings).toEqual([expect.objectContaining({ field: 'content', stage: 'upload', code: 'E_UPLOAD_FILE_NOT_FOUND' })]);
+});
+
+test('preserves the raw receipt when creating a team document with local images', async () => {
+    const result = await run(['doc', 'create-team-doc', '--space-id=1', '--lib-id=2', '--title=文档',
+        '--format=raw', '--markdown', '--content', '![截图](file:./screenshot-1.png)']);
+    expect(result).toEqual({ status: 'success', id: 329 });
+    expect(uploads).toHaveLength(1);
+    expect(saves[0].body.content).toBe('![截图](' + server.url.origin + uploadedUrl + ')');
 });
 
 test('stdio MCP uploads an explicitly referenced relative image through the same request path', async () => {

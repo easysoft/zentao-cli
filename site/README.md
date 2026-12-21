@@ -1,6 +1,6 @@
 # ZenTao CLI 官网
 
-首页用任务、Bug 和需求三个查询示例演示如何在 Agent 中使用禅道。访客可以接入自己的客户端、单独安装 CLI、查找命令和参数，或进入站内文档。
+首页用模拟对话演示如何让 Agent 查询禅道任务、Bug 和需求。访客可以接入自己的客户端、单独安装 CLI、查找命令和参数，或进入站内文档。
 
 采用独立的 Vite + TypeScript 静态网站，使用 Bun 安装依赖和运行工具。网站配置和依赖均位于 `site/`，与项目根目录的 CLI 构建分开。
 
@@ -32,11 +32,13 @@ bun run preview
 - WorkBuddy 默认展示「禅道MCP」连接器的表单登录步骤，无需安装 CLI。也可切换到自定义连接器，复用本机的 CLI 登录。详见 [WorkBuddy 接入说明](../docs/use-zentao-in-agents.md#workbuddy)。
 - Claude Desktop、Cherry Studio、Windsurf / Cascade、Cline、TRAE：直接显示 MCP 方法。
 
-本地接入先在运行 Agent 的电脑上全局安装 ZenTao CLI、登录禅道，并用 `zentao product list` 验证连接。本地 MCP 通过 `zentao mcp` 复用本机登录，切换账号后应重连服务。操作权限来自禅道账号。公司已部署远程 MCP 服务的用户可以从指南标题旁的链接直接打开用户接入文档。
+本地接入先在运行 Agent 的电脑上全局安装 ZenTao CLI，或将离线版所在目录加入 `PATH`。登录禅道后用 `zentao product list` 验证连接。本地 MCP 通过 `zentao mcp` 复用本机登录，切换账号后应重连服务。操作权限来自禅道账号。公司已部署远程 MCP 服务的用户可以从指南标题旁的链接直接打开用户接入文档。
 
-[`src/agent-guides.ts`](./src/agent-guides.ts) 维护客户端名称、Skill 命令与目录、MCP 配置、验证步骤和官方文档链接。[`guide-renderer.ts`](./guide-renderer.ts) 在 Vite 开发和构建时生成桌面标签、移动选项与对应面板。公共的安装命令和演示内容在 `index.html` 中维护。禁用 JavaScript 时仍可阅读静态指南。
+管理员在首页「部署 MCP」中安装服务端 CLI、启动并检查服务，再通过 HTTPS 向团队提供接入页。服务器无需登录。完整配置见[部署指南](../docs/mcp-server.md)。
 
-[`src/main.ts`](./src/main.ts) 负责场景联动、接入切换、深链接和复制。复制的指南链接只包含当前选择，命令按单行复制，配置和表单字段保留缩进与换行。[`src/wave.ts`](./src/wave.ts) 按需绘制首屏点阵波形，空闲时由 CSS 控制画布往返平移。
+[`src/agent-guides.ts`](./src/agent-guides.ts) 维护客户端名称、Skill 命令与目录、MCP 配置、验证步骤和官方文档链接。[`guide-renderer.ts`](./guide-renderer.ts) 在 Vite 开发和构建时生成桌面标签、移动选项与对应面板。个人安装与服务器部署共用安装命令和离线下载清单，分别记录安装方式。禁用 JavaScript 时仍可阅读静态指南。
+
+[`src/main.ts`](./src/main.ts) 负责接入方式切换和深链接。接入指南最后一步的示例提问跟随本轮查询，分享的指南链接会保留对应的提问。命令按单行复制，配置和表单字段保留缩进与换行。
 
 | 地址示例 | 打开后的内容 |
 | --- | --- |
@@ -45,6 +47,9 @@ bun run preview
 | `./?agent=workbuddy#agents` | WorkBuddy 的「禅道MCP」连接器及账号验证 |
 | `./?agent=workbuddy&method=mcp#agents` | WorkBuddy 自定义连接器的本地 MCP 配置 |
 | `./?install=npx#start` | 在终端用 npx 试用 CLI |
+| `./?install=standalone#start` | 按系统和架构下载离线版及 SHA256 校验文件 |
+| `./#deploy` | 管理员部署 MCP Server 的快捷指南 |
+| `./?deploy=standalone#deploy` | 下载服务器离线版并查看启动与健康检查命令 |
 | `./#features` | CLI 输出示例和常用模块 |
 | `./docs/command-explorer.html#action-my-tasks` | 直接查看我的任务命令及参数 |
 
@@ -69,11 +74,29 @@ bun run preview
 BASE_PATH=/zentao-cli/ bun run build
 ```
 
-当前未配置正式域名，因此未添加 canonical URL。确认部署地址后，可再配置站点的正式 URL 和分享元数据。
+[官网](https://zentao-cli.catou.se/)由 Cloudflare Pages 部署。离线版由上游仓库的 GitHub Releases 托管，首页在构建时使用 [共享文件名](../scripts/standalone-assets.ts) 生成最新正式版直链。发布步骤见[开发指引](../docs/development.md#发布离线版)。自定义品牌构建省略离线版入口。
 
 ## 品牌与资源
 
-`public/brand/` 保存现有的 Pixel Tao SVG 和 512 PNG。`favicon.png` 使用原始 flat 32 PNG。字体通过 Fontsource 随站点构建，图标使用 Phosphor Icons，不依赖远程字体服务。
+`public/brand/` 保存现有的 Pixel Tao SVG 和 512 PNG。`favicon.png` 使用原始 flat 32 PNG。字体通过 Fontsource 随站点构建。默认品牌的字标由 `src/pixel-wordmark.svg` 蒙版绘制，链接保留文字名称。界面使用 Phosphor Icons 和基于 `src/pixels.ts` 的像素图标。
+
+首页天空与对话区共用同一行网格，上沿延伸到导航背后。`src/sky.css` 用 `src/sky/` 中的像素 SVG 绘制昼夜天空。首屏移出视口后暂停动画，开启系统的减少动态效果后使用静态画面。
+
+首页按主题加载 `src/lake.webp` 或 `src/lake-night.webp`。两幅 2172 × 400 的湖景共用相同的岸线，左岸风机的塔底位于图中 (204, 196) 处的树丛里。`index.html` 中的风机 SVG 以 (46, 46) 为轮毂中心。`src/lake.css` 控制叶片匀速旋转，点击后 `src/lake.ts` 在当前角度上叠加转动，沿用湖面的动画循环。
+
+湖景宽度超过 1440 像素时，中央画面保持 1440 像素宽，两侧按主题加载 `src/lake-banks.webp` 或 `src/lake-banks-night.webp`。每张图的左端接右岸，右端接左岸，边缘与中央画面重叠 24 像素。更换图片时要保留透明过渡和水线的位置。
+
+首页的「小镇任务」由 `src/task-demo.ts` 和 `src/chat.css` 控制。首次进入时对话区处于 `inert` 状态。帆船与对话入口共用一个定位容器，点击省略号气泡展开对话，点击船身加速。访客每次点击「发送」只发出一条请求，Agent 回复结束后才出现下一条。七轮请求依次查询待办、查找需求、联动风车与帆船、搭建展馆、点亮两岸、处理 Bug、验收任务。气泡按调用顺序显示本轮查询命令，支持复制和查看参数，命令前缀跟随安装方式与品牌。「重新体验」会取消尚未执行的步骤。所有查询、修复和验收都在页面内模拟。
+
+首次发送小镇请求时，`src/lake.css` 才加载宣传片中开工前的草地、山坡和建成后的展馆图层。三张局部图与原湖景使用相同的坐标。`src/shore.ts` 按对话进度显示建筑并启用对应的景物按钮。剧情的昼夜变化只影响首屏，保留网站原有主题设置。
+
+`src/lake.css` 在帆杆处分开翻转 `src/sailboat.webp` 的帆和船身，让旗帜与船头同向，品牌标志保持正向。船尾用 `src/sailor.svg` 替换后帆，人物敲键盘和验收时的屏幕光由内联 SVG 绘制。`src/lake.ts` 同步翻转水中倒影。风从左岸移向船帆，到达后帆船向右加速。水面波纹和船尾波纹独立触发，只重绘湖面底部的 32 行像素。宽屏下画布从中央的 1086 像素向两侧等量扩展。湖景移出视口或标签页隐藏时暂停运动。
+
+`src/lake-effects.ts` 沿用湖面的动画循环。展馆施工和烟花共用一张按需创建的 1086 × 200 画布，湖景可见面积达到 70% 时播放，结束后释放。施工区域来自 `#east-halls` 的三条 SVG 路径，顺序与施工时间表对应。
+
+`src/shore.ts` 等待湖岸素材就绪后，用同一时间轴控制天空、湖岸、日月和窗灯。中途切换时反向播放。`data-shore` 标记目标景色，`data-sky` 在过渡中段切换首屏文字和导航的配色。两幅湖景共用 `.panorama` 的上边缘遮罩，天空在其下延伸 4 像素，避免不同缩放比例下露出底图。太阳的遮罩在 `src/sky.css` 中，轮廓与远山对齐。
+
+`src/shore.ts` 以原图坐标定位住宅，首次进入夜景或预览两岸灯光时，从夜景图中提取三处窗灯和倒影，生成局部遮罩。日间点住宅触发飞鸟，夜间切换对应的遮罩。灯光预览复用遮罩，保留各户开关状态。双塔外环沿 `index.html` 中的 `tower-orbit` 路径反光，`orbit-visible` 遮挡塔身背后的部分。更换湖景素材时需同步校准这些坐标，并检查日夜交界处的天空颜色。
 
 Agent 客户端 LOGO 使用 [lobe-icons](https://github.com/lobehub/lobe-icons) 的单色 SVG，按需保存在 `public/brand/agents/`。`src/agent-guides.ts` 的 `icon` 指定文件名，指南渲染器在构建时内联到选择项和标题中，以继承浅深主题颜色；页面不需要额外下载图标库或访问 CDN。版本、来源和 MIT 许可证见 `public/licenses/`。
 
@@ -81,9 +104,9 @@ Manrope 与 JetBrains Mono 使用 SIL Open Font License 1.1，Phosphor Icons 使
 
 ## 维护
 
-- 首页结构和演示内容在 `index.html`，Agent 指南数据在 `src/agent-guides.ts`，交互在 `src/main.ts`；视觉方向见 [`DESIGN.md`](./DESIGN.md)，样式和语义 tokens 统一维护在 `src/styles.css`。
+- 首页结构和演示内容在 `index.html`，Agent 指南数据在 `src/agent-guides.ts`，交互在 `src/main.ts`。视觉方向见 [`DESIGN.md`](./DESIGN.md)。`src/base.css` 定义与 CLI 登录和 MCP 接入页共用的变量和控件，网站专用样式在 `src/styles.css`。
 - 修改接入方法时，核对指南 `docs` 中对应客户端的官方文档，以及项目 [`skill install / export`](../src/commands/add-skill.ts)、[`add-mcp`](../src/commands/add-mcp.ts) 命令的实际行为。注意个人与项目目录、客户端配置格式和重启或刷新步骤的差异；保留可追溯的官方来源链接，不将静态构建通过等同于客户端接入已实测。
 - 模块数和操作数由命令参考自动生成。更新示例时用实际 CLI 验证，保留演示数据标识，不引入真实账号或项目数据。
 - 更新字体、图标依赖后，同步 `bun.lock`、对应许可证及第三方资源清单中的版本信息。
 - 修改后运行 `bun run build`，确认 `dist/index.html` 包含全部 Agent 指南且不再包含占位符。用 `bun run preview` 检查桌面和移动布局、浅深主题、键盘切换、导航及复制反馈；确保长客户端名称和长命令不会导致页面横向溢出。
-- 逐项检查 Agent 切换后的标题、命令、配置与官方链接，核对方向键、Home/End 和焦点状态，以及 MCP 展开与收起。复制多行 JSON 后检查换行与 JSON 可解析性；Cherry Studio 的字段文本按多行核对，示例提问及安装方式的复制文本也应与显示内容一致。
+- 逐项检查 Agent 切换后的标题、命令、配置与官方链接，核对方向键、Home/End 和焦点状态。检查各客户端支持的接入方式，确认只有一种方式时隐藏选择器。复制多行 JSON 后检查换行与 JSON 可解析性，Cherry Studio 的字段文本按多行核对，示例提问及安装方式的复制文本也应与显示内容一致。

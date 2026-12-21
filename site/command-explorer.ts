@@ -201,7 +201,12 @@ export function renderCommandExplorer(
         .replace(
           // Select the relevant module when arriving from a guide or search.
           "let scope = 'all';",
-          "let scope = /^#(?:module|action)-/.test(location.hash) ? byId.get(location.hash.slice(1))?.group || 'all' : 'all';",
+          `let scope = /^#(?:module|action)-/.test(location.hash) ? byId.get(location.hash.slice(1))?.group || 'all' : 'all';
+          if (scope !== 'all') document.addEventListener('DOMContentLoaded', () => {
+            for (const item of document.querySelectorAll('[aria-current="true"]')) {
+              item.scrollIntoView({ block: 'nearest' });
+            }
+          });`,
         );
       return `${opening}${updated}${closing}`;
     },
@@ -209,7 +214,7 @@ export function renderCommandExplorer(
 
   html = html.replace(
     /<div class="brand">[\s\S]*?<\/div>/,
-    `<div class="site-brand"><a class="wordmark" href="../index.html" aria-label="ZenTao CLI 首页"><img class="brand-light" src="../brand/pixel-tao-terminal-blue-flat.svg" alt="" width="32" height="32"><img class="brand-dark" src="../brand/pixel-tao-reverse.svg" alt="" width="32" height="32"><span>ZenTao CLI</span></a><nav class="site-links" aria-label="网站导航"><a href="./index.html">文档</a><a href="./command-reference.html">完整命令参考</a></nav></div>`,
+    `<a class="wordmark" href="../index.html" aria-label="ZenTao CLI 首页"><img class="brand-light" src="../brand/pixel-tao-terminal-blue.svg" alt="" width="36" height="36"><img class="brand-dark" src="../brand/pixel-tao-reverse.svg" alt="" width="36" height="36"><span>ZenTao CLI</span></a><nav class="site-links" aria-label="网站导航"><a href="./index.html">文档</a><a href="./command-reference.html"><span>完整</span>命令参考</a></nav>`,
   );
   // Keep the reference reader's layout and behavior, with the site as token owner.
   html = html.replace(/<style>([\s\S]*?)<\/style>/, (_match, css: string) => {
@@ -222,7 +227,7 @@ export function renderCommandExplorer(
   html = html.replace("<body ", '<body class="explorer-page" ');
   html = html.replace(
     "</title>",
-    `</title><link rel="icon" type="image/png" href="../brand/favicon.png"><meta name="theme-color" content="#fafbfc"><script>
+    `</title><link rel="icon" type="image/png" href="../brand/favicon.png"><meta name="theme-color" content="#ffffff"><script>
       try {
         const saved = localStorage.getItem("zentao-site-theme");
         document.documentElement.dataset.theme = saved === "light" || saved === "dark"

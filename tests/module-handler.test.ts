@@ -3,7 +3,7 @@ import { kebabCase } from '../src/modules/contract.js';
 import { describe, expect, test } from 'bun:test';
 import type { ZentaoClient } from '../src/api/index';
 import { handleModuleCommand } from '../src/commands/module-handler';
-import { getAllModules, getModule } from '../src/modules/helper.js';
+import { getAllModules, getModule, getModuleActionParams } from '../src/modules/helper.js';
 import type { ModuleActionName, ModuleActionOptions } from '../src/types';
 import { mockProfile, runCliWithoutAuth } from './helpers';
 
@@ -31,6 +31,21 @@ function stubIsTTY(stream: { isTTY?: boolean }, value: boolean): () => void {
 }
 
 describe('expanded SDK actions', () => {
+    test('global options avoid business field names except the standard --version flag', () => {
+        const globals = new Set(createProgram().options.map(option => option.long));
+        globals.delete('--version');
+        const conflicts: string[] = [];
+        for (const mod of getAllModules()) {
+            for (const action of mod.actions) {
+                for (const param of getModuleActionParams(mod.name, action.name)) {
+                    const flag = `--${kebabCase(param.name)}`;
+                    if (globals.has(flag)) conflicts.push(`${mod.name} ${action.name} ${flag}`);
+                }
+            }
+        }
+        expect(conflicts).toEqual([]);
+    });
+
     test('shows every registered action and its version requirement exactly once in detailed help', async () => {
         const program = createProgram();
         for (const mod of getAllModules()) {

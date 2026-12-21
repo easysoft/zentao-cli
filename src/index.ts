@@ -6,12 +6,11 @@ import { createProgram, createRootCommand } from './cli.js';
 import { registerAllCommands } from './commands/index.js';
 import { checkHelpTarget } from './commands/help.js';
 import { completionOptions } from './commands/autocomplete.js';
-import { findLocalSite } from './config/link-site.js';
-import { createClient } from './api/index.js';
+import { discoveryVersion } from './commands/discovery.js';
 import type { GlobalOptions } from './types/index.js';
 import { ZentaoError, fileRecoveryDetails, formatError, mapSdkError } from './errors.js';
 import { setConfigPath } from './config/store.js';
-import { startCommandLifecycle, commandAbortReason, commandSignal } from './utils/lifecycle.js';
+import { startCommandLifecycle, commandAbortReason } from './utils/lifecycle.js';
 
 const argv = process.argv.slice(2);
 function argumentValue(name: string): string | undefined {
@@ -41,30 +40,6 @@ function showsModuleHelp(module: string | undefined, action: string | undefined,
     return (command?.parseOptions(remaining).unknown ?? remaining).some(isHelp);
 }
 
-async function discoveryVersion(options: GlobalOptions) {
-    let site: ReturnType<typeof findLocalSite>;
-    try { site = findLocalSite(options.profile); }
-    catch (error) {
-        // Keep help usable for repairing a malformed default configuration.
-        if (!options.profile && error instanceof ZentaoError && error.code === '1005') return undefined;
-        throw error;
-    }
-    if (!site) return undefined;
-    const cached = site.serverConfig?.version;
-    const age = Date.now() - Date.parse(site.loginTime ?? '');
-    // Login records an anonymously verified config. Match the SDK's 24-hour freshness window.
-    if (cached && age >= 0 && age <= 24 * 60 * 60 * 1000) return cached;
-    const client = createClient(site.server, undefined, {
-        timeout: options.timeout ?? site.timeout, insecure: options.insecure ?? site.insecure, actionAssistant: '',
-    });
-    try { return (await client.getZentaoConfig({ signal: commandSignal() })).version; }
-    catch (error) {
-        const mapped = mapSdkError(error);
-        if (cached && !commandSignal()?.aborted && mapped instanceof ZentaoError && ['1002', '5001', '5002'].includes(mapped.code)) return cached;
-        throw mapped;
-    }
-}
-
 const program = createRootCommand();
 let cleanup: (() => void) | undefined;
 program.hook('preAction', (_root, command) => {
@@ -88,7 +63,7 @@ try {
     let version: string | undefined;
     if (listing && options.format !== 'raw') {
         cleanup = startCommandLifecycle(siteOptions);
-        version = await discoveryVersion(siteOptions);
+        version = await discoveryVersion(siteOptions, completing);
         if (version && !completing) {
             const [module, operation] = name === 'help' ? operands.slice(1) : operands;
             checkHelpTarget(module, operation, version);

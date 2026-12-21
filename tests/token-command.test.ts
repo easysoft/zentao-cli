@@ -210,7 +210,7 @@ describe('token command', () => {
         expect(timeout.exitCode).toBe(1);
         expect(timeout.stdout).toBe('');
         expect(JSON.parse(timeout.stderr).error.code).toBe('5001');
-        const deadline = await run([...credentials(), '--deadline', '20', '--format=json']);
+        const deadline = await run([...credentials(), '--command-timeout', '20', '--format=json']);
         expect(deadline.exitCode).toBe(1);
         expect(deadline.stdout).toBe('');
         expect(JSON.parse(deadline.stderr).error.code).toBe('5001');

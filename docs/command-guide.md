@@ -26,7 +26,7 @@ zentao help bug create --format=json
 - 请求体使用 `--data '{"title":"示例"}'`、`--data @body.json` 或显式 `--data @-`。没有 `@-` 就不读取 stdin；POST 查询也遵守同一规则。
 - 写入富文本时，`--markdown` 将本次提供的 HTML 字段从 Markdown 转为 HTML，`--markdown spec,verify` 只转换指定字段。可选字段见动作帮助或 JSON 帮助中的 `markdownFields`。
 - 本地图片用 `<img src="file:./截图.png" alt="复现截图">` 或 Markdown 内联图片指定位置。`file:./` 和 `file:../` 相对执行目录，`file:~/` 相对用户主目录。保存时自动上传并按对象关联，缺图位置显示说明，JSON 告警见 `meta.fileWarnings`。
-- 与全局或输出选项重名的业务字段加 `data-` 前缀，例如 `task update 123 --data-deadline 2026-10-30` 和工作流的 `--data-fields`；JSON 字段名保持原样。
+- 与全局或输出选项重名的业务字段加 `data-` 前缀，例如基线的 `--data-version` 和工作流的 `--data-fields`。JSON 字段名保持原样。
 - 未知字段、非法值、重复来源冲突和多个范围会在认证之前失败。省略、空字符串与 null 不混同；null 仅在 schema 允许时有效。
 - `--ids 123,124` 仅用于支持批量的对象操作，与单个目标互斥，先校验全部 ID 再去重。创建多条记录请显式逐条调用 create，不将对象 ID 当成批量创建输入。
 - 删除需要确认；非交互调用必须 `--yes`。批量部分失败会保留逐项结果并返回非零退出码；`--batch-fail-fast` 跳过后续项，不回滚。
@@ -83,7 +83,7 @@ zentao mcp serve --transport http --url https://zentao.example.com
 
 stdout 用于结果和批量报告；stderr 用于进度、诊断和无法产生结果的错误。JSON 模式的参数错误也是 `{ok:false,error}`。退出码：0 成功、1 执行失败、2 用法错误、130 取消。
 
-`--no-input` 禁止浏览器和所有提示；`--yes` 只确认明确操作；`--quiet` 压制进度，保留结果和错误。`--color auto|always|never` 独立控制终端颜色。`--timeout` 限制单个请求，`--deadline` 限制整次命令，包括登录、预取与执行。
+`--no-input` 禁止浏览器和所有提示；`--yes` 只确认明确操作；`--quiet` 压制进度，保留结果和错误。`--color auto|always|never` 独立控制终端颜色。`--timeout` 限制单次 HTTP 请求，`--command-timeout` 限制整条命令，包括登录、预取与执行，单位均为毫秒。
 
 `login` / `logout` 保留根级入口，`login` 默认选中账号。`token` 保留纯文本和 JSON/raw 输出，`mcp` 直接启动服务，`mcp-server` 保留 HTTP 快捷入口；`mcp serve` / `mcp install` 同样可用。
 

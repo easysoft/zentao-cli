@@ -3,10 +3,10 @@ import { ZentaoError } from '../errors.js';
 import { Command, Option } from 'commander';
 import { getAllModules, getModuleActionParams } from '../modules/helper.js';
 import { getScopeAliasTarget } from '../modules/params.js';
-import { actionContract, kebabCase } from '../modules/contract.js';
-import { parseCliValue, prepareCliParams } from '../modules/cli-input.js';
+import { kebabCase } from '../modules/contract.js';
+import { cliActionContract, parseCliValue, prepareCliParams } from '../modules/cli-input.js';
 import { ensureAuth, resolveAuthSource } from '../auth/flow.js';
-import { fileIdAtSite, supportsFileUrl } from '../modules/file-url.js';
+import { fileTargetAtSite, supportsFileUrl } from '../modules/file-url.js';
 import { getProfileConfig } from '../config/store.js';
 import { downloadFile } from './file-download.js';
 import { handleModuleCommand, showModuleProps } from './module-handler.js';
@@ -29,13 +29,14 @@ export function registerModuleCommands(program: Command, version?: string): void
         });
         for (const action of mod.actions) {
             const definitions = getModuleActionParams(mod.name, action.name);
-            const contract = actionContract(mod, action, definitions);
+            const contract = cliActionContract(mod, action, definitions);
             const fileRead = name === 'file' && action.name === 'read';
             const acceptsFileUrl = supportsFileUrl(name, action.name);
             const cmd = resource.command(kebabCase(action.name))
                 .description(`${action.display ?? action.name}（最低版本：${action.minVersion.join(' / ')}）`);
             if (contract.target) cmd.argument('[target]', acceptsFileUrl
-                ? '单个附件标识或当前站点的附件 URL，--file-id 可单独指定标识'
+                ? fileRead ? '附件数字 ID 或当前站点的附件 URL，支持文档中的 file-ajaxQuery 图片链接'
+                    : '单个附件标识或当前站点的附件 URL，--file-id 可单独指定标识'
                 : `单个 ${contract.target}；也可使用命名参数`);
             const mappings: Array<{ name: string; attribute: string }> = [];
             const pagination = contract.pagination;
@@ -94,15 +95,16 @@ export function registerModuleCommands(program: Command, version?: string): void
                 const options: ModuleActionOptions = { ...parsed, pick: parsed.fields, recPerPage: parsed.pageSize };
                 const values = Object.fromEntries(mappings.map(item => [item.name, parsed[item.attribute]]));
                 let source: ReturnType<typeof resolveAuthSource> | undefined;
-                const params = await prepareCliParams(mod, action, contract.target ? args[0] as string | undefined : undefined, options, values, url => {
+                const target = contract.target ? args[0] as string | undefined : undefined;
+                const params = await prepareCliParams(mod, action, target, options, values, url => {
                     source = resolveAuthSource(options.profile);
-                    fileIdAtSite(url, source.server);
+                    fileTargetAtSite(url, source.server);
                 });
                 const { client, profile } = await ensureAuth(options, source);
                 if (fileRead && options.output !== undefined) {
                     const format = options.format ?? getProfileConfig(profile).defaultOutputFormat;
                     if (format === 'raw') throw new ZentaoError('E2009', { option: 'output', reason: '写入文件时请使用 table、markdown 或 json 输出下载结果' });
-                    const result = await downloadFile(client, action, String(params.fileID), options.output, options);
+                    const result = await downloadFile(client, action, params.fileID, options.output, options, target);
                     emitResult(result, { format });
                     return;
                 }

@@ -374,12 +374,17 @@
         <div class="section-head"><span class="step-no">1</span><h2 id="a-install-title">安装并试运行</h2><label class="done-toggle"><input type="checkbox" class="step-check" value="1">已完成</label></div>
         <p class="section-intro">部署前确认：</p>
         <dl class="def-list">
-          <div><dt>运行环境</dt><dd>服务器能访问禅道站点，安装了 Node.js 18.14.1 或更新版本，也可以使用 Bun。</dd></div>
+          <div><dt>服务器网络</dt><dd>服务器能访问禅道站点。</dd></div>
           <div><dt>用户网络</dt><dd>用户的 Agent 能访问服务对外的 HTTPS 地址。部署在内网时，运行在厂商云端的 Agent 无法访问。</dd></div>
           <div><dt>禅道证书</dt><dd>禅道使用自签名或内部 CA 证书时，服务连接禅道会报 <code>E5002</code>。用环境变量 <code>NODE_EXTRA_CA_CERTS</code> 指定 CA 证书文件；临时方案是加全局选项 <code>--insecure</code>。</dd></div>
         </dl>
-        <div class="code"><div class="code-head"><span>bash</span></div><pre><code>npm install -g zentao-cli
-zentao mcp-server <span class="v" data-var="site">https://zentao.example.com</span></code></pre></div>
+        <!-- standalone:start -->
+        <p><strong>离线安装</strong>　在联网电脑上<a href="https://zentao-cli.catou.se/?deploy=standalone#deploy">下载离线版</a>，选择与服务器匹配的系统和架构。Linux 需要 glibc。把压缩包拷贝到服务器解压，将 <code>zentao</code>（Windows 为 <code>zentao.exe</code>）所在目录加入服务账号的 <code>PATH</code>。无需安装 Node.js、Bun 或 npm。</p>
+        <!-- standalone:end -->
+        <p><strong>在线安装</strong>　使用 npm（需要 Node.js 18.14.1 或更高版本）或运行 <code>bun install -g zentao-cli</code>。</p>
+        <div class="code"><div class="code-head"><span>bash</span></div><pre><code>npm install -g zentao-cli</code></pre></div>
+        <p>安装后，在服务器上启动服务。</p>
+        <div class="code"><div class="code-head"><span>bash</span></div><pre><code>zentao mcp-server <span class="v" data-var="site">https://zentao.example.com</span></code></pre></div>
         <p>服务默认在前台监听 <code>127.0.0.1:9090</code>。服务器上不需要执行 <code>zentao login</code>，也不需要管理员账号或共享 Token。另开一个终端检查进程：</p>
         <div class="code"><div class="code-head"><span>bash</span></div><pre><code>curl http://127.0.0.1:9090/healthz   <span class="c"># {"status":"ok"}</span></code></pre></div>
         <p class="muted small">这个检查不连接禅道，也不验证 Token。</p>
@@ -411,7 +416,7 @@ zentao mcp-server <span class="v" data-var="site">https://zentao.example.com</sp
         <div class="section-head"><span class="step-no">2</span><h2 id="a-systemd-title">配置常驻运行</h2><label class="done-toggle"><input type="checkbox" class="step-check" value="2">已完成</label></div>
         <p class="section-intro">以 Linux systemd 为例。先结束前台进程，创建服务账号，并用 <code>command -v zentao</code> 确认可执行文件路径：</p>
         <div class="code"><div class="code-head"><span>bash</span></div><pre><code>sudo useradd --system --no-create-home --shell /usr/sbin/nologin zentao-mcp</code></pre></div>
-        <p><code>ExecStart</code> 中的路径改为实际路径，启动参数按第 1 步追加。<code>PATH</code> 需要包含 Node.js 所在目录；装在个人目录（如 nvm）的 Node.js 服务账号通常无法访问，应改为系统级安装。</p>
+        <p>将 <code>ExecStart</code> 中的路径改为服务账号可执行的实际路径，启动参数按第 1 步追加。使用 npm 安装时，确保服务账号的 <code>PATH</code> 包含 Node.js 所在目录。</p>
         <div class="code"><div class="code-head"><span>ini · /etc/systemd/system/zentao-mcp.service</span></div><pre><code>[Unit]
 Description=ZenTao MCP Server
 Wants=network-online.target
@@ -550,8 +555,13 @@ MCP 地址：<span class="v" data-var="mcp">https://mcp.example.com/mcp</span>
 
       <section class="doc-section" id="a-maintain" data-step="5" aria-labelledby="a-maintain-title">
         <div class="section-head"><span class="step-no">5</span><h2 id="a-maintain-title">升级与维护</h2><label class="done-toggle"><input type="checkbox" class="step-check" value="5">已完成</label></div>
-        <div class="code"><div class="code-head"><span>bash</span></div><pre><code>npm install -g zentao-cli@&lt;版本号&gt;
-sudo systemctl restart zentao-mcp
+        <!-- standalone:start -->
+        <p>离线版请先停止服务，用<a href="https://zentao-cli.catou.se/?deploy=standalone#deploy">新版离线包</a>中的可执行文件替换旧文件，保留执行权限。</p>
+        <!-- standalone:end -->
+        <p>使用 npm 安装的服务可用以下命令升级。</p>
+        <div class="code"><div class="code-head"><span>bash</span></div><pre><code>npm install -g zentao-cli@&lt;版本号&gt;</code></pre></div>
+        <p>升级后重启服务并检查状态。</p>
+        <div class="code"><div class="code-head"><span>bash</span></div><pre><code>sudo systemctl restart zentao-mcp
 curl http://127.0.0.1:9090/healthz</code></pre></div>
         <p>升级或修改参数后，重复<a href="#a-verify">第 4 步</a>的只读调用。重启时，未完成的请求最多等待 5 秒后取消，已发出的写入可能已经生效；用户需要刷新已打开的接入页面。用户的 Token 失效由用户自行更新，管理员无需操作。</p>
       </section>

@@ -163,3 +163,30 @@ test('MCP binds a qualified URL to the client selected after a profile switch', 
         upstream.stop(true);
     }
 });
+
+test('MCP file/read accepts document image URLs only through the site-checked url field', async () => {
+    const paths: string[] = [];
+    const gid = 'doc-image=';
+    const key = btoa('g-' + gid);
+    const mcp = await createMcpTestClient(req => {
+        const url = new URL(req.url);
+        if (url.searchParams.has('mode')) return Response.json({ version: '23.0' });
+        paths.push(url.pathname);
+        if (url.pathname.endsWith('/read')) return new Response(Uint8Array.of(0, 255));
+        return Response.json({ file: { id: 8, gid, objectType: 'doc', objectID: 12 } });
+    }, ['--modules', 'file', '--read-only']);
+    try {
+        const read = (input: object) => mcp.client.callTool({ name: 'zentao_file', arguments: { action: 'read', ...input } });
+        const path = `file-ajaxQuery-${key}-doc-12--editor.html`;
+        for (const input of [
+            { url: 'https://other.example/' + path }, { url: 'file:8' }, { url: '8' },
+            { url: '/file-read-8.png?fileID=9' }, { url: '/?m=file&f=read&fileID=8&fileID=9' },
+            { params: { fileID: { docID: 12, gid } } }, { params: { fileID: { type: 'documentImage', docID: 12, gid } } },
+        ]) {
+            expect((await read(input)).structuredContent).toMatchObject({ error: { code: 'E2009' } });
+        }
+        expect(paths).toEqual([]);
+        expect(toolData(await read({ url: mcp.siteUrl + path }))).toEqual({ encoding: 'base64', content: 'AP8=' });
+        expect(paths).toEqual(['/api.php/v2/files/' + key, '/api.php/v2/files/8/read']);
+    } finally { await mcp.close(); }
+});

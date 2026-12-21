@@ -23,6 +23,8 @@ try {
         env.CLI_BRAND_FILE = resolve(brandFile);
         env.CLI_DOCUMENT_ROOT = join(inputs, 'documents');
         env.CLI_PUBLIC_DIR = join(inputs, 'public');
+        // Vite stores build locks in its cache, so parallel brand builds need separate caches.
+        env.CLI_VITE_CACHE_DIR = join(inputs, '.vite');
     }
     process.exitCode = Bun.spawnSync([process.execPath, 'run', 'build', '--outDir', destination], {
         cwd: join(project, 'site'), env, stdout: 'inherit', stderr: 'inherit',

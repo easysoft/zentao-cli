@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#fafbfc" />
+    <meta name="theme-color" content="#dff4fc" />
     <meta
       name="description"
       content="用 ZenTao CLI 在 Claude Code、Codex、Cursor 或 WorkBuddy 中查任务、读需求、跟进 Bug。查看 13 个客户端的接入指南，查找禅道命令与参数。"
@@ -35,15 +35,18 @@
       }
     </script>
     <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="stylesheet" href="/src/chat.css" />
+    <link rel="stylesheet" href="/src/sky.css" />
+    <link rel="stylesheet" href="/src/lake.css" />
   </head>
   <body id="top" class="home">
     <a class="skip-link" href="#main">跳到主要内容</a>
-    <header class="header">
+    <header class="header over-hero at-top">
       <div class="container header-inner">
         <a class="wordmark" href="#top" aria-label="ZenTao CLI 首页">
           <img
             class="brand-light"
-            src="%BASE_URL%brand/pixel-tao-terminal-blue-flat.svg"
+            src="%BASE_URL%brand/pixel-tao-terminal-blue.svg"
             alt=""
             width="36"
             height="36"
@@ -59,6 +62,7 @@
         </a>
         <nav id="navigation" class="navigation" aria-label="主导航">
           <a href="#agents">接入指南</a>
+          <a href="#deploy">部署 MCP</a>
           <a href="%BASE_URL%docs/index.html">文档</a>
           <a href="%BASE_URL%docs/command-explorer.html">命令查询</a>
         </nav>
@@ -91,13 +95,24 @@
     </header>
     <main id="main">
       <section class="hero" aria-labelledby="hero-title">
+        <div class="sky" aria-hidden="true">
+          <div class="night-sky"></div>
+          <div class="stars"><i></i><i></i><i></i><i></i></div>
+          <div class="sky-top">
+            <span class="moon"></span>
+            <span class="cloud cloud-west"></span>
+            <span class="cloud cloud-east"></span>
+            <span class="cloud wisp"></span>
+            <span class="airplane"></span>
+          </div>
+          <span class="cloud cloud-low"></span>
+          <div class="flock"><i></i><i></i><i></i></div>
+        </div>
         <div class="hero-content container">
           <div class="hero-copy">
             <h1 id="hero-title">
-              在 Agent 里<br />直接查禅道<span
-                class="cursor"
-                aria-hidden="true"
-              ></span>
+              在 Agent 里<br />直接查<em>禅道</em
+              ><span class="cursor" aria-hidden="true"></span>
             </h1>
             <p>
               在 Claude Code、Codex 或 Cursor 里<br />查任务、读需求、跟进 Bug。
@@ -111,142 +126,79 @@
               >
             </div>
           </div>
-          <div
-            class="hero-demo terminal"
-            role="group"
-            aria-label="Agent 查询示例"
-          >
-            <div class="terminal-bar">
-              <div class="terminal-tabs" role="tablist" aria-label="查询场景">
-                <button
-                  id="tab-task"
-                  role="tab"
-                  aria-selected="true"
-                  aria-controls="panel-task"
-                  data-demo="task"
-                >
-                  <span data-icon="list-bullets"></span>我的任务
-                </button>
-                <button
-                  id="tab-bug"
-                  role="tab"
-                  aria-selected="false"
-                  aria-controls="panel-bug"
-                  tabindex="-1"
-                  data-demo="bug"
-                >
-                  <span data-icon="bug"></span>处理 Bug
-                </button>
-                <button
-                  id="tab-story"
-                  role="tab"
-                  aria-selected="false"
-                  aria-controls="panel-story"
-                  tabindex="-1"
-                  data-demo="story"
-                >
-                  <span data-icon="file-text"></span>查找需求
-                </button>
+          <div class="hero-demo" id="panel-task" role="group" aria-label="小镇任务" inert>
+            <div class="exchange">
+              <div class="question" hidden>
+                <p></p>
+                <img src="/src/chat-user.svg" alt="你" width="40" height="40" />
               </div>
-              <span class="demo-label">示例数据</span>
-            </div>
-            <div
-              id="panel-task"
-              class="demo-panel"
-              role="tabpanel"
-              aria-labelledby="tab-task"
-              tabindex="0"
-            >
-              <h2>
-                <span data-icon="caret-right"></span>我在禅道中有哪些任务？
-              </h2>
-              <p>你有 3 个任务，1 个进行中，2 个未开始。</p>
-              <ul class="demo-results">
-                <li>
-                  <code>#108</code>实现登录功能<span class="progress"
-                    ><span data-icon="circle-half"></span>进行中</span
-                  >
-                </li>
-                <li>
-                  <code>#109</code>补充接口测试<span
-                    ><span data-icon="circle"></span>未开始</span
-                  >
-                </li>
-                <li>
-                  <code>#112</code>更新使用文档<span
-                    ><span data-icon="circle"></span>未开始</span
-                  >
-                </li>
-              </ul>
-              <div class="demo-tools">
-                <details>
-                  <summary>
-                    <span data-icon="caret-right"></span>查看调用命令
-                  </summary>
-                  <div class="command-line">
-                    <code id="demo-task" data-cli-command
-                      >zentao my tasks --fields=id,name,status</code
-                    >
+              <div class="answer">
+                <div class="agent-source" role="status">
+                  <img src="/src/chat-robot.svg" width="30" height="27" alt="" />
+                  <span>禅道 Agent</span>
+                </div>
+                <div class="chat-commands" aria-label="本轮调用命令" role="group" hidden>
+                  <div class="command-line" hidden>
+                    <code id="demo-task" data-cli-command>zentao my tasks <span>--fields=id,name,status</span></code>
+                    <a
+                      class="inline-link"
+                      aria-label="查看任务列表参数"
+                      href="%BASE_URL%docs/command-explorer.html#action-my-tasks"
+                      >参数<span data-icon="arrow-up-right"></span
+                    ></a>
                     <button
+                      type="button"
                       class="icon-button"
                       data-copy-target="demo-task"
-                      aria-label="复制任务查询命令"
+                      aria-label="复制任务列表命令"
                     >
                       <span data-icon="copy"></span>
                     </button>
                   </div>
-                  <a
-                    class="inline-link"
-                    href="%BASE_URL%docs/command-explorer.html#action-my-tasks"
-                    >查看参数 <span data-icon="arrow-up-right"></span
-                  ></a>
-                </details>
-                <button
-                  data-copy-target="prompt-task"
-                  data-copy-message="提问已复制"
-                >
-                  <span data-icon="copy"></span>复制提问
-                </button>
-                <span id="prompt-task" hidden
-                  >列出我在禅道中的任务，显示编号、名称和状态，并按状态分组。</span
-                >
-              </div>
-            </div>
-            <div
-              id="panel-bug"
-              class="demo-panel"
-              role="tabpanel"
-              aria-labelledby="tab-bug"
-              tabindex="0"
-              hidden
-            >
-              <h2>
-                <span data-icon="caret-right"></span>产品 1 有哪些未解决的 Bug？
-              </h2>
-              <p>2 个未解决的 Bug，涉及登录和搜索。</p>
-              <ul class="demo-results">
-                <li>
-                  <code>#329</code>登录后页面未跳转<span class="progress"
-                    ><span data-icon="circle-dashed"></span>激活</span
-                  >
-                </li>
-                <li>
-                  <code>#335</code>搜索条件未保留<span class="progress"
-                    ><span data-icon="circle-dashed"></span>激活</span
-                  >
-                </li>
-              </ul>
-              <div class="demo-tools">
-                <details>
-                  <summary>
-                    <span data-icon="caret-right"></span>查看调用命令
-                  </summary>
-                  <div class="command-line">
-                    <code id="demo-bug" data-cli-command
-                      >zentao bug list --product=1 --all --filter
-                      'status=active' --fields=id,title,status</code
-                    >
+                  <div class="command-line" hidden>
+                    <code id="demo-task-get" data-cli-command>zentao <span>task get <span id="demo-task-id">108</span></span></code>
+                    <a
+                      class="inline-link"
+                      aria-label="查看任务详情参数"
+                      href="%BASE_URL%docs/command-explorer.html#action-task-get"
+                      >参数<span data-icon="arrow-up-right"></span
+                    ></a>
                     <button
+                      type="button"
+                      class="icon-button"
+                      data-copy-target="demo-task-get"
+                      aria-label="复制任务详情命令"
+                    >
+                      <span data-icon="copy"></span>
+                    </button>
+                  </div>
+                  <div class="command-line" hidden>
+                    <code id="demo-story-get" data-cli-command>zentao <span>story get 86</span></code>
+                    <a
+                      class="inline-link"
+                      aria-label="查看关联需求参数"
+                      href="%BASE_URL%docs/command-explorer.html#action-story-get"
+                      >参数<span data-icon="arrow-up-right"></span
+                    ></a>
+                    <button
+                      type="button"
+                      class="icon-button"
+                      data-copy-target="demo-story-get"
+                      aria-label="复制关联需求命令"
+                    >
+                      <span data-icon="copy"></span>
+                    </button>
+                  </div>
+                  <div class="command-line" hidden>
+                    <code id="demo-bug" data-cli-command>zentao bug list <span>--product=1 --all</span> <span>--filter 'status=active'</span> <span>--fields=id,title,status</span></code>
+                    <a
+                      class="inline-link"
+                      aria-label="查看 Bug 查询参数"
+                      href="%BASE_URL%docs/command-explorer.html#action-bug-list"
+                      >参数<span data-icon="arrow-up-right"></span
+                    ></a>
+                    <button
+                      type="button"
                       class="icon-button"
                       data-copy-target="demo-bug"
                       aria-label="复制 Bug 查询命令"
@@ -254,60 +206,16 @@
                       <span data-icon="copy"></span>
                     </button>
                   </div>
-                  <a
-                    class="inline-link"
-                    href="%BASE_URL%docs/command-explorer.html#action-bug-list"
-                    >查看参数 <span data-icon="arrow-up-right"></span
-                  ></a>
-                </details>
-                <button
-                  data-copy-target="prompt-bug"
-                  data-copy-message="提问已复制"
-                >
-                  <span data-icon="copy"></span>复制提问
-                </button>
-                <span id="prompt-bug" hidden
-                  >先让我选一个禅道产品，再列出这个产品未解决的
-                  Bug，显示编号和标题。</span
-                >
-              </div>
-            </div>
-            <div
-              id="panel-story"
-              class="demo-panel"
-              role="tabpanel"
-              aria-labelledby="tab-story"
-              tabindex="0"
-              hidden
-            >
-              <h2>
-                <span data-icon="caret-right"></span>产品 1
-                中有哪些登录相关需求？
-              </h2>
-              <p>找到 2 条需求，已激活和草稿各 1 条。</p>
-              <ul class="demo-results">
-                <li>
-                  <code>#86</code>支持邮箱验证码登录<span class="progress"
-                    ><span data-icon="check-circle"></span>激活</span
-                  >
-                </li>
-                <li>
-                  <code>#91</code>记住上次登录方式<span
-                    ><span data-icon="circle-dashed"></span>草稿</span
-                  >
-                </li>
-              </ul>
-              <div class="demo-tools">
-                <details>
-                  <summary>
-                    <span data-icon="caret-right"></span>查看调用命令
-                  </summary>
-                  <div class="command-line">
-                    <code id="demo-story" data-cli-command
-                      >zentao story list --product=1 --all --search=登录
-                      --search-fields=title --fields=id,title,status</code
-                    >
+                  <div class="command-line" hidden>
+                    <code id="demo-story" data-cli-command>zentao story list <span>--product=1 --all</span> <span>--search=小镇</span> <span>--search-fields=title</span> <span>--fields=id,title,status</span></code>
+                    <a
+                      class="inline-link"
+                      aria-label="查看需求查询参数"
+                      href="%BASE_URL%docs/command-explorer.html#action-story-list"
+                      >参数<span data-icon="arrow-up-right"></span
+                    ></a>
                     <button
+                      type="button"
                       class="icon-button"
                       data-copy-target="demo-story"
                       aria-label="复制需求查询命令"
@@ -315,27 +223,275 @@
                       <span data-icon="copy"></span>
                     </button>
                   </div>
-                  <a
-                    class="inline-link"
-                    href="%BASE_URL%docs/command-explorer.html#action-story-list"
-                    >查看参数 <span data-icon="arrow-up-right"></span
-                  ></a>
-                </details>
-                <button
-                  data-copy-target="prompt-story"
-                  data-copy-message="提问已复制"
-                >
-                  <span data-icon="copy"></span>复制提问
-                </button>
-                <span id="prompt-story" hidden
-                  >先让我选一个禅道产品，再找出标题包含“登录”的需求，显示编号、标题和状态。</span
-                >
+                </div>
+                <div class="agent-reply" role="status" aria-atomic="true">
+                  <p>我们从哪里开始？</p>
+                  <ul id="results-task" class="demo-results" hidden>
+                    <li><code>#108</code>让风车带动帆船<span>未开始</span></li>
+                    <li><code>#109</code>搭建东岸三座展馆<span>未开始</span></li>
+                    <li><code>#112</code>补齐建筑，点亮两岸<span>未开始</span></li>
+                  </ul>
+                  <ul id="results-bug" class="demo-results" hidden>
+                    <li><code>#329</code>风停后帆船仍在加速<span>激活</span></li>
+                    <li><code>#335</code>关灯后倒影没有消失<span>激活</span></li>
+                  </ul>
+                  <ul id="results-story" class="demo-results" hidden>
+                    <li><code>#86</code>湖畔小镇<span>激活</span></li>
+                    <li><code>#91</code>小镇夜游路线<span>草稿</span></li>
+                  </ul>
+                </div>
               </div>
             </div>
+            <div class="composer">
+              <p id="request-task" aria-live="polite" aria-atomic="true">查一下禅道，湖畔小镇还差什么？</p>
+              <button type="button" aria-describedby="request-task" class="send">
+                <span>发送</span>
+                <span data-icon="send"></span>
+                <span data-icon="replay"></span>
+              </button>
+            </div>
+            <button type="button" class="restart" hidden>
+              <span data-icon="replay"></span>重新体验
+            </button>
           </div>
         </div>
-        <div class="wave-viewport" aria-hidden="true">
-          <canvas class="wave"></canvas>
+        <div class="twilight" aria-hidden="true"></div>
+        <div class="lake">
+          <div class="lake-scene">
+            <div class="panorama" aria-hidden="true">
+              <div class="town-work">
+                <i class="meadow"></i>
+                <i class="pavilions"></i>
+                <i class="hills"></i>
+              </div>
+              <div class="night-shore"></div>
+            </div>
+            <span class="sunset" aria-hidden="true"><i><span class="sun-disc"></span></i></span>
+            <button
+              type="button"
+              id="wind-turbine"
+              class="wind-turbine"
+              aria-label="让风车加速"
+              title="让风车加速，吹动帆船"
+              disabled
+            >
+              <svg
+                viewBox="0 0 92 100"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <g shape-rendering="crispEdges">
+                  <path d="M43 46h6v18h1v18h1v18h-2v-2h-6v1h-2V82h1V64h1z" />
+                  <path
+                    fill="var(--shade)"
+                    d="M44 47h4v17h1v18h1v16h-8V82h1V64h1z"
+                  />
+                  <path fill="var(--face)" d="M46 50h2v14h1v18h1v15h-4z" />
+                  <path d="M45 42h10v1h2v5h-2v1H45z" />
+                  <path fill="var(--shade)" d="M46 43h9v1h1v3H46z" />
+                  <path fill="var(--face)" d="M48 43h7v1h1v1h-8z" />
+                </g>
+                <g transform="translate(46 46)">
+                  <g class="rotor">
+                    <g id="turbine-blade">
+                      <path d="M-2 0v-8l-2-5 5-31h2v32L2-7v7z" />
+                      <path
+                        fill="var(--shade)"
+                        d="M-1-1v-7l-2-5 5-29v30L1-7v6z"
+                      />
+                      <path
+                        fill="var(--face)"
+                        d="M0-5v-7l-1-2 3-25v27L1-7v2z"
+                      />
+                    </g>
+                    <use href="#turbine-blade" transform="rotate(120)" />
+                    <use href="#turbine-blade" transform="rotate(240)" />
+                  </g>
+                  <path d="M-3-5h6v2h2v6H3v2h-6V3h-2v-6h2z" />
+                  <path
+                    fill="var(--face)"
+                    d="M-2-4h4v2h2v4H2v1h-4V2h-2v-4h2z"
+                  />
+                  <path fill="var(--shade)" d="M-2-1h3v3h-3z" />
+                </g>
+              </svg>
+            </button>
+            <button type="button" data-house="湖畔别墅" disabled></button>
+            <button type="button" data-house="山坡小屋" disabled></button>
+            <button type="button" data-house="临水平房" disabled></button>
+            <span class="roof-birds" aria-hidden="true"><i></i><i></i></span>
+            <button
+              type="button"
+              id="twin-towers"
+              class="twin-towers"
+              aria-label="点亮两岸窗灯和双塔外环"
+              disabled
+            >
+              <svg
+                viewBox="1760 32 256 268"
+                fill="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <defs>
+                  <path
+                    id="tower-orbit"
+                    pathLength="100"
+                    d="M1786 165 C1790 186 1997 116 1992 96 C1988 74 1779 134 1786 165Z"
+                  />
+                  <clipPath id="orbit-visible">
+                    <path
+                      d="M1760 32H1821L1817 151L1862 139L1864 32H1911L1909 129L1954 112L1956 32H2016V300H1760Z"
+                    />
+                  </clipPath>
+                </defs>
+                <g clip-path="url(#orbit-visible)">
+                  <use href="#tower-orbit" stroke-width="12" opacity=".65" />
+                  <use href="#tower-orbit" stroke-width="5" stroke="white" />
+                  <use
+                    href="#tower-orbit"
+                    stroke="white"
+                    stroke-width="19"
+                    stroke-dasharray="1 99"
+                    stroke-linecap="butt"
+                  />
+                </g>
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="east-halls"
+              class="east-halls"
+              aria-label="预览东岸三座展馆的搭建过程"
+              disabled
+            >
+              <svg
+                viewBox="1584 152 508 190"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  pathLength="1"
+                  d="M1590 298L1596 273 1639 259 1674 262 1701 276 1705 298 1670 305 1674 339H1627L1634 304Z"
+                />
+                <path
+                  pathLength="1"
+                  d="M1664 244L1714 226 1708 212 1724 202 1728 159 1733 202 1750 208 1741 227 1789 242 1795 283 1814 293 1861 295 1854 304H1782V329H1718V303H1704L1700 273 1677 263Z"
+                />
+                <path
+                  pathLength="1"
+                  d="M1937 266L1948 249 2005 239 2052 245 2082 256 2078 266 2060 269 2056 293H1952V271Z"
+                />
+              </svg>
+            </button>
+            <svg
+              class="lake-breeze"
+              viewBox="0 0 128 29"
+              fill="currentColor"
+              shape-rendering="crispEdges"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12 7h22V5h29V3h26v2H64v2H35v2H12z" />
+              <path d="M42 14h35v-2h34v2h12v2H77v1H42z" />
+              <path d="M3 22h38v2h20v2H40v-2H3z" />
+            </svg>
+            <button
+              type="button"
+              class="lake-water"
+              aria-label="在水面泛起涟漪"
+              disabled
+            >
+              <canvas width="1086" height="32" aria-hidden="true"></canvas>
+            </button>
+            <div class="boat-position">
+              <button
+                type="button"
+                class="chat-invite"
+                aria-label="与禅道 Agent 对话"
+                aria-controls="panel-task"
+              >
+                <svg
+                  viewBox="0 0 28 20"
+                  shape-rendering="crispEdges"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path fill="#092a42" d="M3 0h22v1h2v2h1v10h-1v2h-2v1H11v1H9v1H7v1H5v1H2v-2h1v-2H2v-1H1v-2H0V3h1V1h2z" />
+                  <path fill="#a7dff2" d="M3 1h22v1h1v1h1v10h-1v1h-1v1H10v1H8v1H6v1H4v-3H3v-1H2v-1H1V3h1V2h1z" />
+                  <path fill="#fbfeff" d="M3 1h22v1h1v1h1v8h-1v1h-1v1H9v1H7v1H6v1H4v-3H3v-1H2v-1H1V3h1V2h1z" />
+                  <rect x="6" y="6" width="3" height="3" />
+                  <rect x="12.5" y="6" width="3" height="3" />
+                  <rect x="19" y="6" width="3" height="3" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="sailboat"
+                aria-label="让小船加速"
+                title="让小船加速"
+                disabled
+              >
+                <span class="sailboat-art">
+                  <img
+                    src="/src/sailboat.webp"
+                    width="192"
+                    height="177"
+                    alt=""
+                    draggable="false"
+                  />
+                  <svg
+                    class="mainsail"
+                    viewBox="0 0 192 177"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path fill="#f5fcff" stroke="#102f48" stroke-width="5" />
+                  </svg>
+                  <img
+                    class="sailboat-emblem"
+                    src="%BASE_URL%brand/pixel-tao-terminal-blue-flat.svg"
+                    alt=""
+                    draggable="false"
+                  />
+                  <span class="sailor" aria-hidden="true">
+                    <img
+                      src="/src/sailor.svg"
+                      width="72"
+                      height="66"
+                      alt=""
+                      draggable="false"
+                    />
+                    <svg
+                      viewBox="0 0 24 22"
+                      shape-rendering="crispEdges"
+                      focusable="false"
+                    >
+                      <g class="typing">
+                        <path fill="#217192" d="M11 12h5v2h-5z" />
+                        <path fill="#75c5d4" d="M8 13h4v1H8z" />
+                      </g>
+                      <g class="screen-light">
+                        <path
+                          fill="#93f4ff"
+                          d="M1 9h6v2h1v3H7v-3H6v-1H1zm5 6h6v1H6z"
+                        />
+                        <path
+                          fill="#ffca95"
+                          d="M11 6h1v2h1V6h3v3h-1v1h-3V9h-1V8h-1V7h1zM8 13h4v1H8z"
+                        />
+                        <path
+                          fill="#66d5ee"
+                          d="M13 10h6v1h-6zm0-9h6v1h-6zm-2 2h2v1h-2zm0 9h5v1h-5z"
+                        />
+                      </g>
+                    </svg>
+                  </span>
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -346,9 +502,14 @@
       >
         <span id="start" aria-hidden="true"></span>
         <div class="section-heading">
-          <h2 id="agents-title">接入你的 Agent</h2>
-          <a class="inline-link" href="%BASE_URL%docs/mcp-user-guide.html"
-            >公司已部署 MCP 服务？直接接入
+          <h2 id="agents-title">
+            <span data-icon="plug"></span
+            ><span id="guide-label">接入你的 Agent</span>
+          </h2>
+          <a
+            class="inline-link remote-guide"
+            href="%BASE_URL%docs/mcp-user-guide.html"
+            ><span>已有 MCP 服务？直接接入</span><span>远程 MCP</span>
             <span data-icon="arrow-up-right"></span
           ></a>
         </div>
@@ -362,6 +523,25 @@
                 <select id="agent-picker" aria-label="选择客户端">
                   <!-- agent-options -->
                 </select>
+              </div>
+              <div
+                class="method-options"
+                role="group"
+                aria-label="接入方式"
+                hidden
+              >
+                <label>
+                  <input type="radio" name="method" data-method="skill" />
+                  <span>Skill</span>
+                </label>
+                <label>
+                  <input type="radio" name="method" data-method="connector" />
+                  <span>连接器</span>
+                </label>
+                <label>
+                  <input type="radio" name="method" data-method="mcp" />
+                  <span>本地 MCP</span>
+                </label>
               </div>
               <button
                 class="quiet-button"
@@ -377,93 +557,9 @@
                   <span class="step-title">安装并登录 CLI</span
                   ><span data-icon="caret-down"></span>
                 </summary>
-                <div class="install-options">
-                  <div
-                    class="install-tabs"
-                    role="tablist"
-                    aria-label="安装方式"
-                  >
-                    <button
-                      id="tab-npm"
-                      role="tab"
-                      aria-selected="true"
-                      aria-controls="panel-npm"
-                      data-install="npm"
-                    >
-                      npm
-                    </button>
-                    <button
-                      id="tab-bun"
-                      role="tab"
-                      aria-selected="false"
-                      aria-controls="panel-bun"
-                      data-install="bun"
-                      tabindex="-1"
-                    >
-                      Bun
-                    </button>
-                    <button
-                      id="tab-npx"
-                      role="tab"
-                      aria-selected="false"
-                      aria-controls="panel-npx"
-                      data-install="npx"
-                      tabindex="-1"
-                      hidden
-                    >
-                      npx 试用
-                    </button>
-                  </div>
-                  <span id="runtime">Node.js ≥ 18</span>
-                </div>
                 <div class="command-group">
-                  <div
-                    id="panel-npm"
-                    class="command-line"
-                    role="tabpanel"
-                    aria-labelledby="tab-npm"
-                  >
-                    <code id="install-npm">npm install -g zentao-cli</code>
-                    <button
-                      class="icon-button"
-                      data-copy-target="install-npm"
-                      aria-label="复制 npm 安装命令"
-                    >
-                      <span data-icon="copy"></span>
-                    </button>
-                  </div>
-                  <div
-                    id="panel-bun"
-                    class="command-line"
-                    role="tabpanel"
-                    aria-labelledby="tab-bun"
-                    hidden
-                  >
-                    <code id="install-bun">bun install -g zentao-cli</code>
-                    <button
-                      class="icon-button"
-                      data-copy-target="install-bun"
-                      aria-label="复制 Bun 安装命令"
-                    >
-                      <span data-icon="copy"></span>
-                    </button>
-                  </div>
-                  <div
-                    id="panel-npx"
-                    class="command-line"
-                    role="tabpanel"
-                    aria-labelledby="tab-npx"
-                    hidden
-                  >
-                    <code id="install-npx">npx zentao-cli --version</code>
-                    <button
-                      class="icon-button"
-                      data-copy-target="install-npx"
-                      aria-label="复制 npx 试用命令"
-                    >
-                      <span data-icon="copy"></span>
-                    </button>
-                  </div>
+                  <!-- install-options -->
+                  <!-- install-commands -->
                   <div class="command-line">
                     <code id="login-command" data-cli-command
                       >zentao login</code
@@ -490,8 +586,7 @@
                   </div>
                 </div>
                 <p class="guide-note" id="install-note">
-                  在运行 Agent
-                  的电脑上执行。按提示登录禅道，能看到产品列表即可继续。
+                  在 Agent 所在电脑运行，确认能查到产品。
                 </p>
               </details>
               <!-- agent-guides -->
@@ -522,16 +617,18 @@
                   <a href="%BASE_URL%docs/cli-usage.html"
                     >CLI 使用文档 <span data-icon="arrow-up-right"></span
                   ></a>
-                  <a href="https://github.com/easysoft/zentao-cli/releases"
-                    >下载独立可执行文件 <span data-icon="arrow-up-right"></span
+                  <!-- standalone:start -->
+                  <a href="?install=standalone#start"
+                    >下载离线版 <span data-icon="arrow-right"></span
                   ></a>
+                  <!-- standalone:end -->
                 </div>
               </section>
               <section class="step" id="try">
                 <h4 class="step-title">在新对话中提问</h4>
                 <div class="command-line prompt-line">
                   <blockquote id="guide-prompt">
-                    列出我在禅道中的任务，显示编号、名称和状态，并按状态分组。
+                    列出分配给我的未完成任务。等我选一项后，读取关联需求，整理验收条件。
                   </blockquote>
                   <button
                     class="icon-button"
@@ -556,7 +653,9 @@
       >
         <div class="container cli-layout">
           <div>
-            <h2 id="features-title">在终端里使用禅道</h2>
+            <h2 id="features-title">
+              <span data-icon="terminal"></span>在终端里使用禅道
+            </h2>
             <p>
               <!-- module-count -->
               个业务模块，<!-- action-count -->
@@ -634,7 +733,7 @@
             >
               <pre><code>| <span>id</span> | <span>name</span> |
 | <span>---</span> | <span>---</span> |
-| <span>1</span> | <span>团队知识库</span> |
+| <span>1</span> | <span>湖畔小镇</span> |
 | <span>2</span> | <span>客户服务平台</span> |
 
 <small>已显示 2 项，共 2 项，当前第 1 页，每页 20 条</small></code></pre>
@@ -648,7 +747,7 @@
               hidden
             >
               <pre><code>[
-  { "id": 1, "name": "团队知识库" },
+  { "id": 1, "name": "湖畔小镇" },
   { "id": 2, "name": "客户服务平台" }
 ]</code></pre>
               <details class="full-json">
@@ -656,7 +755,7 @@
                 <pre><code>{
   "ok": true,
   "data": [
-    { "id": 1, "name": "团队知识库" },
+    { "id": 1, "name": "湖畔小镇" },
     { "id": 2, "name": "客户服务平台" }
   ],
   "meta": {
@@ -673,20 +772,97 @@
         </div>
       </section>
       <section
+        id="deploy"
+        class="section container deploy-section"
+        aria-labelledby="deploy-title"
+      >
+        <div class="deploy-intro">
+          <h2 id="deploy-title">
+            <span data-icon="server"></span>部署 MCP Server
+          </h2>
+          <p>
+            管理员在一台能访问禅道的服务器上部署。团队成员用自己的禅道 Token
+            接入，无需在个人电脑上安装 CLI。
+          </p>
+          <a class="inline-link" href="%BASE_URL%docs/mcp-server.html"
+            >完整部署指南 <span data-icon="arrow-up-right"></span
+          ></a>
+        </div>
+        <div class="guide-steps">
+          <section class="step">
+            <h3 class="step-title">在服务器上安装 CLI</h3>
+            <div class="command-group">
+              <!-- deploy-options -->
+              <!-- deploy-commands -->
+            </div>
+          </section>
+          <section class="step">
+            <h3 class="step-title">启动服务</h3>
+            <p class="guide-path">
+              将示例地址换成你的禅道站点地址。服务器无需登录或配置共享 Token。
+            </p>
+            <div class="command-line">
+              <code id="deploy-start"
+                >zentao mcp-server https://zentao.example.com</code
+              >
+              <button
+                class="icon-button"
+                data-copy-target="deploy-start"
+                aria-label="复制 MCP 服务启动命令"
+              >
+                <span data-icon="copy"></span>
+              </button>
+            </div>
+            <p class="guide-path">
+              在服务器上另开终端，运行以下命令。返回
+              <code>{"status":"ok"}</code> 表示进程已启动。
+            </p>
+            <div class="command-line">
+              <code id="deploy-health">curl http://127.0.0.1:9090/healthz</code>
+              <button
+                class="icon-button"
+                data-copy-target="deploy-health"
+                aria-label="复制健康检查命令"
+              >
+                <span data-icon="copy"></span>
+              </button>
+            </div>
+          </section>
+          <section class="step">
+            <h3 class="step-title">让团队接入</h3>
+            <p class="guide-note">
+              配置<a href="%BASE_URL%docs/mcp-server.html#2-配置常驻运行"
+                >常驻运行</a
+              >和<a
+                href="%BASE_URL%docs/mcp-server.html#3-配置-https-反向代理"
+                >HTTPS 反向代理</a
+              >，转发 <code>/mcp</code>、<code>/start</code> 和
+              <code>/start/token</code>。<a
+                href="%BASE_URL%docs/mcp-server.html#4-验证并发布"
+                >验证通过</a
+              >后，将接入页地址（如
+              <code>https://mcp.example.com/start</code>）发给团队。
+            </p>
+            <a class="inline-link" href="%BASE_URL%docs/mcp-user-guide.html"
+              >用户接入指南 <span data-icon="arrow-up-right"></span
+            ></a>
+          </section>
+        </div>
+      </section>
+      <section
         class="section container faq-section"
         aria-labelledby="faq-title"
       >
-        <h2 id="faq-title">常见问题</h2>
+        <h2 id="faq-title"><span data-icon="question"></span>常见问题</h2>
         <div class="faq-list">
           <details>
             <summary>需要什么运行环境？<span data-icon="plus"></span></summary>
             <p>
-              npm 和 npx 需要 Node.js 18 或更高版本。也可以用 Bun<span
-                data-repository-only
-                >，或从<a href="https://github.com/easysoft/zentao-cli/releases"
-                  >发布页下载独立可执行文件</a
-                ></span
-              >。查询数据需要可访问的禅道站点和相应账号权限。
+              npm 和 npx 需要 Node.js 18 或更高版本。也可以用 Bun 安装。
+              <!-- standalone:start -->
+              <a href="?install=standalone#start">离线版</a>自带运行环境，解压即可使用。查看帮助、安装和导出内置技能可以断网操作。
+              <!-- standalone:end -->
+              查询数据需要可访问的禅道站点和相应账号权限。
             </p>
           </details>
           <details>
@@ -713,7 +889,7 @@
             <p>
               在 Agent 所在电脑运行
               <code>zentao --version</code
-              >，确认已全局安装。若桌面客户端没有读取终端的 PATH，可以将 MCP
+              >，确认能找到命令。若桌面客户端没有读取终端的 PATH，可以将 MCP
               配置中的
               <code>command</code> 改成可执行文件的绝对路径，再重启客户端。
             </p>

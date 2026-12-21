@@ -1,22 +1,588 @@
-import { expect, test } from 'bun:test';
+import { expect, jest, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import workbuddy from '../connectors/workbuddy/connector-meta.json';
 import workbuddyForm from '../connectors/workbuddy/token-schema.json';
 import { readCommandReference, renderCommandExplorer } from '../site/command-explorer.js';
 import { renderAgentGuides } from '../site/guide-renderer.js';
 import { agentGuides } from '../site/src/agent-guides.js';
-import { createDocumentSearch } from '../site/src/search.js';
+import { BoatMotion, rippleOrigin, TurbineMotion } from '../site/src/lake.js';
+import { columnProgress, LakeEffects } from '../site/src/lake-effects.js';
+import { paletteDelay, twilightDuration } from '../site/src/shore.js';
+import { createDocumentSearch, searchExcerpt } from '../site/src/search.js';
+import { Conversation, town } from '../site/src/task-demo.js';
+import { ALL_MAINSTREAM_TARGETS, archiveName, CHECKSUMS } from '../scripts/standalone-assets.js';
+import { brandDocument } from '../scripts/brand-config.js';
 
 const home = renderAgentGuides(readFileSync('site/index.html', 'utf8'));
 const reference = readFileSync('docs/command-reference.html', 'utf8');
 
-test('site headers share one theme button and keep documentation next to the setup guide', () => {
+test('sunrise and sunset keep the foreground legible when the visitor changes direction', () => {
+    expect(paletteDelay(true, 0)).toBe(paletteDelay(false, 1));
+    expect(paletteDelay(false, 0.2)).toBe(0);
+    expect(paletteDelay(true, 0.8)).toBe(0);
+    expect(paletteDelay(true, 0.25)).toBeGreaterThan(0);
+    expect(paletteDelay(true, 0.25)).toBeLessThan(paletteDelay(true, 0));
+    expect(paletteDelay(false, 0.75)).toBe(paletteDelay(true, 0.25));
+});
+
+test('both changes of daylight finish before the next town request', () => {
+    for (const cue of ['morning', 'dusk']) {
+        const turn = town.find(({ beats }) => beats.some(beat => beat.cue === cue))!;
+        const start = turn.beats.find(beat => beat.cue === cue)!.at;
+        expect(start + twilightDuration).toBeLessThanOrEqual(turn.duration);
+    }
+});
+
+test('a gust spins up, coasts and hands rotation back to the base animation without a jump', () => {
+    const wind = new TurbineMotion();
+    const step = () => {
+        const previous = wind.angle;
+        wind.advance(0.05, false);
+        return (wind.angle - previous + 360) % 360;
+    };
+    expect(step()).toBe(0);
+    wind.accelerate();
+    const turns = Array.from({ length: 90 }, step);
+    expect(turns[0]).toBeGreaterThan(0);
+    expect(turns[0]).toBeLessThan(turns[10]!);
+    expect(turns[40]).toBeCloseTo(turns[10]!);
+    expect(turns[65]).toBeLessThan(turns[40]!);
+    expect(turns[65]).toBeGreaterThan(0);
+    expect(turns[82]).toBe(0);
+    expect(Math.max(...turns)).toBeLessThan(10);
+    expect(turns.reduce((a, b) => a + b, 0)).toBeGreaterThan(360);
+    expect(wind.boost).toBe(0);
+});
+
+test('tapping the turbine again extends the gust without multiplying speed', () => {
+    const wind = new TurbineMotion();
+    wind.accelerate();
+    for (let i = 0; i < 40; i++) wind.advance(0.05, false);
+    const before = wind.angle;
+    wind.advance(0.05, false);
+    const step = wind.angle - before;
+    for (let i = 0; i < 60; i++) {
+        const start = wind.angle;
+        wind.accelerate();
+        wind.advance(0.05, false);
+        expect((wind.angle - start + 360) % 360).toBeCloseTo(step);
+    }
+    expect(wind.boost).toBeGreaterThan(0);
+});
+
+test('reduced motion limits the turbine to a short nudge', () => {
+    const wind = new TurbineMotion();
+    wind.accelerate();
+    for (let i = 0; i < 10; i++) wind.advance(0.05, true);
+    const rest = wind.angle;
+    expect(rest).toBeGreaterThan(0);
+    expect(rest).toBeLessThan(15);
+    expect(wind.boost).toBe(0);
+    wind.advance(0.1, true);
+    expect(wind.angle).toBe(rest);
+});
+
+test('one gust crosses the lake before filling the sail, even with repeated taps', () => {
+    const wind = new TurbineMotion();
+    const boat = new BoatMotion();
+    wind.accelerate();
+    let arrivals = 0;
+    const step = () => {
+        if (wind.advance(0.05, false)) {
+            arrivals++;
+            boat.catchWind();
+        }
+        boat.advance(0.05, false);
+    };
+    for (let i = 0; i < 20; i++) {
+        wind.accelerate();
+        step();
+    }
+    expect(wind.travel).toBeGreaterThan(0.9);
+    expect(boat.x).toBeCloseTo(0.505, 6);
+    expect(boat.sailPower).toBe(0);
+    for (let i = 0; i < 4; i++) step();
+    expect(wind.travel).toBe(0);
+    expect(boat.sailPower).toBeGreaterThan(0);
+    expect(boat.sailPower).toBeLessThan(1);
+    for (let i = 0; i < 13; i++) step();
+    expect(boat.sailPower).toBe(1);
+    const start = boat.x;
+    step();
+    const sailing = boat.x - start;
+    expect(sailing).toBeGreaterThan(0.005 * 0.05);
+    expect(sailing).toBeLessThan(0.081 * 0.05);
+    for (let i = 0; i < 50; i++) step();
+    expect(arrivals).toBe(1);
+    expect(boat.sailPower).toBe(0);
+    const end = boat.x;
+    step();
+    expect(boat.x - end).toBeCloseTo(0.005 * 0.05, 8);
+});
+
+test('wind and boat taps share a speed limit and respect reduced motion mid-gust', () => {
+    const boat = new BoatMotion();
+    boat.direction = -1;
+    boat.catchWind();
+    for (let i = 0; i < 6; i++) boat.advance(0.1, false);
+    expect(boat.sailPower).toBe(1);
+    const before = boat.x;
+    boat.accelerate();
+    boat.catchWind();
+    boat.advance(0.1, false);
+    expect(boat.x - before).toBeCloseTo(0.0081, 8);
+    const wind = new TurbineMotion();
+    wind.accelerate();
+    wind.advance(0.1, false);
+    expect(wind.travel).toBeGreaterThan(0);
+    expect(wind.advance(0.1, true)).toBe(false);
+    expect(wind.travel).toBe(0);
+    boat.advance(0.1, true);
+    expect(boat.sailPower).toBe(0);
+    expect(boat.breeze).toBe(0);
+});
+
+test('replay cancels a paused gust and releases the sail without rewinding the scene', () => {
+    const wind = new TurbineMotion();
+    const boat = new BoatMotion();
+    wind.accelerate();
+    wind.advance(0.35, false);
+    const angle = wind.angle;
+    expect(wind.travel).toBeGreaterThan(0);
+    wind.stopGust();
+    expect(wind.boost).toBe(0);
+    expect(wind.travel).toBe(0);
+    expect(wind.advance(1.1, false)).toBe(false);
+    expect(wind.angle).toBe(angle);
+    wind.accelerate();
+    expect(wind.advance(1.1, false)).toBe(true);
+    boat.catchWind();
+    boat.advance(0.4, false);
+    const position = boat.x;
+    expect(boat.sailPower).toBe(1);
+    boat.releaseWind();
+    expect(boat.sailPower).toBe(0);
+    expect(boat.breeze).toBe(0);
+    expect(boat.x).toBe(position);
+    boat.advance(0.1, false);
+    expect(boat.x - position).toBeCloseTo(0.0005, 8);
+});
+
+test('a returning boat slows down before the gust arrives, then sails east', () => {
+    const boat = new BoatMotion();
+    const wind = new TurbineMotion();
+    boat.direction = -1;
+    wind.accelerate();
+    const distances: number[] = [];
+    for (let step = 0; step < 28; step++) {
+        if (wind.advance(0.05, false)) boat.catchWind();
+        const before = boat.x;
+        boat.advance(0.05, false, wind.travel);
+        distances.push(boat.x - before);
+    }
+    expect(distances[0]).toBeLessThan(0);
+    expect(distances[19]).toBeGreaterThan(distances[0]!);
+    expect(distances[19]).toBeLessThan(0);
+    expect(distances.at(-1)).toBeGreaterThan(0);
+});
+
+test('repeated gusts keep the boat moving east until the wind subsides', () => {
+    for (const start of [0.37, 0.5, 0.63, 0.649]) {
+        const boat = new BoatMotion();
+        boat.x = start;
+        boat.direction = -1;
+        boat.catchWind();
+        expect(boat.x).toBe(start);
+        for (let step = 0; step < 45; step++) {
+            if (step === 15) boat.catchWind();
+            const before = boat.x;
+            boat.advance(0.05, false);
+            expect(boat.direction).toBe(1);
+            expect(boat.x).toBeGreaterThanOrEqual(before);
+            expect(boat.x).toBeLessThanOrEqual(0.65);
+        }
+        expect(boat.x).toBeGreaterThan(start);
+        for (let step = 0; step < 600 && boat.direction > 0; step++) boat.advance(0.1, false);
+        expect(boat.breeze).toBe(0);
+        expect(boat.direction).toBe(-1);
+    }
+});
+
+test('east halls rise in order and each column settles once without moving backwards', () => {
+    const starts = [0.72, 1.58, 2.39];
+    const columns = [12, 20, 15];
+    for (const [index, count] of columns.entries()) {
+        const midway = starts[index]!;
+        if (index > 0) expect(columnProgress(midway, index - 1, 0)).toBe(1);
+        if (index < 2) expect(columnProgress(midway, index + 1, 0)).toBe(0);
+        const heights = Array.from({ length: count }, (_, i) => columnProgress(midway, index, i));
+        expect(Math.min(...heights)).toBeGreaterThan(0);
+        expect(Math.max(...heights)).toBeLessThan(1);
+        expect(new Set(heights).size).toBeGreaterThan(1);
+        for (let column = 0; column < count; column++) {
+            const samples = Array.from({ length: 31 }, (_, i) => columnProgress(i / 10, index, column));
+            expect(samples[0]).toBe(0);
+            expect(samples.at(-1)).toBe(1);
+            expect(samples).toEqual([...samples].sort((a, b) => a - b));
+        }
+    }
+});
+
+test('replay and reduced motion cancel pending lake effects before any canvas is allocated', () => {
+    const motion = Object.assign(new EventTarget(), { matches: false });
+    const scene = {} as HTMLElement;
+    const effects = new LakeEffects(scene, motion as MediaQueryList);
+    expect(effects.active).toBe(false);
+    effects.celebrate('lights');
+    expect(effects.active).toBe(true);
+    effects.reset();
+    expect(effects.active).toBe(false);
+    effects.celebrate('review');
+    expect(effects.active).toBe(true);
+    motion.matches = true;
+    motion.dispatchEvent(new Event('change'));
+    expect(effects.active).toBe(false);
+    effects.celebrate('review');
+    effects.celebrate('lights');
+    effects.build(scene, {} as HTMLImageElement);
+    expect(effects.active).toBe(false);
+});
+
+test('the boat offers a separate entry point to the initially inert town conversation', async () => {
+    const panels: string[] = [];
+    const targets: string[] = [];
+    let boats = 0;
+    const parser = new HTMLRewriter()
+        .on('.hero-demo[inert]', {
+            element(element) { panels.push(element.getAttribute('id')!); },
+        })
+        .on('.lake-scene .boat-position > button.chat-invite', {
+            element(element) {
+                expect(element.getAttribute('type')).toBe('button');
+                expect(element.getAttribute('aria-label')).toContain('Agent');
+                expect(element.hasAttribute('hidden')).toBe(false);
+                targets.push(element.getAttribute('aria-controls')!);
+            },
+        })
+        .on('.lake-scene .boat-position > button.sailboat', { element() { boats++; } });
+    await parser.transform(new Response(home)).text();
+    expect(panels).toEqual(['panel-task']);
+    expect(targets).toEqual(panels);
+    expect(boats).toBe(1);
+});
+
+test('the town conversation opens with only the greeting and an unsent first request', async () => {
+    let greeting = '';
+    let draft = '';
+    let hiddenQuestions = 0;
+    let hiddenResults = 0;
+    const sends: string[] = [];
+    const parser = new HTMLRewriter()
+        .on('#panel-task .question[hidden]', { element() { hiddenQuestions++; } })
+        .on('#panel-task .answer [role=status] .demo-results[hidden]', { element() { hiddenResults++; } })
+        .on('#panel-task .answer p', { text(chunk) { greeting += chunk.text; } })
+        .on('#request-task', { text(chunk) { draft += chunk.text; } })
+        .on('.hero-demo .composer button.send', {
+            element(element) {
+                expect(element.getAttribute('type')).toBe('button');
+                sends.push(element.getAttribute('aria-describedby')!);
+            },
+        });
+    await parser.transform(new Response(home)).text();
+    expect(greeting).toBe('我们从哪里开始？');
+    expect(draft).toBe(town[0]!.request);
+    expect(hiddenQuestions).toBe(1);
+    expect(hiddenResults).toBe(3);
+    expect(sends).toEqual(['request-task']);
+    expect(home).not.toMatch(/data-demo=|对话场景|模拟对话|查看调用命令|复制通用提问/);
+    for (const { request, beats, duration } of town) {
+        expect(request).not.toContain('天黑前');
+        expect(beats[0]!.at).toBe(0);
+        expect(beats[0]!.source).toBeTruthy();
+        expect(beats[0]!.command).toBeTruthy();
+        for (let i = 1; i < beats.length; i++) expect(beats[i]!.at).toBeGreaterThan(beats[i - 1]!.at);
+        expect(beats.at(-1)!.at).toBeLessThan(duration);
+    }
+});
+
+test('a turn hides the next request, ignores repeat sends and waits for another click after replying', () => {
+    jest.useFakeTimers();
+    try {
+        const turns = town;
+        const cues: string[] = [];
+        let replies = 0;
+        const chat = new Conversation(turns, ({ cue }) => { if (cue) cues.push(cue); }, () => replies++);
+        expect(chat.next).toBe(turns[0]);
+        expect(cues).toEqual([]);
+        chat.send(false);
+        chat.send(false);
+        jest.advanceTimersByTime(turns[0]!.duration - 1);
+        expect(chat.next).toBeUndefined();
+        expect(chat.finished).toBe(false);
+        expect(replies).toBe(0);
+        jest.advanceTimersByTime(60000);
+        expect(chat.next).toBe(turns[1]);
+        expect(replies).toBe(1);
+        expect(cues).toEqual(['morning']);
+
+        // Restart while the second request is pending, then send the first again.
+        chat.send(false);
+        jest.advanceTimersByTime(100);
+        chat.reset();
+        chat.send(false);
+        jest.runAllTimers();
+        expect(cues).toEqual(['morning', 'morning']);
+        expect(replies).toBe(2);
+        expect(chat.next).toBe(turns[1]);
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
+test('the second call waits for the task lookup and a restart cancels it', () => {
+    jest.useFakeTimers();
+    try {
+        const commands: string[] = [];
+        const chat = new Conversation(town, ({ command }) => { if (command) commands.push(command); }, () => {});
+        chat.send(true);
+        chat.send(true);
+        chat.send(false);
+        expect(commands).toEqual(['task', 'story', 'task-get']);
+        chat.reset();
+        jest.runAllTimers();
+        expect(commands).not.toContain('story-get');
+        expect(chat.next).toBe(town[0]);
+        for (let i = 0; i < 3; i++) chat.send(true);
+        expect(commands.slice(-2)).toEqual(['task-get', 'story-get']);
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
+test('reduced motion completes just the submitted turn and a review can be interrupted', () => {
+    jest.useFakeTimers();
+    try {
+        const turns = town;
+        const cues: string[] = [];
+        const progress: number[] = [];
+        let replies = 0;
+        const chat = new Conversation(turns, ({ cue, completed }) => {
+            if (cue) cues.push(cue);
+            if (completed !== undefined) progress.push(completed);
+        }, () => replies++);
+        for (let i = 0; i < turns.length - 1; i++) {
+            chat.send(true);
+            expect(chat.next).toBe(turns[i + 1]);
+            expect(replies).toBe(i + 1);
+        }
+        expect(progress).toEqual([0, 1, 2]); // Both Bugs were fixed before review.
+        progress.length = 0;
+        chat.send(false);
+        const firstCheck = turns.at(-1)!.beats.find((step) => step.completed === 1)!;
+        jest.advanceTimersByTime(firstCheck.at);
+        expect(progress).toEqual([0, 1]);
+        chat.reset();
+        jest.runAllTimers();
+        expect(progress).toEqual([0, 1]);
+        expect(cues).not.toContain('fireworks');
+        expect(chat.next).toBe(turns[0]);
+        for (const _ of turns) chat.send(true);
+        expect(chat.finished).toBe(true);
+        expect(chat.next).toBeUndefined();
+        expect(progress.slice(-4)).toEqual([0, 1, 2, 3]);
+        expect(replies).toBe(2 * turns.length - 1);
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
+test('one conversation covers requirements, construction, Bug checks and final acceptance in order', async () => {
+    const turns = town;
+    const tasks: string[] = [];
+    const controls: string[] = [];
+    let hallCount = 0;
+    const parser = new HTMLRewriter()
+        .on('#results-task li code', {
+            text(chunk) { if (chunk.text) tasks.push(chunk.text); },
+        })
+        .on('.lake-scene button[id]', {
+            element(element) { controls.push(element.getAttribute('id')!); },
+        })
+        .on('#east-halls svg > path', {
+            element(element) {
+                expect(element.getAttribute('d')).toBeTruthy();
+                hallCount++;
+            },
+        });
+    await parser.transform(new Response(home)).text();
+    expect(tasks).toEqual(['#108', '#109', '#112']);
+    expect(turns.filter((turn) => turn.task).map((turn) => '#' + turn.task)).toEqual(tasks);
+    expect(turns.map((turn) => turn.topic)).toEqual(['task', 'story', 'task', 'task', 'task', 'bug', 'task']);
+    expect(turns.map(({ beats }) => beats.map(({ cue }) => cue).filter(Boolean))).toEqual([
+        ['morning'], ['survey'], ['wind'], ['halls'], ['buildings', 'dusk'],
+        ['check-wind', 'check-lights'], ['review', 'fireworks'],
+    ]);
+    expect(turns[0]!.beats.map(({ rows }) => rows).filter(Boolean)).toEqual([1, 2, 3]);
+    expect(turns.slice(0, -2).flatMap(({ beats }) => beats).every((beat) => beat.completed === undefined)).toBe(true);
+    const bugs = turns.at(-2)!.beats;
+    expect(bugs.map(({ completed }) => completed).filter((n) => n !== undefined)).toEqual([0, 1, 2]);
+    expect(home).toContain('#329</code>风停后帆船仍在加速');
+    expect(home).toContain('#335</code>关灯后倒影没有消失');
+    const review = turns.at(-1)!.beats;
+    expect(review.map(({ completed }) => completed).filter((n) => n !== undefined)).toEqual([0, 1, 2, 3]);
+    expect(review.at(-1)).toMatchObject({ completed: tasks.length, cue: 'fireworks' });
+    expect(hallCount).toBe(3);
+    for (const id of ['wind-turbine', 'east-halls', 'twin-towers']) expect(controls).toContain(id);
+    expect(home).toContain('#86</code>湖畔小镇');
+    expect(home).toContain('--search=小镇');
+});
+
+test('each turn shows its own copyable read-only calls inside the answer and uses a generic guide prompt', async () => {
+    const commands: string[] = [];
+    const lines: string[] = [];
+    const copies: string[] = [];
+    const parser = new HTMLRewriter()
+        .on('#panel-task .answer .chat-commands[hidden] .command-line[hidden] code[data-cli-command]', {
+            element(element) {
+                commands.push(element.getAttribute('id')!);
+                lines.push('');
+            },
+            text(chunk) { lines[lines.length - 1] += chunk.text; },
+        })
+        .on('#panel-task .chat-commands [data-copy-target]', {
+            element(element) { copies.push(element.getAttribute('data-copy-target')!); },
+        });
+    await parser.transform(new Response(home)).text();
+    const calls = town.map(({ beats }) => beats.flatMap(({ command }) => command ? [`demo-${command}`] : []));
+    expect(calls).toEqual([
+        ['demo-task'], ['demo-story'], ['demo-task-get', 'demo-story-get'], ['demo-task-get'],
+        ['demo-task-get'], ['demo-bug'], ['demo-task'],
+    ]);
+    expect([...commands].sort()).toEqual([...new Set(calls.flat())].sort());
+    expect(copies).toEqual(commands);
+    expect(lines).toEqual([
+        'zentao my tasks --fields=id,name,status', 'zentao task get 108', 'zentao story get 86',
+        "zentao bug list --product=1 --all --filter 'status=active' --fields=id,title,status",
+        'zentao story list --product=1 --all --search=小镇 --search-fields=title --fields=id,title,status',
+    ]);
+    expect(home).not.toContain('zentao task finish');
+    const prompt = home.match(/id="guide-prompt"[^>]*>([^<]+)</)?.[1];
+    expect(prompt).toContain('等我选一项后，读取关联需求');
+    expect(prompt).not.toMatch(/\d/);
+});
+
+test('ripples start where the water was tapped, including on a cropped mobile panorama', () => {
+    const water = { left: -8, top: 660, width: 400, height: 12 };
+    expect(rippleOrigin({ clientX: 92, clientY: 669, detail: 1 }, water)).toEqual({ x: 0.25, y: 0.75 });
+    expect(rippleOrigin({ clientX: 312, clientY: 666, detail: 2 }, water)).toEqual({ x: 0.8, y: 0.5 });
+    expect(rippleOrigin({ clientX: 152, clientY: 651, detail: 1 }, water)).toEqual({ x: 0.4, y: 0.25 });
+    expect(rippleOrigin({ clientX: 0, clientY: 0, detail: 0 }, water)).toEqual({ x: 0.5, y: 0.6 });
+});
+
+test('the lake boat briefly accelerates and eases back into its original pace', () => {
+    const boat = new BoatMotion();
+    boat.advance(0.1, false);
+    const drift = boat.x - 0.5;
+    expect(drift).toBeGreaterThan(0);
+    boat.accelerate();
+    const start = boat.x;
+    boat.advance(0.1, false);
+    const sprint = boat.x - start;
+    expect(sprint).toBeGreaterThan(10 * drift);
+    for (let i = 0; i < 14; i++) boat.advance(0.1, false);
+    const middle = boat.x;
+    boat.advance(0.1, false);
+    expect(boat.x - middle).toBeLessThan(sprint);
+    expect(boat.x - middle).toBeGreaterThan(drift);
+    for (let i = 0; i < 7; i++) boat.advance(0.1, false);
+    const end = boat.x;
+    boat.advance(0.1, false);
+    expect(boat.x - end).toBeCloseTo(drift, 8);
+});
+
+test('even repeated clicks keep the boat in open water and turn it around at both shores', () => {
+    const boat = new BoatMotion();
+    let turns = 0;
+    let distance = 0;
+    let largestStep = 0;
+    for (let i = 0; i < 200; i++) {
+        const { x, direction } = boat;
+        boat.accelerate();
+        boat.advance(0.05, false);
+        if (boat.direction !== direction) turns++;
+        distance = Math.max(distance, Math.abs(boat.x - 0.5));
+        largestStep = Math.max(largestStep, Math.abs(boat.x - x));
+    }
+    expect(turns).toBeGreaterThanOrEqual(2);
+    expect(distance).toBeCloseTo(0.15, 2);
+    expect(distance).toBeLessThanOrEqual(0.15);
+    expect(largestStep).toBeLessThan(0.005);
+});
+
+test('reduced motion keeps the boat still except for a short user-initiated trip', () => {
+    const boat = new BoatMotion();
+    boat.advance(0.1, true);
+    expect(boat.x).toBe(0.5);
+    boat.accelerate();
+    for (let i = 0; i < 30; i++) boat.advance(0.1, true);
+    const stopped = boat.x;
+    expect(stopped).toBeGreaterThan(0.5);
+    expect(stopped).toBeLessThan(0.53);
+    boat.advance(0.1, true);
+    expect(boat.x).toBe(stopped);
+});
+
+test('both installers link every release asset directly and omit downloads for custom brands', async () => {
+    const latest = 'https://github.com/easysoft/zentao-cli/releases/latest/download/';
+    const expected = [...ALL_MAINSTREAM_TARGETS.map(archiveName), CHECKSUMS].sort();
+    for (const prefix of ['', 'deploy-']) {
+        const links: string[] = [];
+        await new HTMLRewriter().on(`#${prefix}panel-standalone a`, {
+            element(element) {
+                const href = element.getAttribute('href')!;
+                if (href.startsWith(latest)) links.push(href.slice(latest.length));
+            },
+        }).transform(new Response(home)).text();
+        expect(links.sort()).toEqual(expected);
+        expect(home).toContain(`data-${prefix}install="standalone"`);
+    }
+    expect(home.match(/href="\?install=standalone#start"/g)).toHaveLength(2);
+    const brand = { displayName: 'Example', commandName: 'example', packageName: 'example-cli',
+        homepage: 'https://example.com/', repository: 'https://github.com/example/cli' };
+    const branded = brandDocument(home, brand);
+    expect(branded).not.toMatch(/tab-standalone|panel-standalone|(?:install|deploy)=standalone|releases\/latest\/download/);
+    expect(branded).toContain('data-install="npm"');
+    expect(branded).toContain('data-deploy-install="npm"');
+    expect(branded).toContain('example mcp-server https://');
+    expect(branded).toContain(brand.repository);
+});
+
+test('the server guide starts MCP without running personal CLI setup', () => {
+    const deployment = home.split('id="deploy"')[1]!.split('aria-labelledby="faq-title"')[0]!;
+    expect([...deployment.matchAll(/data-deploy-install="([^"]+)"/g)].map(match => match[1]))
+        .toEqual(['npm', 'bun', 'standalone']);
+    expect(deployment).not.toMatch(/data-cli-command|data-install=|npx|zentao login|zentao product list/);
+    expect(deployment).toContain('zentao mcp-server https://zentao.example.com');
+    expect(deployment).toContain('curl http://127.0.0.1:9090/healthz');
+    expect(deployment).toContain('https://mcp.example.com/start');
+    expect(deployment).toContain('/start/token');
+    expect(deployment).toContain('docs/mcp-server.html');
+    expect(deployment).toContain('docs/mcp-user-guide.html');
+    for (const file of ['docs/mcp-server.md', 'docs/mcp-server-standalone.md', 'docs/mcp-server.html']) {
+        const guide = readFileSync(file, 'utf8');
+        expect(guide, file).toContain('https://zentao-cli.catou.se/?deploy=standalone#deploy');
+        expect(guide, file).not.toContain('?install=standalone#start');
+    }
+});
+
+test('site headers share one theme button and link to both setup guides', () => {
     const docs = readFileSync('site/docs-template.html', 'utf8');
     const explorer = renderCommandExplorer(reference, '');
     for (const page of [home, docs]) {
         const nav = page.match(/<nav id="navigation"[^>]*>([\s\S]*?)<\/nav>/)![1];
         expect([...nav.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map(match => match[1]))
-            .toEqual(['接入指南', '文档', '命令查询']);
+            .toEqual(['接入指南', '部署 MCP', '文档', '命令查询']);
+        expect(nav).toContain(page === home ? 'href="#deploy"' : 'href="../index.html#deploy"');
     }
     for (const page of [home, docs, explorer]) {
         expect(page.match(/<button\b[^>]*\btheme-toggle\b/g)).toHaveLength(1);
@@ -56,6 +622,37 @@ test('each guide has one tab, mobile option and panel, and all controls have tar
     expect(options).toEqual(clients);
     expect(panels).toEqual(clients);
     expect([...targets].filter(target => !ids.has(target))).toEqual([]);
+});
+
+test('the shared method selector covers each client recipe and its default', async () => {
+    const methods: string[] = [];
+    const recipes = new Map<string, { kind: string; hidden: boolean }[]>();
+    let current = '';
+    const parser = new HTMLRewriter()
+        .on('.method-options input[type="radio"][name="method"]', {
+            element(element) { methods.push(element.getAttribute('data-method')!); },
+        })
+        .on('.integration-panel', {
+            element(element) {
+                current = element.getAttribute('id')!.slice('guide-panel-'.length);
+                recipes.set(current, []);
+            },
+        })
+        .on('.integration-panel [data-kind]', {
+            element(element) {
+                const kind = element.getAttribute('data-kind')!;
+                expect(element.getAttribute('id')).toBe(`guide-${kind}-${current}-body`);
+                recipes.get(current)!.push({ kind, hidden: element.hasAttribute('hidden') });
+            },
+        });
+    await parser.transform(new Response(home)).text();
+    expect(methods.sort()).toEqual(['connector', 'mcp', 'skill']);
+    for (const { id, connector, skill } of agentGuides) {
+        const primary = connector ? 'connector' : skill ? 'skill' : undefined;
+        const expected = primary ? [primary, 'mcp'] : ['mcp'];
+        expect(recipes.get(id), id).toEqual(expected.map((kind, index) => ({ kind, hidden: index > 0 })));
+    }
+    expect(recipes.get('cli')).toEqual([]);
 });
 
 test('MCP recipes survive HTML rendering with their original line breaks and indentation', async () => {
@@ -125,4 +722,17 @@ test('documentation search prioritizes client names and exact commands over inci
     expect(find('获取 列表')).toHaveLength(1);
     expect(find(' ')).toEqual([]);
     expect(find('unknown token')).toEqual([]);
+});
+
+test('search excerpts show the command purpose or the matching parameter without repeating the heading', () => {
+    const entry = {
+        heading: 'zentao product get', title: '命令查询', url: './command-explorer.html#action-product-get',
+        text: 'zentao product get Usage: zentao product get [options] [target] 获取产品详情（最低版本：22.0） Arguments: target 产品编号 Options: --product-id <value> 产品编号',
+    };
+    expect(searchExcerpt(entry, ['product', 'get'])).toBe('获取产品详情');
+    expect(searchExcerpt(entry, ['product', '--product-id'])).toBe('--product-id <value> 产品编号');
+    const list = { ...entry, text: 'Options: --filters <value> 搜索条件 --filter <expr> 本地过滤 --search <keywords> 本地搜索' };
+    expect(searchExcerpt(list, ['--filter'])).toBe('--filter <expr> 本地过滤');
+    expect(searchExcerpt({ ...entry, text: 'zentao product get 获取产品详情' }, ['get'])).toBe('获取产品详情');
+    expect(searchExcerpt({ ...entry, text: '获取产品详情' }, ['get'])).toBe('获取产品详情');
 });

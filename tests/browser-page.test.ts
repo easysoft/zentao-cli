@@ -40,6 +40,7 @@ function loadPage(options: {
     languages?: string[];
     saved?: Record<string, string>;
     blockedStorage?: boolean;
+    darkSystem?: boolean;
     message?: string;
 } = {}) {
     const html = renderBrowserLoginPage({ nonce: 'test-nonce', message: options.message });
@@ -63,8 +64,10 @@ function loadPage(options: {
     const storage = new Map(Object.entries(options.saved ?? {}));
     const writes: Array<[string, string]> = [];
     const requests: Array<{ path: string; init: RequestInit; reply: (response: Response) => void }> = [];
+    const systemTheme = Object.assign(new EventTarget(), { matches: !!options.darkSystem });
     const context = createContext({
         document,
+        matchMedia: () => systemTheme,
         navigator: { languages: options.languages ?? ['en-US'] },
         location: { hash: '#test-session', pathname: '/' },
         history: { replaceState() {} },
@@ -90,7 +93,7 @@ function loadPage(options: {
         element(id).value = value;
         await element(id).fire('change');
     };
-    return { nodes, document, element, storage, writes, requests, change, bootstrapTheme };
+    return { nodes, document, element, storage, writes, requests, change, bootstrapTheme, systemTheme };
 }
 
 describe('browser login page client behavior', () => {
@@ -119,13 +122,22 @@ describe('browser login page client behavior', () => {
         expect(page.element('language').attributes.get('title')).toBe('語言: zh-TW');
         for (const [theme, label] of [['light', '淺色'], ['dark', '深色'], ['system', '跟隨系統']]) {
             await page.change('theme', theme);
-            expect(page.document.documentElement.dataset.theme).toBe(theme);
+            expect(page.document.documentElement.dataset.preference).toBe(theme);
+            expect(page.document.documentElement.dataset.theme).toBe(theme === 'system' ? 'light' : theme);
             expect(page.storage.get('zentao-login-theme')).toBe(theme);
             expect(page.element('theme').attributes.get('title')).toBe(`外觀: ${label}`);
         }
-        const system = loadPage({ saved: { 'zentao-login-theme': 'system' } });
-        expect(system.bootstrapTheme).toBeUndefined();
+        const system = loadPage({ saved: { 'zentao-login-theme': 'system' }, darkSystem: true });
+        expect(system.bootstrapTheme).toBe('dark');
         expect(system.element('theme').value).toBe('system');
+        system.systemTheme.matches = false;
+        system.systemTheme.dispatchEvent(new Event('change'));
+        expect(system.document.documentElement.dataset.theme).toBe('light');
+        expect(system.writes).toEqual([]);
+        await system.change('theme', 'light');
+        system.systemTheme.matches = true;
+        system.systemTheme.dispatchEvent(new Event('change'));
+        expect(system.document.documentElement.dataset.theme).toBe('light');
     });
 
     test('switches text and status during login without changing credentials or duplicating a pending request', async () => {

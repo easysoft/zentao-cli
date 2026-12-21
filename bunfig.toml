@@ -1,0 +1,9 @@
+# Brand substitutions use control characters as placeholders, and CLI tests strip ANSI escapes.
+[[lint.overrides]]
+files = ["src/brand.ts", "scripts/brand-config.ts", "tests/helpers.ts"]
+rules = { "no-control-regex" = "off" }
+
+# These helpers inspect JSON responses from many different CLI and MCP actions.
+[[lint.overrides]]
+files = ["scripts/verify-live.ts", "scripts/generate-optimization-report.ts", "tests/mcp-helpers.ts", "tests/mcp-http.test.ts"]
+rules = { "@typescript-eslint/no-explicit-any" = "off" }

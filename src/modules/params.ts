@@ -34,7 +34,7 @@ export function normalizeActionParams(mod: ModuleDefinition, action: ModuleActio
     if (input.url !== undefined) {
         if (!supportsFileUrl(mod.name, action.name)) invalid('url', '附件链接仅适用于 file get 和 file read');
         if (input.id !== undefined || params.id !== undefined || params.fileID !== undefined) invalid('url', '附件链接与文件 ID 只能指定一个');
-        params.fileID = resolveFileUrl(input.url, checkFileUrlSite);
+        params.fileID = resolveFileUrl(input.url, action.name, checkFileUrlSite);
     }
     const assign = (name: string, value: unknown) => {
         if (value === undefined) return;

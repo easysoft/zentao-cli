@@ -1,0 +1,267 @@
+/* Shared by the site and the standalone CLI and MCP pages. Keep this file self-contained. */
+:root {
+  color-scheme: light;
+  --page: #fff;
+  --surface: #fff;
+  --surface-soft: #eaf5f9;
+  --ink: #0b2a43;
+  --muted: #3d586c;
+  --subtle: #506c7f;
+  --accent: #155c80;
+  --accent-hover: #0b3a59;
+  --accent-soft: #d8eaf0;
+  --highlight: #174d70;
+  --highlight-hover: #0b3a59;
+  --on-highlight: #fff;
+  --border: #cbdfe8;
+  --strong-border: #88acbe;
+  --terminal: #092a40;
+  --terminal-top: #11374f;
+  --terminal-ink: #f5fbff;
+  --terminal-muted: #b4d2e0;
+  --terminal-line: #345d72;
+  --terminal-accent: #76e3f4;
+  --sans: "Manrope Variable", "PingFang SC", "Microsoft YaHei", system-ui,
+    sans-serif;
+  --mono: "JetBrains Mono Variable", "SFMono-Regular", Consolas, "PingFang SC",
+    monospace;
+  --radius: 6px;
+  --radius-small: 4px;
+  --radius-label: 2px;
+  /* Two 2px steps for controls. */
+  --pixel-cut: polygon(
+    0 4px,
+    2px 4px,
+    2px 2px,
+    4px 2px,
+    4px 0,
+    calc(100% - 4px) 0,
+    calc(100% - 4px) 2px,
+    calc(100% - 2px) 2px,
+    calc(100% - 2px) 4px,
+    100% 4px,
+    100% calc(100% - 4px),
+    calc(100% - 2px) calc(100% - 4px),
+    calc(100% - 2px) calc(100% - 2px),
+    calc(100% - 4px) calc(100% - 2px),
+    calc(100% - 4px) 100%,
+    4px 100%,
+    4px calc(100% - 2px),
+    2px calc(100% - 2px),
+    2px calc(100% - 4px),
+    0 calc(100% - 4px)
+  );
+  /* Keep the reading size stable as the desktop columns expand. */
+  --text-small: 12px;
+  --text-body: 13px;
+  --text-subheading: 16px;
+  --text-heading: 20px;
+  --text-title: 26px;
+  --header-height: 56px;
+  --content-width: 1248px;
+  --gutter: clamp(24px, 3.4vw, 72px);
+  font-family: var(--sans);
+  color: var(--ink);
+  background: var(--page);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  scrollbar-color: var(--strong-border) var(--page);
+  scrollbar-width: thin;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #06111e;
+  --surface: #0b1e2f;
+  --surface-soft: #10283a;
+  --ink: #ecf7fc;
+  --muted: #b8d1df;
+  --subtle: #98b5c6;
+  --accent: #8cd4ee;
+  --accent-hover: #c0ecfc;
+  --accent-soft: #163b51;
+  --highlight: #97d7ed;
+  --highlight-hover: #c0ecfc;
+  --on-highlight: #061b2c;
+  --border: #243f50;
+  --strong-border: #52798e;
+  --terminal: #0b283e;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  font-size: var(--text-body);
+}
+body,
+h1,
+h2,
+h3,
+h4,
+p,
+blockquote {
+  margin: 0;
+}
+a {
+  text-decoration: none;
+  color: inherit;
+}
+a:hover {
+  color: var(--accent);
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+button,
+a,
+summary,
+select {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:disabled {
+  cursor: wait;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+::selection {
+  color: var(--on-highlight);
+  background: var(--highlight);
+}
+[hidden] {
+  display: none !important;
+}
+
+.icon-button {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-small);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--muted);
+}
+.icon-button:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.icon-button:active {
+  transform: scale(0.94);
+}
+.button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  min-height: 44px;
+  padding: 0 20px;
+  color: var(--on-highlight);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.button::before,
+.button-secondary::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--highlight);
+  clip-path: var(--pixel-cut);
+}
+.button:hover {
+  color: var(--on-highlight);
+}
+.button:hover::before {
+  background: var(--highlight-hover);
+}
+.button:active {
+  transform: translateY(1px);
+}
+.button-secondary {
+  color: var(--ink);
+}
+.button-secondary::before {
+  background: var(--ink);
+}
+.button-secondary::after {
+  inset: 2px;
+  background: var(--surface);
+}
+.button-secondary:hover::after {
+  background: var(--surface-soft);
+}
+.button-secondary:hover {
+  color: var(--accent-hover);
+}
+
+.method-options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  position: relative;
+  background: var(--strong-border);
+  clip-path: var(--pixel-cut);
+}
+.method-options::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  background: var(--page);
+  clip-path: var(--pixel-cut);
+}
+.method-options label {
+  position: relative;
+}
+.method-options input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.method-options span {
+  display: grid;
+  place-items: center;
+  padding-inline: 16px;
+  min-height: 34px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.method-options label:hover span {
+  background: var(--surface-soft);
+  clip-path: inset(1px);
+}
+.method-options input:checked + span {
+  color: var(--on-highlight);
+  background: var(--highlight);
+  clip-path: none;
+}
+.method-options input:focus-visible + span {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --text-small: 13px;
+    --text-body: 14px;
+    --text-heading: 19px;
+    --text-title: clamp(21px, 6.6vw, 24px);
+    --gutter: clamp(14px, 4.5vw, 32px);
+  }
+}

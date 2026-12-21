@@ -15,6 +15,8 @@ import { canAutoFill, defaultTableFields, paginationFields } from './contract.js
 import { validateValue } from './validation.js';
 import { localUploadsBlocked } from './file-policy.js';
 import { setHtmlImageInputs } from './html-images.js';
+import { DocumentImage } from './file-url.js';
+import { readDocumentImage } from './file-read.js';
 
 export interface ModuleExecutionResult {
     /** 解析到的动作定义 */
@@ -37,6 +39,10 @@ export interface ModuleExecutionResult {
 function parseFields(fields?: string): string[] | undefined {
     const parsed = fields?.split(',').map((field) => field.trim()).filter(Boolean);
     return parsed && parsed.length > 0 ? parsed : undefined;
+}
+
+function getResultData(data: unknown) {
+    return data instanceof ArrayBuffer ? Buffer.from(data).toString('base64') : data ?? {};
 }
 
 /**
@@ -101,7 +107,7 @@ export async function executeModuleCommand(
     const processList = shouldProcess && action.type === 'list';
     const processSingle = shouldProcess && action.type === 'get';
     const rawFileWarnings: FileWarning[] = [];
-    const rawWithImages = setHtmlImageInputs(module.name, action, params, rawOutput);
+    const rawWithImages = setHtmlImageInputs(module.name, action, params, rawOutput, client.siteUrl);
 
     const requestOptions: RequestOptions = {
         client,
@@ -134,6 +140,12 @@ export async function executeModuleCommand(
     let fetched = 0;
     let processedCount = 0;
     try {
+        if (params.fileID instanceof DocumentImage) {
+            const content = await readDocumentImage(client, params.fileID, params.stream === 1 ? 'base64' : 'arrayBuffer', options);
+            const rawResponse = rawOutput ? content : { status: 'success', data: content };
+            const data = rawOutput ? content : getResultData(content);
+            return { action, data, rawResponse, fields, isList: false };
+        }
         if (rawOutput) {
             let outcome: WriteOutcome | undefined;
             const rawOptions: RequestOptions = { ...requestOptions, onWriteOutcome: value => {
@@ -225,7 +237,7 @@ export async function executeModuleCommand(
     }
 
     if (action.type === 'get') {
-        const data = response.data instanceof ArrayBuffer ? Buffer.from(response.data).toString('base64') : response.data ?? {};
+        const data = getResultData(response.data);
         return { action, data, rawResponse: response, resultObjectType: response.resultObjectType, fields, isList: false };
     }
 

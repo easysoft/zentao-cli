@@ -1,9 +1,27 @@
-import { ZentaoClient, type ActionAssistant } from 'zentao-api';
+import { ZentaoClient, ZentaoError as SdkZentaoError, type ActionAssistant, type ClientRequestOptions } from 'zentao-api';
 import { resolveAssistant } from './assistant.js';
 import { mapSdkError, ZentaoError } from '../errors.js';
 import type { ServerConfig } from '../types/index.js';
 
 export { ZentaoClient };
+
+class CliClient extends ZentaoClient {
+    override async request<T = unknown>(path: string, options: ClientRequestOptions = {}): Promise<T> {
+        const data = await super.request<T>(path, options);
+        // The SDK falls back to text for invalid JSON and treats scalar results as successful.
+        if (typeof data !== 'string' || (options.responseType ?? 'auto') !== 'auto') return data;
+
+        const line = data.slice(0, 512).replace(/<[^>]+>/g, '').trimStart().split(/[\r\n]/, 1)[0];
+        if (/^(?:PHP\s+)?Fatal error\s*:/i.test(line)) {
+            // A crash can follow a committed write. A transport error keeps the SDK outcome unknown.
+            const status = '2xx';
+            throw new SdkZentaoError('E_HTTP_ERROR', { status, statusText: 'PHP Fatal error' }, {
+                url: path, status, body: line,
+            });
+        }
+        return data;
+    }
+}
 
 /** 创建 {@link ZentaoClient} 时的可选行为（TLS、超时等） */
 export interface ClientOptions {
@@ -20,7 +38,7 @@ export interface ClientOptions {
  * 内部映射到 `zentao-api` 的对象参数构造器，便于沿用 CLI 既有调用点。
  */
 export function createClient(serverUrl: string, token?: string, options?: ClientOptions): ZentaoClient {
-    return new ZentaoClient({
+    return new CliClient({
         baseUrl: serverUrl,
         token,
         insecure: options?.insecure,

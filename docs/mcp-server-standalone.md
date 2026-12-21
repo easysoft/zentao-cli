@@ -19,14 +19,27 @@ Agent ──HTTPS──▶ 反向代理（Nginx 等）──HTTP──▶ zentao
 
 ## 部署前确认
 
-- 服务器能访问禅道站点，并安装了 Node.js 18.14.1 或更新版本（也可以使用 Bun）。
+- 服务器能访问禅道站点。
 - 用户的 Agent 能访问服务对外的 HTTPS 地址。部署在内网时，运行在厂商云端的 Agent 无法访问。
 - 禅道使用自签名或内部 CA 证书时，服务连接禅道会报 `E5002`。用环境变量 `NODE_EXTRA_CA_CERTS` 指定 CA 证书文件；临时方案是加全局选项 `--insecure`。
 
 ## 1. 安装并试运行
 
+<!-- standalone:start -->
+
+**离线安装**　在联网电脑上[下载离线版](https://zentao-cli.catou.se/?deploy=standalone#deploy)，选择与服务器匹配的系统和架构。Linux 需要 glibc。把压缩包拷贝到服务器解压，将 `zentao`（Windows 为 `zentao.exe`）所在目录加入服务账号的 `PATH`。无需安装 Node.js、Bun 或 npm。
+
+<!-- standalone:end -->
+
+**在线安装**　使用 npm（需要 Node.js 18.14.1 或更高版本）或运行 `bun install -g zentao-cli`。
+
 ```bash
 npm install -g zentao-cli
+```
+
+安装后，在服务器上启动服务。将示例地址换成你的禅道站点地址。
+
+```bash
 zentao mcp-server https://zentao.example.com
 ```
 
@@ -68,7 +81,7 @@ zentao --timeout 20000 mcp-server https://zentao.example.com --read-only --modul
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin zentao-mcp
 ```
 
-保存为 `/etc/systemd/system/zentao-mcp.service`。`ExecStart` 中的路径改为实际路径，启动参数按第 1 步追加。`PATH` 需要包含 Node.js 所在目录；装在个人目录（如 nvm）的 Node.js 服务账号通常无法访问，应改为系统级安装。
+保存为 `/etc/systemd/system/zentao-mcp.service`。将 `ExecStart` 中的路径改为服务账号可执行的实际路径，启动参数按第 1 步追加。使用 npm 安装时，确保服务账号的 `PATH` 包含 Node.js 所在目录。
 
 ```ini
 [Unit]
@@ -233,8 +246,21 @@ MCP 地址：https://mcp.example.com/mcp
 
 ## 5. 升级与维护
 
+<!-- standalone:start -->
+
+离线版请先停止服务，用[新版离线包](https://zentao-cli.catou.se/?deploy=standalone#deploy)中的可执行文件替换旧文件，保留执行权限。
+
+<!-- standalone:end -->
+
+使用 npm 安装的服务可用以下命令升级。
+
 ```bash
 npm install -g zentao-cli@<版本号>
+```
+
+升级后重启服务并检查状态。
+
+```bash
 sudo systemctl restart zentao-mcp
 curl http://127.0.0.1:9090/healthz
 ```

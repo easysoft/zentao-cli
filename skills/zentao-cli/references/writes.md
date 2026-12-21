@@ -7,6 +7,7 @@ zentao story create --product-id 1 --title '需求标题' --assigned-to admin --
 zentao story update 11 --plan 1
 zentao story change 11 --data '{"title":"调整后的需求","reviewer":["reviewer1"]}'
 zentao doc create-my-doc --space-id 1 --lib-id 2 --data '{"title":"说明","content":"# 正文","contentType":"doc"}'
+zentao doc update 123 --content '![登录界面](<file:./登录 页面.png> "登录示例")'
 zentao bug create --product 1 --title 'Bug 标题' --opened-build trunk
 zentao bug update 329 --steps '这是**重现步骤**' --markdown
 zentao bug create --product 12 --opened-build trunk --title '登录失败' --steps '<img src="file:./screenshot.png" alt="登录截图">'
@@ -26,9 +27,9 @@ story/requirement/epic 的 create/change：没有有效 reviewer 时跳过评审
 
 研发需求用 `zentao story submit-review 17 --reviewer lisi` 送审。重新送审会替换当前版本的评审记录。评审人用自己的账号执行 `zentao story review 17 --result pass`。省略 `assignedTo`、`pri` 或 `estimate` 时，SDK 会读取一次详情以保留现值。多人评审后用 `zentao story get 17 --fields status` 核实最终状态。
 
-用户指定本地截图时，在对应 HTML 字段的图片位置写 `file:./`、`file:../`、`file:~/` 或绝对文件 URL。相对路径以命令执行目录为准。CLI 和本地 stdio MCP 会自动上传并绑定图片。保存成功后，CLI 单项 JSON 的警告在 `meta.fileWarnings`，批量 JSON 的警告在每个成功项的 `meta.fileWarnings`，MCP 的警告在 `structuredContent.fileWarnings`。向用户指出上传失败后用文字占位的图片。
+用户指定本地图片时，在协同文档的 Markdown 正文中写 `![说明](file:./截图.png)`，在 HTML 字段中写 `<img src="file:./截图.png" alt="说明">`。支持 `file:./`、`file:../`、`file:~/` 或绝对文件 URL。相对路径以命令执行目录为准。CLI 和本地 stdio MCP 会自动上传并替换图片地址。保存成功后，CLI 单项 JSON 的警告在 `meta.fileWarnings`，批量 JSON 的警告在每个成功项的 `meta.fileWarnings`，MCP 的警告在 `structuredContent.fileWarnings`。向用户指出上传失败后用文字占位的图片。
 
-分步上传编辑器图片时，每个目标对象使用独立 UID。先用 `zentao file create --file ./screenshot.png --uid "$uid" --format=json` 上传，再用同一 Token 执行支持 `--uid` 的对象保存动作。正文用 `<img src="file:42">` 引用上传返回的实际文件 ID，并传入相同的 `--uid "$uid"`。服务端需支持客户端 UID（23.0 / biz14.0 / max9.0 / ipd6.0 起，并包含 `0a4de3a66f5` 或等效修复）。
+`zentao file create` 默认上传普通附件（`extra` 为空字符串）。分步上传编辑器图片时，每个目标对象使用独立 UID。先用 `zentao file create --file ./screenshot.png --extra=editor --uid "$uid" --format=json` 上传，再用同一 Token 执行支持 `--uid` 的对象保存动作。正文用 `<img src="file:42">` 引用上传返回的实际文件 ID，并传入相同的 `--uid "$uid"`。服务端需支持客户端 UID（23.0 / biz14.0 / max9.0 / ipd6.0 起，并包含 `0a4de3a66f5` 或等效修复）。
 
 ```bash
 zentao bug resolve --ids 123,124 --resolution fixed --format=json

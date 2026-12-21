@@ -1,12 +1,21 @@
 import { copyCommand } from "./ui.js";
-import { createWave } from "./wave.js";
+import { setupLake } from "./lake.js";
+import { setupTaskDemo, type Topic } from "./task-demo.js";
 
 const picker = document.querySelector<HTMLSelectElement>("#agent-picker")!;
 const install = document.querySelector<HTMLDetailsElement>(".install")!;
 const installNote = document.getElementById("install-note")!;
 const agentNote = installNote.textContent;
 const share = document.querySelector<HTMLButtonElement>("#copy-guide")!;
-const wave = createWave(document.querySelector<HTMLCanvasElement>(".wave")!);
+const methods = document.querySelector<HTMLElement>(".method-options")!;
+const choices = methods.querySelectorAll<HTMLInputElement>("[data-method]");
+const mcp = methods.querySelector<HTMLInputElement>('[data-method="mcp"]')!;
+
+function activeGuide() {
+  return document.querySelector<HTMLElement>(
+    ".integration-panel:not([hidden])",
+  )!;
+}
 
 function selected(name: string) {
   return document.querySelector<HTMLButtonElement>(
@@ -27,75 +36,86 @@ function selectTab(tab: HTMLButtonElement) {
     });
 }
 
-function setInstall(tab: HTMLButtonElement) {
+function showInstaller(tab: HTMLButtonElement) {
   selectTab(tab);
+  const method = tab.dataset.deployInstall ?? tab.dataset.install;
+  const runtime = tab
+    .closest(".install-options")!
+    .querySelector<HTMLElement>(".runtime")!;
+  runtime.dataset.node ??= runtime.textContent!;
+  runtime.hidden = method === "bun";
+  runtime.textContent =
+    method === "standalone" ? "无需安装 Node.js 或 Bun" : runtime.dataset.node;
+}
+
+function setInstall(tab: HTMLButtonElement) {
+  showInstaller(tab);
   const method = tab.dataset.install;
-  document.getElementById("runtime")!.hidden = method === "bun";
   install.querySelector(".step-title")!.textContent =
     method === "npx" ? "试用并登录 CLI" : "安装并登录 CLI";
   installNote.textContent =
     method === "npx"
-      ? "仅临时运行 CLI。接入本地 Agent 时请使用 npm 或 Bun 全局安装。"
-      : picker.value === "cli"
-        ? "在终端依次运行。浏览器登录后，查询产品列表验证连接。"
-        : agentNote;
+      ? "仅临时运行 CLI。接入本地 Agent 时，请确保能从 PATH 找到 zentao 命令。"
+      : method === "standalone"
+        ? "登录和查询需要能访问你的禅道站点。升级时下载新包，替换可执行文件即可。"
+        : picker.value === "cli"
+          ? "在终端依次运行。浏览器登录后，查询产品列表验证连接。"
+          : agentNote;
   const executable = method === "npx" ? "npx zentao-cli" : "zentao";
   for (const command of document.querySelectorAll<HTMLElement>(
     "[data-cli-command]",
   )) {
-    command.textContent = command.textContent!.replace(
+    // Only the leading text changes. Keep grouped arguments intact on narrow screens.
+    const prefix = command.firstChild!;
+    prefix.textContent = prefix.textContent!.replace(
       /^(?:npx zentao-cli|zentao)(?= )/,
       executable,
     );
   }
 }
 
-function setPrompt() {
-  const demo = selected("demo").dataset.demo!;
-  const panel = document.querySelector<HTMLElement>(
-    ".integration-panel:not([hidden])",
-  )!;
-  document.getElementById("guide-prompt")!.textContent =
-    (panel.dataset.verify ?? "") +
-    document.getElementById(`prompt-${demo}`)!.textContent;
+const guidePrompt = document.getElementById("guide-prompt")!;
+const prompts = {
+  task: guidePrompt.textContent!.trim(),
+  bug: "先让我选一个禅道产品，再列出这个产品未解决的 Bug，显示编号和标题。",
+  story: "先让我选一个禅道产品并提供关键词，再找出标题包含该关键词的需求，显示编号、标题和状态。",
+};
+// Shared guide links still select an example without skipping any town turns.
+const example = new URLSearchParams(location.search).get("demo");
+let topic: Topic = example === "bug" || example === "story" ? example : "task";
+
+function setPrompt(next = topic) {
+  guidePrompt.textContent = (activeGuide().dataset.verify ?? "") + prompts[next];
+  if (next === topic) return;
+  topic = next;
+  if (location.hash === "#agents" && picker.value !== "cli") updateAddress();
 }
 
-function setDemo(tab: HTMLButtonElement, animate = true) {
-  selectTab(tab);
-  const demo = tab.dataset.demo!;
-  setPrompt();
-  wave(demo === "task" ? 0 : demo === "bug" ? 1 : 2, animate);
-}
-
-function setMethod(button: HTMLButtonElement, useMcp: boolean) {
-  const panel = button.closest<HTMLElement>(".integration-panel")!;
-  const primary = panel.querySelector<HTMLElement>(
-    '[data-kind="skill"], [data-kind="connector"]',
-  )!;
-  const connector = primary.dataset.kind === "connector";
-  install.hidden = connector && !useMcp;
-  primary.hidden = useMcp;
-  panel.querySelector<HTMLElement>('[data-kind="mcp"]')!.hidden = !useMcp;
-  panel.querySelector<HTMLElement>(".step-title")!.textContent = useMcp
-    ? "接入本地 MCP"
-    : connector
-      ? "添加连接器"
-      : "安装 Skill";
-  button.dataset.method = useMcp ? "mcp" : primary.dataset.kind;
-  button.textContent = connector
-    ? useMcp
-      ? "改用连接器"
-      : "改用本地 MCP"
-    : useMcp
-      ? "改用 Skill"
-      : "改用 MCP";
+function setMethod(panel: HTMLElement, useMcp: boolean) {
+  const recipes = panel.querySelectorAll<HTMLElement>("[data-kind]");
+  methods.hidden = recipes.length < 2;
+  const method = useMcp ? "mcp" : recipes[0]?.dataset.kind;
+  install.hidden = method === "connector";
+  for (const choice of choices) {
+    const recipe = panel.querySelector<HTMLElement>(
+      `[data-kind="${choice.dataset.method}"]`,
+    );
+    choice.parentElement!.hidden = !recipe;
+    choice.checked = !!recipe && choice.dataset.method === method;
+    if (recipe) {
+      choice.setAttribute("aria-controls", recipe.id);
+      recipe.hidden = !choice.checked;
+    } else {
+      choice.removeAttribute("aria-controls");
+    }
+  }
 }
 
 function setGuide(tab: HTMLButtonElement, useMcp = false) {
   selectTab(tab);
   const cli = tab.dataset.guide === "cli";
   picker.value = tab.dataset.guide!;
-  document.getElementById("agents-title")!.textContent = cli
+  document.getElementById("guide-label")!.textContent = cli
     ? "安装 CLI"
     : "接入你的 Agent";
   document.getElementById("try")!.hidden = cli;
@@ -103,9 +123,7 @@ function setGuide(tab: HTMLButtonElement, useMcp = false) {
     .getElementById("guide-title")!
     .replaceChildren(tab.querySelector(".client-name")!.cloneNode(true));
   const panel = document.getElementById(tab.getAttribute("aria-controls")!)!;
-  const method = panel.querySelector<HTMLButtonElement>("[data-method]");
-  if (method) setMethod(method, useMcp);
-  else install.hidden = false;
+  setMethod(panel, useMcp);
   setPrompt();
 
   // Place the current client's references after the shared final step.
@@ -123,22 +141,22 @@ function setGuide(tab: HTMLButtonElement, useMcp = false) {
 }
 
 // Only copy the current guide's settings, never unrelated location parameters.
-function guideUrl() {
+function guideUrl(deploy = false) {
   const url = new URL(location.href);
   url.search = "";
+  if (deploy) {
+    url.hash = "deploy";
+    const method = selected("deploy-install").dataset.deployInstall!;
+    if (method !== "npm") url.searchParams.set("deploy", method);
+    return url;
+  }
   if (picker.value === "cli") {
     url.hash = "start";
   } else {
     url.hash = "agents";
     url.searchParams.set("agent", picker.value);
-    if (
-      document.querySelector(
-        '.integration-panel:not([hidden]) [data-method="mcp"]',
-      )
-    )
-      url.searchParams.set("method", "mcp");
-    const demo = selected("demo").dataset.demo!;
-    if (demo !== "task") url.searchParams.set("demo", demo);
+    if (!methods.hidden && mcp.checked) url.searchParams.set("method", "mcp");
+    if (topic !== "task") url.searchParams.set("demo", topic);
   }
   const installMethod = selected("install").dataset.install!;
   if (!install.hidden && installMethod !== "npm")
@@ -146,30 +164,26 @@ function guideUrl() {
   return url;
 }
 
-function updateAddress(guide = true) {
+function updateAddress(section: "guide" | "deploy" = "guide") {
   if (location.protocol === "file:") return;
   const url = new URL(location.href);
-  const settings = guideUrl();
-  if (guide) url.hash = settings.hash;
-  for (const key of ["agent", "method", "demo", "install"]) {
+  const settings = guideUrl(section === "deploy");
+  url.hash = settings.hash;
+  for (const key of ["agent", "method", "demo", "install", "deploy"])
     url.searchParams.delete(key);
-    const value = settings.searchParams.get(key);
-    if (value && (guide || key !== "agent" || value !== "claude-code"))
-      url.searchParams.set(key, value);
-  }
+  for (const [key, value] of settings.searchParams)
+    url.searchParams.set(key, value);
   history.replaceState(history.state, "", url);
 }
 
 function applyRoute(initial: boolean) {
   const query = new URLSearchParams(location.search);
-  if (initial) {
-    const demo = Array.from(
-      document.querySelectorAll<HTMLButtonElement>("[data-demo]"),
-    ).find((tab) => tab.dataset.demo === query.get("demo"));
-    setDemo(
-      demo ?? selected("demo"),
-      !location.hash || location.hash === "#top",
-    );
+  if (location.hash === "#deploy") {
+    const method = Array.from(
+      document.querySelectorAll<HTMLButtonElement>("[data-deploy-install]"),
+    ).find((tab) => tab.dataset.deployInstall === query.get("deploy"));
+    if (method) showInstaller(method);
+    if (!initial) return updateAddress("deploy");
   }
   const cli = location.hash === "#start";
   if (cli) {
@@ -182,10 +196,12 @@ function applyRoute(initial: boolean) {
       (tab) =>
         tab.dataset.guide !== "cli" && tab.dataset.guide === query.get("agent"),
     );
-    setGuide(
-      agent ?? document.querySelector<HTMLButtonElement>("[data-guide]")!,
-      query.get("method") === "mcp",
-    );
+    // Returning from the server guide should keep the chosen client and method.
+    if (initial || agent || picker.value === "cli")
+      setGuide(
+        agent ?? document.querySelector<HTMLButtonElement>("[data-guide]")!,
+        query.get("method") === "mcp",
+      );
   } else {
     return;
   }
@@ -193,6 +209,7 @@ function applyRoute(initial: boolean) {
     document.querySelectorAll<HTMLButtonElement>("[data-install]"),
   ).find((tab) => !tab.hidden && tab.dataset.install === query.get("install"));
   if (method) setInstall(method);
+  if (!initial) updateAddress();
 }
 
 function activate(tab: HTMLButtonElement) {
@@ -200,12 +217,12 @@ function activate(tab: HTMLButtonElement) {
     if (tab.dataset.guide === picker.value) return;
     setGuide(tab);
     updateAddress();
-  } else if (tab.dataset.demo) {
-    setDemo(tab);
-    if (picker.value !== "cli") updateAddress(false);
   } else if (tab.dataset.install) {
     setInstall(tab);
     updateAddress();
+  } else if (tab.dataset.deployInstall) {
+    showInstaller(tab);
+    updateAddress("deploy");
   } else if (tab.dataset.format) {
     selectTab(tab);
     const output = document.getElementById("output-command")!;
@@ -251,14 +268,10 @@ picker.addEventListener("change", () => {
   );
   updateAddress();
 });
-for (const button of document.querySelectorAll<HTMLButtonElement>(
-  "[data-method]",
-)) {
-  button.addEventListener("click", () => {
-    setMethod(button, button.dataset.method !== "mcp");
-    updateAddress();
-  });
-}
+methods.addEventListener("change", () => {
+  setMethod(activeGuide(), mcp.checked);
+  updateAddress();
+});
 for (const button of document.querySelectorAll<HTMLButtonElement>(
   "[data-copy-target]",
 )) {
@@ -275,5 +288,42 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(
 share.addEventListener("click", () => {
   void copyCommand(guideUrl().href, share, { message: "指南链接已复制" });
 });
+
+// Update the sticky header only when a section crosses its edge.
+const header = document.querySelector<HTMLElement>(".header")!;
+const rootMargin = `-${header.offsetHeight + 4}px 0px 0px`;
+// Let the sky show through only while the entire header is still over it.
+new IntersectionObserver(
+  ([entry]) =>
+    header.classList.toggle("at-top", entry!.intersectionRatio >= 0.99),
+  { threshold: 0.99 },
+).observe(document.querySelector(".sky-top")!);
+const sections = Array.from(document.querySelectorAll("main > section"));
+const visible = new Set<Element>();
+const navigation = document.querySelectorAll<HTMLAnchorElement>(
+  "#navigation a[href^='#']",
+);
+const observer = new IntersectionObserver(
+  (entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) visible.add(entry.target);
+      else visible.delete(entry.target);
+    }
+    const current = sections.find((section) => visible.has(section));
+    const hero = current?.classList.contains("hero") ?? false;
+    header.classList.toggle("over-hero", hero);
+    const section = hero ? "#agents" : current?.id && `#${current.id}`;
+    for (const link of navigation) {
+      if (link.hash === section) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  },
+  { rootMargin },
+);
+sections.forEach((section) => observer.observe(section));
+const lake = setupLake(document.querySelector<HTMLElement>(".lake-scene")!, {
+  rootMargin,
+});
+setupTaskDemo(lake, setPrompt);
 applyRoute(true);
 window.addEventListener("hashchange", () => applyRoute(false));

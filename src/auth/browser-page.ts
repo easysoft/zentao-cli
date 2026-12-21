@@ -1,4 +1,6 @@
-import { brand, brandText, brandLogo } from '../brand.js';
+import { brand, brandText } from '../brand.js';
+import { pixelIcon, terminal } from '../../site/src/pixels.js';
+import { escapeHtml, pageHeader, pageStyles, themeIcons } from '../web/page.js';
 import { getCliVersion } from '../utils/version.js';
 import { browserMessages } from './browser-messages.js';
 
@@ -10,18 +12,23 @@ export function renderBrowserLoginPage(options: {
     message?: string;
     insecure?: boolean;
 }): string {
-    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    }[character]!));
     const t = (key: keyof typeof browserMessages['zh-CN']) => escapeHtml(browserMessages['zh-CN'][key]);
-    const darkColors = `
-      color-scheme: dark;
-      --page-start: #142746; --page-end: #0c1629; --surface: #1a2639;
-      --ink: #eef3fc; --muted: #acb9cf; --accent: #80afff; --button: #2f6dd4; --button-hover: #245fc5;
-      --border: #52617a; --input: #152135; --footer: #162133; --brand: #a6c8ff;
-      --error: #ffb4b4; --error-bg: #432931; --notice: #f3d392; --notice-bg: #3a3223;
-      --success: #9ddbbb; --success-bg: #193c32;
-    `;
+    const header = pageHeader(
+        `<select id="language" data-i18n-label="language" aria-label="${t('language')}" title="${t('language')}">
+            <option value="zh-CN" lang="zh-CN">简体中文</option>
+            <option value="zh-TW" lang="zh-TW">繁體中文</option>
+            <option value="en" lang="en">English</option>
+          </select>`,
+        `<label class="icon-button zt-theme">
+            <span class="zt-system">${pixelIcon('M1 2h14v10H9v1h3v2H4v-2h3v-1H1zM3 4v6h10V4z')}</span>
+            ${themeIcons}
+            <select id="theme" data-i18n-label="theme" aria-label="${t('theme')}" title="${t('theme')}">
+              <option value="system" data-i18n="system">${t('system')}</option>
+              <option value="light" data-i18n="light">${t('light')}</option>
+              <option value="dark" data-i18n="dark">${t('dark')}</option>
+            </select>
+          </label>`,
+    );
 
     return brandText`<!doctype html>
 <html lang="zh-CN">
@@ -32,156 +39,81 @@ export function renderBrowserLoginPage(options: {
   <meta name="referrer" content="no-referrer">
   <title>${t('title')} · ZenTao CLI</title>
   <script nonce="${escapeHtml(options.nonce)}">
+    const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+    let preference = 'system';
     try {
-      const theme = localStorage.getItem('zentao-login-theme');
-      if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      const saved = localStorage.getItem('zentao-login-theme');
+      if (saved === 'light' || saved === 'dark') preference = saved;
     } catch {}
+    function applyTheme() {
+      const root = document.documentElement;
+      root.dataset.preference = preference;
+      root.dataset.theme = preference === 'system' ? (systemTheme.matches ? 'dark' : 'light') : preference;
+    }
+    systemTheme.addEventListener('change', applyTheme);
+    applyTheme();
   </script>
   <style nonce="${escapeHtml(options.nonce)}">
-    :root {
-      color-scheme: light;
-      --page-start: #3273dc; --page-end: #2b67e5; --surface: #fff;
-      --ink: #30394a; --muted: #596780; --accent: #245fc5; --button: #2563d5; --button-hover: #1d54bd;
-      --border: #bec8d9; --input: #fff; --footer: #f7f9fc; --brand: #0b3a59;
-      --error: #a32024; --error-bg: #fff1f0; --notice: #76500e; --notice-bg: #fff7e5;
-      --success: #176345; --success-bg: #edf8f1;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      color: var(--ink); background: var(--page-end); font-size: 14px;
+    ${pageStyles}
+    .zt-theme span { display: none; }
+    [data-preference="system"] .zt-system, [data-preference="light"] .zt-sun, [data-preference="dark"] .zt-moon { display: block; }
+    .zt-heading { padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+    #server-hint { margin-top: 6px; }
+    .zt-actions { display: flex; gap: 12px; margin-top: 24px; }
+    #submit { flex: 1; }
+    #privacy, #http-notice { margin-top: 12px; }
+    .zt-notice { margin-top: 16px; }
+    .zt-warning:first-child { margin: 0 0 18px; }
+    .zt-notice.success { color: var(--success); }
+    .zt-page-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; }
+    .zt-page-footer > span { font-family: var(--mono); margin-right: auto; }
+    .zt-page-footer a { line-height: 32px; }
+    @media (max-width: 400px) {
+      .zt-actions .button { padding-inline: 12px; }
+      .zt-page-footer { gap: 0 12px; }
+      .zt-product { display: none; }
     }
-    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { ${darkColors} } }
-    :root[data-theme="dark"] { ${darkColors} }
-    * { box-sizing: border-box; }
-    [hidden] { display: none !important; }
-    body {
-      margin: 0; min-height: 100svh; padding: 40px 24px; display: grid; place-items: center;
-      background: linear-gradient(110deg, var(--page-start), var(--page-end));
-    }
-    .login-shell { width: 100%; max-width: 480px; }
-    main {
-      width: 100%;
-      background: var(--surface); border-radius: 4px; overflow: hidden;
-      box-shadow: 0 16px 48px rgb(8 34 87 / 18%);
-    }
-    .page-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 24px 32px 0; }
-    .brand { display: flex; align-items: center; gap: 10px; color: var(--brand); }
-    .brand svg { width: 36px; height: 36px; flex-shrink: 0; }
-    .brand-name { font-size: 20px; font-weight: 650; letter-spacing: -.02em; white-space: nowrap; }
-    .content { padding: 24px 32px 28px; min-width: 0; }
-    .preferences { display: flex; gap: 4px; }
-    .preference { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 3px; color: var(--muted); }
-    .preference:hover { color: var(--accent); background: var(--footer); }
-    .preference:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .preference svg { width: 20px; height: 20px; pointer-events: none; }
-    .preference select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; color: var(--ink); background: var(--surface); font: inherit; }
-    .theme-light, .theme-dark { display: none; }
-    :root[data-theme="light"] .theme-system, :root[data-theme="dark"] .theme-system { display: none; }
-    :root[data-theme="light"] .theme-light, :root[data-theme="dark"] .theme-dark { display: block; }
-    h1 { margin: 0 0 10px; font-size: 24px; line-height: 1.35; font-weight: 650; }
-    p { margin: 0; line-height: 1.65; }
-    .intro { color: var(--muted); margin-bottom: 26px; overflow-wrap: anywhere; }
-    fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-    .field + .field { margin-top: 20px; }
-    label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 500; }
-    input {
-      display: block; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border);
-      border-radius: 3px; background: var(--input); color: var(--ink); font: inherit; font-size: 16px; caret-color: var(--accent);
-    }
-    input::placeholder { color: var(--muted); opacity: 1; }
-    input:hover:not(:disabled) { border-color: var(--accent); }
-    :where(input, button, select, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-    .hint { margin-top: 7px; font-size: 12px; color: var(--muted); }
-    .notice { padding: 12px 14px; margin-top: 12px; border-radius: 3px; color: var(--notice); background: var(--notice-bg); font-size: 13px; }
-    .notice.insecure { margin: 0 0 22px; }
-    .actions { display: flex; gap: 12px; margin-top: 26px; }
-    button { min-height: 44px; padding: 10px 18px; border: 1px solid transparent; border-radius: 3px; font: inherit; font-weight: 600; cursor: pointer; }
-    .primary { flex: 1; color: #fff; background: var(--button); }
-    .primary:hover:not(:disabled) { background: var(--button-hover); }
-    .secondary { color: var(--ink); background: var(--surface); border-color: var(--border); }
-    .secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-    button:disabled { opacity: .65; cursor: wait; }
-    input:disabled { opacity: .7; }
-    .feedback { margin-top: 20px; padding: 12px 14px; border-radius: 3px; font-size: 14px; overflow-wrap: anywhere; }
-    .feedback.error { color: var(--error); background: var(--error-bg); }
-    .feedback.success { color: var(--success); background: var(--success-bg); }
-    .privacy { margin-top: 20px; color: var(--muted); font-size: 12px; }
-    footer { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 16px; margin-top: 12px; padding: 0 8px; color: #fff; font-size: 12px; }
-    footer a { display: inline-flex; align-items: center; min-height: 28px; color: inherit; text-underline-offset: 3px; }
-    footer a:focus-visible { outline-color: currentColor; }
-    ::selection { color: #fff; background: var(--button); }
-    html { scrollbar-color: var(--border) var(--surface); }
-    @media (max-width: 480px) {
-      body { padding: 24px 16px; }
-      .page-header { padding: 20px 20px 0; }
-      .brand svg { width: 32px; height: 32px; }
-      .brand-name { font-size: 18px; }
-      .content { padding: 24px 20px; }
-    }
-    @media (pointer: coarse) { .preference { width: 44px; height: 44px; } }
-    @media (prefers-reduced-motion: no-preference) {
-      button, input, select { transition: border-color 120ms ease-out, background-color 120ms ease-out; }
-    }
-    @media (forced-colors: active) { main { border: 1px solid CanvasText; } }
   </style>
 </head>
 <body>
-  <div class="login-shell">
-  <main>
-    <header class="page-header">
-      <div class="brand">
-      <!-- Original Pixel Tao geometry from site/public/brand/pixel-tao-terminal-blue-flat.svg. -->
-      ${brandLogo('<svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor" shape-rendering="crispEdges"><path d="M6 1h4v1H6z M4 2h8v1H4z M3 3h10v1H3z M2 4h2v1H2z M9 4h5v1H9z M2 5h1v1H2z M4 5h2v1H4z M10 5h4v1h-4z M1 6h5v1H1z M11 6h4v1h-4z M1 7h4v1H1z M6 7h4v1H6z M13 7h2v1h-2z M1 8h3v1H1z M5 8h3v1H5z M10 8h5v1h-5z M1 9h3v1H1z M5 9h2v1H5z M8 9h1v1H8z M11 9h4v1h-4z M2 10h2v1H2z M5 10h5v1H5z M11 10h3v1h-3z M2 11h2v1H2z M6 11h3v1H6z M11 11h3v1h-3z M3 12h2v1H3z M10 12h3v1h-3z M4 13h8v1H4z M6 14h4v1H6z"/></svg>', 'brand-logo')}
-      <span class="brand-name">ZenTao CLI</span>
-      </div>
-      <div class="preferences">
-        <div class="preference">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
-          <select id="language" data-i18n-label="language" aria-label="${t('language')}" title="${t('language')}"><option value="zh-CN" lang="zh-CN">简体中文</option><option value="zh-TW" lang="zh-TW">繁體中文</option><option value="en" lang="en">English</option></select>
+  ${header}
+  <main class="zt-main">
+    <div class="zt-heading">
+      <h1>${terminal}<span id="title">${t('title')}</span></h1>
+      <p class="zt-intro" id="intro">${escapeHtml(options.message ?? browserMessages['zh-CN'].intro)}</p>
+    </div>
+    <form id="login-form" method="post" action="/login">
+      ${options.insecure ? `<p class="zt-notice zt-warning" data-i18n="insecureNotice">${t('insecureNotice')}</p>` : ''}
+      <fieldset id="fields" disabled>
+        <div class="zt-field">
+          <label class="zt-label" for="server" data-i18n="server">${t('server')}</label>
+          <input class="zt-input" id="server" name="server" type="url" autocomplete="url" inputmode="url" spellcheck="false" required placeholder="https://zentao.example.com" value="${escapeHtml(options.server ?? '')}" aria-describedby="server-hint http-notice">
+          <p class="zt-caption" id="server-hint" data-i18n="serverHint">${t('serverHint')}</p>
+          <p class="zt-notice zt-warning" id="http-notice" data-i18n="httpNotice" hidden>${t('httpNotice')}</p>
         </div>
-        <div class="preference">
-          <svg class="theme-system" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>
-          <svg class="theme-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
-          <svg class="theme-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 13A9 9 0 0 1 11 3.5 9 9 0 1 0 20.5 13Z"/></svg>
-          <select id="theme" data-i18n-label="theme" aria-label="${t('theme')}" title="${t('theme')}"><option value="system" data-i18n="system">${t('system')}</option><option value="light" data-i18n="light">${t('light')}</option><option value="dark" data-i18n="dark">${t('dark')}</option></select>
+        <div class="zt-field">
+          <label class="zt-label" for="account" data-i18n="account">${t('account')}</label>
+          <input class="zt-input" id="account" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${escapeHtml(options.account ?? '')}">
         </div>
-      </div>
-    </header>
-    <section class="content" aria-labelledby="title">
-      <h1 id="title">${t('title')}</h1>
-      <p class="intro" id="intro">${escapeHtml(options.message ?? browserMessages['zh-CN'].intro)}</p>
-      ${options.insecure ? `<p class="notice insecure" data-i18n="insecureNotice">${t('insecureNotice')}</p>` : ''}
-      <form id="login-form" method="post" action="/login">
-        <fieldset id="fields" disabled>
-          <div class="field">
-            <label for="server" data-i18n="server">${t('server')}</label>
-            <input id="server" name="server" type="url" autocomplete="url" inputmode="url" spellcheck="false" required placeholder="https://zentao.example.com" value="${escapeHtml(options.server ?? '')}" aria-describedby="server-hint http-notice">
-            <p class="hint" id="server-hint" data-i18n="serverHint">${t('serverHint')}</p>
-            <p class="notice" id="http-notice" data-i18n="httpNotice" hidden>${t('httpNotice')}</p>
-          </div>
-          <div class="field">
-            <label for="account" data-i18n="account">${t('account')}</label>
-            <input id="account" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${escapeHtml(options.account ?? '')}">
-          </div>
-          <div class="field">
-            <label for="password" data-i18n="password">${t('password')}</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" required>
-          </div>
-          <div class="actions">
-            <button class="primary" id="submit" type="submit">${t('submit')}</button>
-            <button class="secondary" id="cancel" type="button">${t('cancel')}</button>
-          </div>
-        </fieldset>
-      </form>
-      <noscript><p class="notice">${t('noScript')} / Please enable JavaScript and restart login from ZenTao CLI.</p></noscript>
-      <p class="feedback" id="feedback" role="status" aria-live="polite" tabindex="-1" hidden></p>
-      <p class="privacy" id="privacy" data-i18n="privacy">${t('privacy')}</p>
-    </section>
-  </main>
-    <footer>
-      <span>ZenTao CLI v${escapeHtml(getCliVersion())}</span>
+        <div class="zt-field">
+          <label class="zt-label" for="password" data-i18n="password">${t('password')}</label>
+          <input class="zt-input" id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="zt-actions">
+          <button class="button" id="submit" type="submit">${t('submit')}</button>
+          <button class="button button-secondary" id="cancel" type="button">${t('cancel')}</button>
+        </div>
+      </fieldset>
+    </form>
+    <noscript><p class="zt-notice zt-warning">${t('noScript')} / Please enable JavaScript and restart login from ZenTao CLI.</p></noscript>
+    <p class="zt-notice" id="feedback" role="status" aria-live="polite" tabindex="-1" hidden></p>
+    <p class="zt-caption" id="privacy" data-i18n="privacy">${t('privacy')}</p>
+    <footer class="zt-page-footer">
+      <span><span class="zt-product">ZenTao CLI </span>v${escapeHtml(getCliVersion())}</span>
       <a href="https://www.zentao.net/" target="_blank" rel="noopener noreferrer" data-i18n="website" data-i18n-label="websiteLabel" aria-label="${t('websiteLabel')}">${t('website')}</a>
 ${!brand || brand.repository ? `      <a href="${brand?.repository ?? "https://github.com/easysoft/zentao-cli"}" target="_blank" rel="noopener noreferrer" data-i18n-label="githubLabel" aria-label="${t('githubLabel')}">GitHub</a>` : ''}
     </footer>
-  </div>
+  </main>
   <script nonce="${escapeHtml(options.nonce)}">
     (() => {
       const messages = ${JSON.stringify(browserMessages).replace(/</g, '\\u003c')};
@@ -208,7 +140,7 @@ ${!brand || brand.repository ? `      <a href="${brand?.repository ?? "https://g
         }).find(Boolean) || 'en';
       }
       language.value = locale;
-      theme.value = document.documentElement.dataset.theme || 'system';
+      theme.value = preference;
       let stage = 'login';
       let pending = '';
       let feedbackState;
@@ -238,7 +170,8 @@ ${!brand || brand.repository ? `      <a href="${brand?.repository ?? "https://g
         render();
       });
       theme.addEventListener('change', () => {
-        document.documentElement.dataset.theme = theme.value;
+        preference = theme.value;
+        applyTheme();
         savePreference('theme', theme.value);
         render();
       });
@@ -246,7 +179,7 @@ ${!brand || brand.repository ? `      <a href="${brand?.repository ?? "https://g
 
       function showFeedback(key, state, args) {
         feedbackState = { key, args };
-        feedback.className = 'feedback ' + state;
+        feedback.className = 'zt-notice ' + state;
         feedback.hidden = false;
         render();
       }

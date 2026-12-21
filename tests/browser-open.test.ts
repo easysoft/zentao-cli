@@ -33,9 +33,14 @@ describe.skipIf(process.platform !== 'darwin' && process.platform !== 'linux')('
         try {
             if (script) writeFileSync(join(dir, process.platform === 'darwin' ? 'open' : 'xdg-open'), script, { mode: 0o700 });
             const proc = Bun.spawn({
-                cmd: [process.execPath, '-e', `import { openBrowser } from './src/auth/browser-open.ts'; console.log(await openBrowser(${JSON.stringify(url)}));`],
+                cmd: [process.execPath, '-e', `
+                    import { openBrowser } from './src/auth/browser-open.ts';
+                    const opened = await openBrowser(${JSON.stringify(url)});
+                    process.stdout.write(JSON.stringify(opened));
+                `],
                 cwd: process.cwd(),
-                env: { ...process.env, PATH: dir, OPENED_URL_FILE: argumentFile },
+                // Package scripts can force colored output even when stdout is piped.
+                env: { ...process.env, PATH: dir, OPENED_URL_FILE: argumentFile, FORCE_COLOR: '1' },
                 stdout: 'pipe',
                 stderr: 'pipe',
             });
@@ -44,7 +49,7 @@ describe.skipIf(process.platform !== 'darwin' && process.platform !== 'linux')('
             expect(error).toBe('');
             const argument = script?.includes('OPENED_URL_FILE') ? readFileSync(argumentFile, 'utf8') : undefined;
             if (argument) expect(argument).toBe(url);
-            return { opened: output.trim() === 'true', argument };
+            return { opened: JSON.parse(output), argument };
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
 import { formatBrandText, type ResolvedBrand } from '../src/brand.js';
 import { brandDocument, loadBrand, option, outputDirectory, prepareOutput } from './brand-config.js';
+import { printBuildSize } from './build-analysis.js';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const pkg = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'));
@@ -33,11 +34,12 @@ export function writeBrandAssets(directory: string, brand?: ResolvedBrand): void
     }
 }
 
-export async function buildDistribution(brandFile: string, outdir: string): Promise<void> {
+export async function buildDistribution(brandFile: string, outdir: string, analyze = false): Promise<void> {
     const brand = loadBrand(brandFile)!;
     prepareOutput(outdir);
     mkdirSync(join(outdir, 'dist'), { recursive: true });
     const result = await Bun.build({
+        metafile: analyze,
         entrypoints: [join(project, 'src/index.ts')], outdir: join(outdir, 'dist'), target: 'node', format: 'esm', packages: 'external', minify: true,
         define: { BUILD_VERSION: JSON.stringify(pkg.version), BUILD_BRAND: JSON.stringify(brand), BUILD_SKILL_FILES: 'undefined' },
     });
@@ -60,11 +62,12 @@ export async function buildDistribution(brandFile: string, outdir: string): Prom
     const generated = Bun.spawnSync([process.execPath, 'run', join(project, 'scripts/generate-command-reference.ts'), '--brand', resolve(brandFile), '--outdir', outdir], { cwd: project, stdout: 'inherit', stderr: 'inherit' });
     if (generated.exitCode) throw new Error('Command reference generation failed');
     console.log(`Built ${brand.packageName}@${pkg.version}: ${outdir}`);
+    if (analyze) printBuildSize(result);
 }
 
 if (import.meta.main) {
     const args = process.argv.slice(2);
     const brand = option(args, '--brand');
     if (!brand) throw new Error('--brand is required');
-    await buildDistribution(brand, outputDirectory(option(args, '--outdir'), project));
+    await buildDistribution(brand, outputDirectory(option(args, '--outdir'), project), args.includes('--analyze'));
 }

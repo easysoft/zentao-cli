@@ -15,7 +15,7 @@ import type { AuthProvider } from './server.js';
 import { withRequestSignal } from '../api/index.js';
 import { validateAssistant } from '../api/assistant.js';
 import { getScopeAliasTarget, normalizeActionParams, type ActionParamsInput } from '../modules/params.js';
-import { fileIdAtSite, supportsFileUrl } from '../modules/file-url.js';
+import { fileTargetAtSite, supportsFileUrl } from '../modules/file-url.js';
 import { moduleOutputSchema, outputSchema, toolError, toolResult } from './results.js';
 import { registerLinkTool } from './link-tool.js';
 
@@ -162,12 +162,12 @@ async function handleModuleTool(
     const params = normalizeActionParams(mod, action, input, url => {
         absoluteUrl = url;
         checkedSite = auth.getSiteUrl?.();
-        if (checkedSite !== undefined) fileIdAtSite(url, checkedSite);
+        if (checkedSite !== undefined) fileTargetAtSite(url, checkedSite);
     });
     const { client, config } = await auth.getContext(signal);
     // Bind to the actual client even when the provider switched sites or exposes no offline site.
     if (absoluteUrl !== undefined && checkedSite !== client.siteUrl) {
-        fileIdAtSite(absoluteUrl, client.siteUrl);
+        fileTargetAtSite(absoluteUrl, client.siteUrl);
     }
 
     const opts: ModuleActionOptions = {
@@ -260,7 +260,7 @@ export function registerModuleTools(server: McpServer, auth: AuthProvider, optio
                     ...actionContract(mod, definition),
                     ...(supportsFileUrl(mod.name, definition.name) ? {
                         description: (definition.name === 'read'
-                            ? '读取附件内容。MCP 对两种 stream 取值均返回 { encoding: "base64", content: "…" }。'
+                            ? '读取附件内容，支持文档中的 file-ajaxQuery 图片链接。MCP 对两种 stream 取值均返回 { encoding: "base64", content: "…" }。'
                             : '获取附件元数据，params.fileID 接受数字 ID 或 Base64 gid。')
                             + '顶层 url 可代替文件 ID，接受当前站点的附件读取或下载链接。',
                     } : {}),

@@ -26,7 +26,7 @@ zentao help bug create --format=json
 - 请求体使用 `--data '{"title":"示例"}'`、`--data @body.json` 或显式 `--data @-`。没有 `@-` 就不读取 stdin；POST 查询也遵守同一规则。
 - 写入富文本时，`--markdown` 将本次提供的 HTML 字段从 Markdown 转为 HTML，`--markdown spec,verify` 只转换指定字段。可选字段见动作帮助或 JSON 帮助中的 `markdownFields`。
 - 本地图片用 `<img src="file:./截图.png" alt="复现截图">` 或 Markdown 内联图片指定位置。`file:./` 和 `file:../` 相对执行目录，`file:~/` 相对用户主目录。保存时自动上传并按对象关联，缺图位置显示说明，JSON 告警见 `meta.fileWarnings`。
-- 与全局或输出选项重名的业务字段加 `data-` 前缀，例如 `task update 123 --data-deadline 2026-10-30` 和工作流的 `--data-fields`；JSON 字段名保持原样。
+- 与全局或输出选项重名的业务字段加 `data-` 前缀，例如基线的 `--data-version` 和工作流的 `--data-fields`。JSON 字段名保持原样。
 - 未知字段、非法值、重复来源冲突和多个范围会在认证之前失败。省略、空字符串与 null 不混同；null 仅在 schema 允许时有效。
 - `--ids 123,124` 仅用于支持批量的对象操作，与单个目标互斥，先校验全部 ID 再去重。创建多条记录请显式逐条调用 create，不将对象 ID 当成批量创建输入。
 - 删除需要确认；非交互调用必须 `--yes`。批量部分失败会保留逐项结果并返回非零退出码；`--batch-fail-fast` 跳过后续项，不回滚。
@@ -83,7 +83,7 @@ zentao mcp serve --transport http --url https://zentao.example.com
 
 stdout 用于结果和批量报告；stderr 用于进度、诊断和无法产生结果的错误。JSON 模式的参数错误也是 `{ok:false,error}`。退出码：0 成功、1 执行失败、2 用法错误、130 取消。
 
-`--no-input` 禁止浏览器和所有提示；`--yes` 只确认明确操作；`--quiet` 压制进度，保留结果和错误。`--color auto|always|never` 独立控制终端颜色。`--timeout` 限制单个请求，`--deadline` 限制整次命令，包括登录、预取与执行。
+`--no-input` 禁止浏览器和所有提示；`--yes` 只确认明确操作；`--quiet` 压制进度，保留结果和错误。`--color auto|always|never` 独立控制终端颜色。`--timeout` 限制单次 HTTP 请求，`--command-timeout` 限制整条命令，包括登录、预取与执行，单位均为毫秒。
 
 `login` / `logout` 保留根级入口，`login` 默认选中账号。`token` 保留纯文本和 JSON/raw 输出，`mcp` 直接启动服务，`mcp-server` 保留 HTTP 快捷入口；`mcp serve` / `mcp install` 同样可用。
 
@@ -100,7 +100,7 @@ MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST
 
 ## 覆盖范围
 
-开发版本 CLI **0.5.3** / SDK **0.9.7**，15 个内置一级命令、43 个模块、370 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
+开发版本 CLI **0.7.0** / SDK **0.9.10**，15 个内置一级命令、43 个模块、370 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
 
 <a id="global-options"></a>
 
@@ -120,7 +120,7 @@ MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST
 | --color &lt;mode&gt; | 颜色控制 |
 | --insecure | 跳过 TLS 证书验证 |
 | --timeout &lt;ms&gt; | 单次 HTTP 请求超时 |
-| --deadline &lt;ms&gt; | 整次命令期限，含认证和预取 |
+| --command-timeout &lt;ms&gt; | 整条命令的超时时间，含认证和预取 |
 
 环境变量：ZENTAO_URL、ZENTAO_ACCOUNT、ZENTAO_TOKEN 或 ZENTAO_PASSWORD；配置路径 --config → ZENTAO_CONFIG_FILE → 绝对路径 XDG_CONFIG_HOME/zentao/zentao.json → ~/.config/zentao/zentao.json。完整环境凭据不读取本地账号。
 
@@ -1944,29 +1944,29 @@ Usage: zentao project create-task [options] [target]
 创建项目任务（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
 
 Arguments:
-  target                   单个 projectID；也可使用命名参数
+  target                  单个 projectID；也可使用命名参数
 
 Options:
-  --project-id <value>     项目ID（必填）
-  --name <value>           任务名称（必填）
-  --execution-id <value>   所属执行；无执行项目可不传，有执行项目必须传
-  --type <value>           任务类型
-  --assigned-to <value>    指派给
-  --est-started <value>    预计开始
-  --data-deadline <value>  截止日期
-  --pri <value>            优先级
-  --estimate <value>       预计工时
-  --module <value>         所属模块
-  --story <value>          相关需求
-  --desc <value>           任务描述 (HTML)
-  --uid <value>            预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
-                           biz14.0 / max9.0 / ipd6.0 或更新版本。
-  --project <id>           projectID 或 scope/scopeID 别名
-  --execution <id>         executionID 或 scope/scopeID 别名
-  --data <json|@file|@->   JSON 对象、文件或显式标准输入
-  --markdown [fields]      将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部
-                           HTML 字段
-  -h, --help               显示命令帮助
+  --project-id <value>    项目ID（必填）
+  --name <value>          任务名称（必填）
+  --execution-id <value>  所属执行；无执行项目可不传，有执行项目必须传
+  --type <value>          任务类型
+  --assigned-to <value>   指派给
+  --est-started <value>   预计开始
+  --deadline <value>      截止日期
+  --pri <value>           优先级
+  --estimate <value>      预计工时
+  --module <value>        所属模块
+  --story <value>         相关需求
+  --desc <value>          任务描述 (HTML)
+  --uid <value>           预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
+                          biz14.0 / max9.0 / ipd6.0 或更新版本。
+  --project <id>          projectID 或 scope/scopeID 别名
+  --execution <id>        executionID 或 scope/scopeID 别名
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --markdown [fields]     将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部 HTML
+                          字段
+  -h, --help              显示命令帮助
 ```
 
 最低版本：22.5 / biz13.5 / max8.5 / ipd5.5。
@@ -1983,7 +1983,7 @@ Options:
 | --type | type | body | string | 否 | — | 任务类型<br>{} |
 | --assigned-to | assignedTo | body | string | 否 | — | 指派给<br>{} |
 | --est-started | estStarted | body | string | 否 | — | 预计开始<br>{} |
-| --data-deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
+| --deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
 | --pri | pri | body | integer | 否 | — | 优先级<br>{"format":"int32"} |
 | --estimate | estimate | body | number | 否 | — | 预计工时<br>{"format":"float"} |
 | --module | module | body | integer | 否 | — | 所属模块<br>{"format":"int32"} |
@@ -3083,6 +3083,7 @@ Options:
   --reviewer <value>      评审人员，如果无需评审则不传
   --project <value>       所属项目
   --execution <value>     所属执行
+  --plan <value>          所属计划
   --grade <value>         需求层级，可用的需求层级可以通过 story-getGrades 操作获取
   --uid <value>           预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
                           biz14.0 / max9.0 / ipd6.0 或更新版本。
@@ -3114,6 +3115,7 @@ Options:
 | --reviewer | reviewer | body | array | 否 | — | 评审人员，如果无需评审则不传<br>{"items":{"type":"string"}} |
 | --project | project | body | integer | 否 | — | 所属项目<br>{"format":"int32"} |
 | --execution | execution | body | integer | 否 | — | 所属执行<br>{"format":"int32"} |
+| --plan | plan | body | integer | 否 | — | 所属计划<br>{"format":"int32"} |
 | --grade | grade | body | integer | 否 | — | 需求层级，可用的需求层级可以通过 story-getGrades 操作获取<br>{} |
 | --uid | uid | body | string | 否 | — | 预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 / biz14.0 / max9.0 / ipd6.0 或更新版本。<br>{} |
 
@@ -4398,6 +4400,7 @@ Options:
   --steps <value>         重现步骤 (HTML)
   --story <value>         相关需求
   --assigned-to <value>   指派给
+  --deadline <value>      截止日期
   --uid <value>           预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
                           biz14.0 / max9.0 / ipd6.0 或更新版本。
   --product <id>          productID 或 scope/scopeID 别名
@@ -4424,6 +4427,7 @@ Options:
 | --steps | steps | body | string | 否 | — | 重现步骤 (HTML)<br>{} |
 | --story | story | body | integer | 否 | — | 相关需求<br>{"format":"int32"} |
 | --assigned-to | assignedTo | body | string | 否 | — | 指派给<br>{} |
+| --deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
 | --uid | uid | body | string | 否 | — | 预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 / biz14.0 / max9.0 / ipd6.0 或更新版本。<br>{} |
 
 <a id="action-bug-get"></a>
@@ -4674,23 +4678,23 @@ Usage: zentao bug confirm [options] [target]
 确认Bug（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
 
 Arguments:
-  target                   单个 bugID；也可使用命名参数
+  target                  单个 bugID；也可使用命名参数
 
 Options:
-  --bug-id <value>         Bug ID（必填）
-  --assigned-to <value>    指派给
-  --type <value>           Bug类型(codeerror 代码错误 | config 配置相关 | install 安装部署 |
-                           security 安全相关 | performance 性能问题 | standard 标准规范 |
-                           automation 测试脚本 | designdefect 设计缺陷 | others 其他)
-  --pri <value>            优先级，默认是3
-  --data-deadline <value>  截止日期
-  --status <value>         状态
-  --mailto <value>         抄送给
-  --comment <value>        备注
-  --data <json|@file|@->   JSON 对象、文件或显式标准输入
-  --ids <ids>              批量目标 ID，逗号分隔并去重
-  --batch-fail-fast        失败后跳过剩余目标
-  -h, --help               显示命令帮助
+  --bug-id <value>        Bug ID（必填）
+  --assigned-to <value>   指派给
+  --type <value>          Bug类型(codeerror 代码错误 | config 配置相关 | install 安装部署 |
+                          security 安全相关 | performance 性能问题 | standard 标准规范 |
+                          automation 测试脚本 | designdefect 设计缺陷 | others 其他)
+  --pri <value>           优先级，默认是3
+  --deadline <value>      截止日期
+  --status <value>        状态
+  --mailto <value>        抄送给
+  --comment <value>       备注
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --ids <ids>             批量目标 ID，逗号分隔并去重
+  --batch-fail-fast       失败后跳过剩余目标
+  -h, --help              显示命令帮助
 ```
 
 最低版本：22.5 / biz13.5 / max8.5 / ipd5.5。
@@ -4703,7 +4707,7 @@ Options:
 | --assigned-to | assignedTo | body | string | 否 | — | 指派给<br>{} |
 | --type | type | body | string | 否 | — | Bug类型(codeerror 代码错误 \| config 配置相关 \| install 安装部署 \| security 安全相关 \| performance 性能问题 \| standard 标准规范 \| automation 测试脚本 \| designdefect 设计缺陷 \| others 其他)<br>{} |
 | --pri | pri | body | integer | 否 | — | 优先级，默认是3<br>{"format":"int32"} |
-| --data-deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
+| --deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
 | --status | status | body | string | 否 | — | 状态<br>{} |
 | --mailto | mailto | body | array | 否 | — | 抄送给<br>{"items":{"type":"string"}} |
 | --comment | comment | body | string | 否 | — | 备注<br>{} |
@@ -5211,25 +5215,25 @@ Usage: zentao task create [options]
 创建任务（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
 
 Options:
-  --name <value>           任务名称（必填）
-  --execution-id <value>   所属执行（必填）
-  --type <value>           任务类型
-  --assigned-to <value>    指派给
-  --est-started <value>    预计开始
-  --data-deadline <value>  截止日期
-  --pri <value>            优先级
-  --estimate <value>       预计工时
-  --module <value>         所属模块
-  --story <value>          相关需求
-  --desc <value>           任务描述 (HTML)
-  --parent <value>         父任务
-  --uid <value>            预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
-                           biz14.0 / max9.0 / ipd6.0 或更新版本。
-  --execution <id>         executionID 或 scope/scopeID 别名
-  --data <json|@file|@->   JSON 对象、文件或显式标准输入
-  --markdown [fields]      将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部
-                           HTML 字段
-  -h, --help               显示命令帮助
+  --name <value>          任务名称（必填）
+  --execution-id <value>  所属执行（必填）
+  --type <value>          任务类型
+  --assigned-to <value>   指派给
+  --est-started <value>   预计开始
+  --deadline <value>      截止日期
+  --pri <value>           优先级
+  --estimate <value>      预计工时
+  --module <value>        所属模块
+  --story <value>         相关需求
+  --desc <value>          任务描述 (HTML)
+  --parent <value>        父任务
+  --uid <value>           预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
+                          biz14.0 / max9.0 / ipd6.0 或更新版本。
+  --execution <id>        executionID 或 scope/scopeID 别名
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --markdown [fields]     将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部 HTML
+                          字段
+  -h, --help              显示命令帮助
 ```
 
 最低版本：22.0 / biz13.0 / max8.0 / ipd5.0。
@@ -5243,7 +5247,7 @@ Options:
 | --type | type | body | string | 否 | — | 任务类型<br>{} |
 | --assigned-to | assignedTo | body | string | 否 | — | 指派给<br>{} |
 | --est-started | estStarted | body | string | 否 | — | 预计开始<br>{} |
-| --data-deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
+| --deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
 | --pri | pri | body | integer | 否 | — | 优先级<br>{"format":"int32"} |
 | --estimate | estimate | body | number | 否 | — | 预计工时<br>{"format":"float"} |
 | --module | module | body | integer | 否 | — | 所属模块<br>{"format":"int32"} |
@@ -5291,30 +5295,30 @@ Usage: zentao task update [options] [target]
 修改任务（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
 
 Arguments:
-  target                   单个 taskID；也可使用命名参数
+  target                  单个 taskID；也可使用命名参数
 
 Options:
-  --task-id <value>        任务ID（必填）
-  --name <value>           任务名称
-  --type <value>           任务类型
-  --assigned-to <value>    指派给
-  --est-started <value>    预计开始
-  --data-deadline <value>  截止日期
-  --pri <value>            优先级
-  --estimate <value>       预计工时
-  --module <value>         所属模块
-  --story <value>          相关需求
-  --desc <value>           任务描述 (HTML)
-  --execution <value>      目标执行 ID。目标执行须与任务同项目，且当前用户可访问原执行和目标执行。
-  --parent <value>         父任务
-  --uid <value>            预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
-                           biz14.0 / max9.0 / ipd6.0 或更新版本。
-  --data <json|@file|@->   JSON 对象、文件或显式标准输入
-  --markdown [fields]      将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部
-                           HTML 字段
-  --ids <ids>              批量目标 ID，逗号分隔并去重
-  --batch-fail-fast        失败后跳过剩余目标
-  -h, --help               显示命令帮助
+  --task-id <value>       任务ID（必填）
+  --name <value>          任务名称
+  --type <value>          任务类型
+  --assigned-to <value>   指派给
+  --est-started <value>   预计开始
+  --deadline <value>      截止日期
+  --pri <value>           优先级
+  --estimate <value>      预计工时
+  --module <value>        所属模块
+  --story <value>         相关需求
+  --desc <value>          任务描述 (HTML)
+  --execution <value>     目标执行 ID。目标执行须与任务同项目，且当前用户可访问原执行和目标执行。
+  --parent <value>        父任务
+  --uid <value>           预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
+                          biz14.0 / max9.0 / ipd6.0 或更新版本。
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --markdown [fields]     将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部 HTML
+                          字段
+  --ids <ids>             批量目标 ID，逗号分隔并去重
+  --batch-fail-fast       失败后跳过剩余目标
+  -h, --help              显示命令帮助
 ```
 
 最低版本：22.0 / biz13.0 / max8.0 / ipd5.0。
@@ -5330,7 +5334,7 @@ Options:
 | --type | type | body | string | 否 | — | 任务类型<br>{} |
 | --assigned-to | assignedTo | body | string | 否 | — | 指派给<br>{} |
 | --est-started | estStarted | body | string | 否 | — | 预计开始<br>{} |
-| --data-deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
+| --deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
 | --pri | pri | body | integer | 否 | — | 优先级<br>{"format":"int32"} |
 | --estimate | estimate | body | number | 否 | — | 预计工时<br>{"format":"float"} |
 | --module | module | body | integer | 否 | — | 所属模块<br>{"format":"int32"} |
@@ -5744,25 +5748,25 @@ Usage: zentao issue create [options]
 创建问题（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
 
 Options:
-  --object-id <value>      所属项目（必填）
-  --from <value>           来源，0 表示直接创建
-  --title <value>          问题名称（必填）
-  --type <value>           类型(design 设计问题 | code 程序缺陷 | performance 性能问题 |
-                           version 版本控制 | storyadd 需求新增 | storychanged 需求修改 |
-                           storyremoved 需求删除 | data 数据问题)（必填）
-  --severity <value>       严重程度(1 严重 | 2 较严重 | 3 较小 | 4 建议)（必填）
-  --pri <value>            优先级(1-4)
-  --execution <value>      所属执行
-  --assigned-to <value>    指派给
-  --owner <value>          提出人
-  --data-deadline <value>  计划解决日期
-  --desc <value>           描述 (HTML)
-  --uid <value>            预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
-                           biz14.0 / max9.0 / ipd6.0 或更新版本。
-  --data <json|@file|@->   JSON 对象、文件或显式标准输入
-  --markdown [fields]      将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部
-                           HTML 字段
-  -h, --help               显示命令帮助
+  --object-id <value>     所属项目（必填）
+  --from <value>          来源，0 表示直接创建
+  --title <value>         问题名称（必填）
+  --type <value>          类型(design 设计问题 | code 程序缺陷 | performance 性能问题 |
+                          version 版本控制 | storyadd 需求新增 | storychanged 需求修改 |
+                          storyremoved 需求删除 | data 数据问题)（必填）
+  --severity <value>      严重程度(1 严重 | 2 较严重 | 3 较小 | 4 建议)（必填）
+  --pri <value>           优先级(1-4)
+  --execution <value>     所属执行
+  --assigned-to <value>   指派给
+  --owner <value>         提出人
+  --deadline <value>      计划解决日期
+  --desc <value>          描述 (HTML)
+  --uid <value>           预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
+                          biz14.0 / max9.0 / ipd6.0 或更新版本。
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --markdown [fields]     将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部 HTML
+                          字段
+  -h, --help              显示命令帮助
 ```
 
 最低版本：22.5 / biz13.5 / max8.5 / ipd5.5。
@@ -5780,7 +5784,7 @@ Options:
 | --execution | execution | body | integer | 否 | — | 所属执行<br>{"format":"int32"} |
 | --assigned-to | assignedTo | body | string | 否 | — | 指派给<br>{} |
 | --owner | owner | body | string | 否 | — | 提出人<br>{} |
-| --data-deadline | deadline | body | string | 否 | — | 计划解决日期<br>{} |
+| --deadline | deadline | body | string | 否 | — | 计划解决日期<br>{} |
 | --desc | desc | body | string | 否 | — | 描述 (HTML)<br>{} |
 | --uid | uid | body | string | 否 | — | 预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 / biz14.0 / max9.0 / ipd6.0 或更新版本。<br>{} |
 
@@ -6772,24 +6776,24 @@ Usage: zentao feedback create-task [options] [target]
 反馈转任务（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
 
 Arguments:
-  target                   单个 feedbackID；也可使用命名参数
+  target                  单个 feedbackID；也可使用命名参数
 
 Options:
-  --feedback-id <value>    反馈ID（必填）
-  --execution-id <value>   所属执行（必填）
-  --name <value>           任务名称（必填）
-  --type <value>           任务类型
-  --assigned-to <value>    指派给
-  --est-started <value>    预计开始
-  --data-deadline <value>  截止日期
-  --desc <value>           任务描述 (HTML)
-  --uid <value>            预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
-                           biz14.0 / max9.0 / ipd6.0 或更新版本。
-  --execution <id>         executionID 或 scope/scopeID 别名
-  --data <json|@file|@->   JSON 对象、文件或显式标准输入
-  --markdown [fields]      将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部
-                           HTML 字段
-  -h, --help               显示命令帮助
+  --feedback-id <value>   反馈ID（必填）
+  --execution-id <value>  所属执行（必填）
+  --name <value>          任务名称（必填）
+  --type <value>          任务类型
+  --assigned-to <value>   指派给
+  --est-started <value>   预计开始
+  --deadline <value>      截止日期
+  --desc <value>          任务描述 (HTML)
+  --uid <value>           预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
+                          biz14.0 / max9.0 / ipd6.0 或更新版本。
+  --execution <id>        executionID 或 scope/scopeID 别名
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --markdown [fields]     将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部 HTML
+                          字段
+  -h, --help              显示命令帮助
 ```
 
 最低版本：22.5 / biz13.5 / max8.5 / ipd5.5。
@@ -6806,7 +6810,7 @@ Options:
 | --type | type | body | string | 否 | — | 任务类型<br>{} |
 | --assigned-to | assignedTo | body | string | 否 | — | 指派给<br>{} |
 | --est-started | estStarted | body | string | 否 | — | 预计开始<br>{} |
-| --data-deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
+| --deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
 | --desc | desc | body | string | 否 | — | 任务描述 (HTML)<br>{} |
 | --uid | uid | body | string | 否 | — | 预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 / biz14.0 / max9.0 / ipd6.0 或更新版本。<br>{} |
 
@@ -7067,21 +7071,21 @@ Usage: zentao ticket create [options]
 创建工单（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
 
 Options:
-  --product <value>        所属产品（必填）
-  --module <value>         所属模块
-  --title <value>          标题（必填）
-  --type <value>           类型(code 程序报错 | data 数据错误 | stuck 流程卡断 | security 安全问题
-                           | affair 事务)
-  --desc <value>           描述 (HTML)
-  --assigned-to <value>    指派给
-  --data-deadline <value>  截止日期
-  --opened-build <value>   影响版本
-  --uid <value>            预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
-                           biz14.0 / max9.0 / ipd6.0 或更新版本。
-  --data <json|@file|@->   JSON 对象、文件或显式标准输入
-  --markdown [fields]      将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部
-                           HTML 字段
-  -h, --help               显示命令帮助
+  --product <value>       所属产品（必填）
+  --module <value>        所属模块
+  --title <value>         标题（必填）
+  --type <value>          类型(code 程序报错 | data 数据错误 | stuck 流程卡断 | security 安全问题
+                          | affair 事务)
+  --desc <value>          描述 (HTML)
+  --assigned-to <value>   指派给
+  --deadline <value>      截止日期
+  --opened-build <value>  影响版本
+  --uid <value>           预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
+                          biz14.0 / max9.0 / ipd6.0 或更新版本。
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --markdown [fields]     将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部 HTML
+                          字段
+  -h, --help              显示命令帮助
 ```
 
 最低版本：22.0 / biz13.0 / max8.0 / ipd5.0。
@@ -7096,7 +7100,7 @@ Options:
 | --type | type | body | string | 否 | — | 类型(code 程序报错 \| data 数据错误 \| stuck 流程卡断 \| security 安全问题 \| affair 事务)<br>{} |
 | --desc | desc | body | string | 否 | — | 描述 (HTML)<br>{} |
 | --assigned-to | assignedTo | body | string | 否 | — | 指派给<br>{} |
-| --data-deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
+| --deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
 | --opened-build | openedBuild | body | array | 否 | — | 影响版本<br>{"items":{"type":"string"}} |
 | --uid | uid | body | string | 否 | — | 预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 / biz14.0 / max9.0 / ipd6.0 或更新版本。<br>{} |
 
@@ -7223,27 +7227,27 @@ Usage: zentao ticket update [options] [target]
 修改工单（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
 
 Arguments:
-  target                   单个 ticketID；也可使用命名参数
+  target                  单个 ticketID；也可使用命名参数
 
 Options:
-  --ticket-id <value>      工单ID（必填）
-  --product <value>        所属产品
-  --module <value>         所属模块
-  --title <value>          标题
-  --type <value>           类型(code 程序报错 | data 数据错误 | stuck 流程卡断 | security 安全问题
-                           | affair 事务)
-  --desc <value>           描述 (HTML)
-  --assigned-to <value>    指派给
-  --data-deadline <value>  截止日期
-  --opened-build <value>   影响版本
-  --uid <value>            预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
-                           biz14.0 / max9.0 / ipd6.0 或更新版本。
-  --data <json|@file|@->   JSON 对象、文件或显式标准输入
-  --markdown [fields]      将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部
-                           HTML 字段
-  --ids <ids>              批量目标 ID，逗号分隔并去重
-  --batch-fail-fast        失败后跳过剩余目标
-  -h, --help               显示命令帮助
+  --ticket-id <value>     工单ID（必填）
+  --product <value>       所属产品
+  --module <value>        所属模块
+  --title <value>         标题
+  --type <value>          类型(code 程序报错 | data 数据错误 | stuck 流程卡断 | security 安全问题
+                          | affair 事务)
+  --desc <value>          描述 (HTML)
+  --assigned-to <value>   指派给
+  --deadline <value>      截止日期
+  --opened-build <value>  影响版本
+  --uid <value>           预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
+                          biz14.0 / max9.0 / ipd6.0 或更新版本。
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --markdown [fields]     将 Markdown 转为 HTML。可选 desc，多个字段用逗号分隔，省略时转换本次提供的全部 HTML
+                          字段
+  --ids <ids>             批量目标 ID，逗号分隔并去重
+  --batch-fail-fast       失败后跳过剩余目标
+  -h, --help              显示命令帮助
 ```
 
 最低版本：22.0 / biz13.0 / max8.0 / ipd5.0。
@@ -7261,7 +7265,7 @@ Options:
 | --type | type | body | string | 否 | — | 类型(code 程序报错 \| data 数据错误 \| stuck 流程卡断 \| security 安全问题 \| affair 事务)<br>{} |
 | --desc | desc | body | string | 否 | — | 描述 (HTML)<br>{} |
 | --assigned-to | assignedTo | body | string | 否 | — | 指派给<br>{} |
-| --data-deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
+| --deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
 | --opened-build | openedBuild | body | array | 否 | — | 影响版本<br>{"items":{"type":"string"}} |
 | --uid | uid | body | string | 否 | — | 预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 / biz14.0 / max9.0 / ipd6.0 或更新版本。<br>{} |
 
@@ -8163,8 +8167,8 @@ Options:
   --file <value>          本地文件路径，将按 multipart/form-data 上传（必填）
   --object-type <value>   关联对象类型(bug 缺陷 | story 需求 | task 任务 | testcase 用例)
   --object-id <value>     关联对象ID
-  --extra <value>         附件标记，默认 editor（文档编辑器图片），23.0 / biz14.0 / max9.0 /
-                          ipd6.0 起支持；显式空字符串用于普通附件，其他值由服务端按空字符串处理
+  --extra <value>         附件标记，默认为空字符串（普通附件），编辑器图片用 editor。23.0 / biz14.0 /
+                          max9.0 / ipd6.0 起支持
   --data <json|@file|@->  JSON 对象、文件或显式标准输入
   -h, --help              显示命令帮助
 ```
@@ -8179,7 +8183,7 @@ Options:
 | --file | file | body | string | 是 | — | 本地文件路径，将按 multipart/form-data 上传<br>{"format":"binary"} |
 | --object-type | objectType | body | string | 否 | — | 关联对象类型(bug 缺陷 \| story 需求 \| task 任务 \| testcase 用例)<br>{} |
 | --object-id | objectID | body | integer | 否 | — | 关联对象ID<br>{"format":"int32"} |
-| --extra | extra | body | string | 否 | "editor" | 附件标记，默认 editor（文档编辑器图片），23.0 / biz14.0 / max9.0 / ipd6.0 起支持；显式空字符串用于普通附件，其他值由服务端按空字符串处理<br>{"options":[{"value":"","label":"普通附件"},{"value":"editor","label":"文档编辑器图片"}]} |
+| --extra | extra | body | string | 否 | "" | 附件标记，默认为空字符串（普通附件），编辑器图片用 editor。23.0 / biz14.0 / max9.0 / ipd6.0 起支持<br>{"options":[{"value":"","label":"普通附件"},{"value":"editor","label":"文档编辑器图片"}]} |
 
 <a id="action-file-update"></a>
 
@@ -8249,15 +8253,17 @@ Usage: zentao file get [options] [target]
 获取附件信息（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
 
 Arguments:
-  target              单个附件标识或当前站点的附件 URL，--file-id 可单独指定标识
+  target                 单个附件标识或当前站点的附件 URL，--file-id 可单独指定标识
 
 Options:
-  --file-id <value>   附件 ID 或 Base64 编码 gid
-  --ids <ids>         批量目标 ID，逗号分隔并去重
-  --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
-  --html-to-markdown  显式将富文本字段转换为 Markdown
-  -h, --help          显示命令帮助
+  --file-id <value>      附件 ID 或 Base64 编码 gid
+  --object-type <value>  按 GID 查询时优先匹配的所属对象类型
+  --object-id <value>    按 GID 查询时优先匹配的所属对象 ID，仍需核对返回的文件归属
+  --ids <ids>            批量目标 ID，逗号分隔并去重
+  --batch-fail-fast      失败后跳过剩余目标
+  --fields <fields>      返回字段，逗号分隔
+  --html-to-markdown     显式将富文本字段转换为 Markdown
+  -h, --help             显示命令帮助
 ```
 
 最低版本：22.5 / biz13.5 / max8.5 / ipd5.5。
@@ -8269,6 +8275,8 @@ Options:
 | 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
 | --- | --- | --- | --- | --- | --- | --- |
 | --file-id | fileID | path | integer 或 string | 是 | — | 附件 ID 或 Base64 编码 gid<br>{} |
+| --object-type | objectType | query | string | 否 | — | 按 GID 查询时优先匹配的所属对象类型<br>{} |
+| --object-id | objectID | query | number | 否 | — | 按 GID 查询时优先匹配的所属对象 ID，仍需核对返回的文件归属<br>{} |
 
 <a id="action-file-read"></a>
 
@@ -8280,7 +8288,7 @@ Usage: zentao file read [options] [target]
 读取附件内容（最低版本：23.0 / biz14.0 / max9.0 / ipd6.0）
 
 Arguments:
-  target             单个附件标识或当前站点的附件 URL，--file-id 可单独指定标识
+  target             附件数字 ID 或当前站点的附件 URL，支持文档中的 file-ajaxQuery 图片链接
 
 Options:
   --file-id <value>  附件数字 ID
@@ -8293,7 +8301,7 @@ Options:
 
 最低版本：23.0 / biz14.0 / max9.0 / ipd6.0。
 
-读取附件内容。位置参数接受数字 ID 或当前站点的附件 URL。CLI 默认输出 Base64，--format=raw 保留服务端字节或文本。使用 --output <path> 将原始附件流式保存到文件。
+读取附件内容。位置参数接受数字 ID 或当前站点的附件 URL，支持文档中的 file-ajaxQuery 图片链接。CLI 默认输出 Base64，--format=raw 保留服务端字节或文本。使用 --output <path> 将原始附件流式保存到文件。
 
 能力：只读；批量：--ids；分页：不支持；本地文件：否。
 
@@ -14033,23 +14041,23 @@ Usage: zentao nc update [options] [target]
 编辑不符合项（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
 
 Arguments:
-  target                   单个 ncID；也可使用命名参数
+  target                  单个 ncID；也可使用命名参数
 
 Options:
-  --nc-id <value>          ncID（必填）
-  --title <value>          不符合项名称（必填）
-  --type <value>           不符合项分类
-  --execution <value>      所属执行 ID，项目级不符合项传 0。
-  --auditplan <value>      质量保证计划 ID，基于质量保证计划的不符合项必填。
-  --list-id <value>        检查清单项 ID，基于质量保证计划的不符合项必填。
-  --severity <value>       严重程度(1 严重 | 2 中等 | 3 轻微)（必填）
-  --assigned-to <value>    指派人账号。
-  --data-deadline <value>  计划解决日期。
-  --desc <value>           完成情况说明。
-  --data <json|@file|@->   JSON 对象、文件或显式标准输入
-  --ids <ids>              批量目标 ID，逗号分隔并去重
-  --batch-fail-fast        失败后跳过剩余目标
-  -h, --help               显示命令帮助
+  --nc-id <value>         ncID（必填）
+  --title <value>         不符合项名称（必填）
+  --type <value>          不符合项分类
+  --execution <value>     所属执行 ID，项目级不符合项传 0。
+  --auditplan <value>     质量保证计划 ID，基于质量保证计划的不符合项必填。
+  --list-id <value>       检查清单项 ID，基于质量保证计划的不符合项必填。
+  --severity <value>      严重程度(1 严重 | 2 中等 | 3 轻微)（必填）
+  --assigned-to <value>   指派人账号。
+  --deadline <value>      计划解决日期。
+  --desc <value>          完成情况说明。
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --ids <ids>             批量目标 ID，逗号分隔并去重
+  --batch-fail-fast       失败后跳过剩余目标
+  -h, --help              显示命令帮助
 ```
 
 最低版本：22.7 / biz13.7 / max8.7 / ipd5.7。
@@ -14068,7 +14076,7 @@ Options:
 | --list-id | listID | body | integer | 否 | — | 检查清单项 ID，基于质量保证计划的不符合项必填。<br>{"format":"int32"} |
 | --severity | severity | body | integer | 是 | — | 严重程度(1 严重 \| 2 中等 \| 3 轻微)<br>{"format":"int32"} |
 | --assigned-to | assignedTo | body | string | 否 | — | 指派人账号。<br>{} |
-| --data-deadline | deadline | body | string | 否 | — | 计划解决日期。<br>{} |
+| --deadline | deadline | body | string | 否 | — | 计划解决日期。<br>{} |
 | --desc | desc | body | string | 否 | — | 完成情况说明。<br>{} |
 
 <a id="action-nc-delete"></a>

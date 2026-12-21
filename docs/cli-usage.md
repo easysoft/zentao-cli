@@ -223,7 +223,7 @@ zentao link parse 'https://zentao.example.com/bug-view-329.html' --format=json
 
 ### API 覆盖与版本兼容
 
-CLI 使用 `zentao-api 0.9.7` 的注册表，提供 43 个模块、370 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
+CLI 使用 `zentao-api 0.9.10` 的注册表，提供 43 个模块、370 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
 
 | 场景 | CLI 示例 | 使用条件 |
 | --- | --- | --- |
@@ -241,9 +241,13 @@ MCP 对应使用 `zentao_story` 的 `submitReview`、`review`，`zentao_testtask
 
 CLI 和 stdio MCP 保存富文本时可以上传本机图片。图片上传失败但正文保存成功时，CLI 的 JSON 结果在 `meta.fileWarnings` 中返回警告，批量结果将警告列在对应对象下。终端和 raw 模式将警告写入 stderr。MCP 返回 `structuredContent.fileWarnings`。如果服务端未确认保存结果，请先按错误中的 `uid` 和 `fileIDs` 核对附件归属，再决定是否重试。
 
+按 GID 查询时，可用 `zentao file get <已编码的GID> --object-type doc --object-id 21` 优先匹配指定文档。禅道可能回退到全局查询，使用返回的附件前应核对 `objectType`、`objectID` 和 `gid`。
+
 `zentao file read 42 --output ./attachment.pdf` 将附件流式写入文件，下载成功后替换目标文件。普通终端和 JSON 输出使用 Base64。`--format=raw` 可将原始字节重定向到管道，显式指定 `--stream=1` 时输出服务端返回的 Base64 文本。MCP 的 `file/read` 在 `data` 中返回 `{encoding:"base64",content:"…"}`。大附件优先使用 CLI 的 `--output`。
 
-可以把图片地址或附件下载链接直接作为位置参数。相对链接使用当前站点，带域名的链接需要匹配所选站点的协议、主机、端口和安装目录。链接在本地解析为单个文件 ID，与 `--file-id`、`--ids` 互斥。带有 `&` 的链接请用引号包起来。
+可以把图片地址或附件下载链接直接作为位置参数。相对链接使用当前站点，带域名的链接需要匹配所选站点的协议、主机、端口和安装目录。链接与 `--file-id`、`--ids` 互斥。带有 `&` 的链接请用引号包起来。
+
+用 `zentao doc get <文档ID> --fields content --format=json` 读取协同文档时，`data.content` 会保留 Markdown 图片链接。将 `![图片说明](URL)` 中的 URL 原样传给 `zentao file read` 即可读取图片。对于 `file-ajaxQuery` 链接，CLI 会核对图片的 gid 和所属文档。同一个 gid 关联其他文档时，CLI 会再按当前文档和图片原文件名查找附件。
 
 ```bash
 zentao file get '/file-read-298.png' --fields id,title,extension,size
@@ -273,7 +277,11 @@ SDK 0.8.1 的解除关联改为 `zentao relation unlink 8 --yes`，请求 `DELET
 
 配置获取失败默认中止调用；版本不足时返回 `E2010`，提示操作、当前版本和最低版本，更新操作的自动补全预读也不会执行。版本格式错误返回 `E2011`，配置缺少有效版本字段返回 `E2012`。`raw` 输出同样执行版本检查。
 
-CLI 的文本帮助、JSON 帮助和 shell 补全只列出所选站点版本支持的模块与动作。CLI 优先使用所选 Profile 最近 24 小时登录时保存的版本。配置较旧或只有 `ZENTAO_URL` 时，会匿名查询站点版本。站点超时或无法连接时，可使用该 Profile 上次保存的版本查看帮助。没有选定站点时，帮助和补全离线列出完整命令。
+CLI 的文本帮助、JSON 帮助和 shell 补全按站点版本列出可用操作。优先使用所选 Profile 最近 24 小时内登录时保存的版本。没有近期登录记录时，CLI 会匿名查询站点版本，帮助和补全在 24 小时内复用查询结果。断网或查询超时时，CLI 沿用上次已知的版本。没有可用版本或未选择站点时，列出完整命令。
+
+帮助和补全查询版本时默认等待 500 毫秒，可通过 `--timeout` 或 Profile 的 `timeout` 调整。补全遇到网络故障后，5 秒内连续按 Tab 会直接使用离线结果。执行 `zentao help` 或显式指定 `--timeout` 可立即重试。
+
+缓存仅保存版本号和查询时间，位于 `$XDG_CACHE_HOME/zentao/versions/`，默认使用 `~/.cache/zentao/versions/`。查询不会改写登录配置，业务命令仍按实际站点版本校验。
 
 HTTP 和 stdio MCP 在发现工具时匿名读取站点版本，并复用 SDK 最长 24 小时的配置缓存。工具列表和动作枚举只包含当前版本与 MCP 启动选项都允许的操作。显式查询旧版不支持的动作时，`zentao_action_help` 返回 `available: false`、本站版本和最低版本要求。stdio MCP 切换 Profile 后会通知客户端刷新工具列表。
 
@@ -291,8 +299,8 @@ zentao doc create-my-doc --space-id=1 --lib-id=2 --data '{"title":"开发说明"
 # 修改文档库，自动从同一路径的详情接口补全已有字段
 zentao doc update-lib --lib-id=2 --name=开发文档
 
-# 上传普通 Bug 附件（默认上限 50 MiB）。省略 --extra 时 SDK 发送编辑器图片标记 editor
-zentao file create --file=/path/to/screenshot.png --object-type=bug --object-id=1 --extra=''
+# 上传普通 Bug 附件（默认上限 50 MiB）。省略 --extra 时 CLI 发送空字符串
+zentao file create --file=/path/to/screenshot.png --object-type=bug --object-id=1
 
 # 查看路径、查询、请求体参数和最低版本
 zentao doc create-my-doc --help
@@ -300,9 +308,20 @@ zentao doc create-my-doc --help
 
 首个位置参数是首个路径目标的简写，其他路径参数使用各自的 kebab-case 选项。`doc`、`my` 等没有默认 `list` 的模块，在省略操作时会显示帮助。命名的列表、详情、创建、更新和删除操作遵循各自的类型，删除操作仍需确认或显式 `--yes`。
 
-### 在富文本中插入本地图片
+### 在协同文档和富文本中插入本地图片
 
-把本地图片写在需要显示的位置。CLI 会先上传图片，再用同一 Token 和自动生成的 UID 保存对象。下面的命令将两张截图插入产品 12 的 Bug 重现步骤。
+创建或更新协同文档时，直接在 Markdown 正文中写 `![说明](file:./图片.png)`，无需 `--markdown`。CLI 会先上传本地图片，把地址替换为协同编辑器可加载的完整网址，保留正文格式、图片说明和标题。已有网址、普通链接和代码示例保持原样。
+
+```bash
+zentao doc create-my-doc --space-id 1 --lib-id 2 --title '登录说明' \
+  --content '![登录页面](file:./login.png)'
+
+zentao doc update 123 --content '![新版登录页面](<file:./登录 页面.png> "新版界面")'
+```
+
+`doc update` 中的 `--content` 会替换整篇正文。只修改标题时，CLI 不会上传原正文里引用的本地文件。
+
+HTML 字段可直接写 `<img>`，也可用 `--markdown` 转换 Markdown。以下示例在 Bug 重现步骤中插入截图。
 
 ```bash
 zentao bug create --product 12 --opened-build trunk --title '登录失败' \
@@ -312,7 +331,7 @@ zentao bug update 329 --markdown --steps '![复现截图1](file:./screenshot-1.p
 ```
 
 - `file:./` 和 `file:../` 从命令执行目录查找，`file:~/` 从当前用户主目录查找，`file:///` 用于绝对路径。`--data @body.json` 和 `--data @-` 同样以命令执行目录解析相对路径。Markdown 路径中有空格时可写 `![截图](<file:./登录 页面.png>)`。
-- 图片保留磁盘文件名，`alt` 用作正文说明。同一文件在一次对象保存中只上传一次。`--ids` 批量更新时，每个对象使用独立 UID。本地 stdio MCP 可在 HTML 字段中使用相同路径。
+- 图片保留磁盘文件名，`alt` 用作正文说明。同一文件在一次对象保存中只上传一次。CLI 用同一 Token 和 UID 上传图片并保存对象，`--ids` 批量更新时每个对象使用独立 UID。本地 stdio MCP 可使用相同路径。
 - 某张图片读取或上传失败时，其位置显示“图片未上传：说明”，省略说明时显示文件名。其他内容继续保存。JSON 输出在 `meta.fileWarnings` 中列出路径和原因，表格和 `raw` 输出将告警写入 stderr。
 
 自动关联与分步预上传使用相同的服务端 UID 机制，适用版本见下节。
@@ -323,7 +342,7 @@ zentao bug update 329 --markdown --steps '![复现截图1](file:./screenshot-1.p
 
 ```bash
 uid=$(node -p "require('node:crypto').randomUUID()")
-zentao file create --file ./screenshot.png --uid "$uid" --format=json
+zentao file create --file ./screenshot.png --extra=editor --uid "$uid" --format=json
 
 # 假设上传返回的文件 ID 为 42，把它引用在 Bug 329 的重现步骤里
 zentao bug update 329 --uid "$uid" --steps '<img src="file:42" alt="复现截图">'
@@ -353,7 +372,7 @@ zentao help bug create --format=json
 - 数字、布尔和数组按当前动作的 schema 校验；`--count` / `--no-count` 或 `--count=false` 明确设置布尔值。
 - 简单数组可重复选项（`--lib-ids 12 --lib-ids 18`），复杂数组使用 JSON。JSON 内保留 SDK 字段名和类型。
 - 请求体使用 `--data '{"title":"示例"}'`、`--data @body.json` 或显式 `--data @-`。没有 `@-` 就不读取 stdin；POST 查询也遵守同一规则。
-- 与全局或输出选项重名的业务字段加 `data-` 前缀，例如 `task update 123 --data-deadline 2026-10-30` 和工作流的 `--data-fields`；JSON 字段名保持原样。
+- 与全局或输出选项重名的业务字段加 `data-` 前缀，例如基线的 `--data-version` 和工作流的 `--data-fields`。JSON 字段名保持原样。
 - 未知字段、非法值、重复来源冲突和多个范围会在认证之前失败。省略、空字符串与 null 不混同；null 仅在 schema 允许时有效。
 - `--ids 123,124` 仅用于支持批量的对象操作，与单个目标互斥，先校验全部 ID 再去重。创建多条记录请显式逐条调用 create，不将对象 ID 当成批量创建输入。
 - 删除需要确认；非交互调用必须 `--yes`。批量部分失败会保留逐项结果并返回非零退出码；`--batch-fail-fast` 跳过后续项，不回滚。
@@ -387,7 +406,8 @@ zentao profile list
 zentao profile use 'admin@https://zentao.example.com'
 zentao auth status --verify --format=json
 zentao --profile 'admin@https://zentao.example.com' product list --page-size 20
-zentao bug create --product 12 --title '登录失败' --opened-build trunk
+zentao story create --product 12 --title '支持验证码登录' --plan 10
+zentao bug create --product 12 --title '登录失败' --opened-build trunk --deadline 2027-01-02
 cat query.json | zentao db query --data @- --format=json
 zentao knowledge search --keywords 登录 --keywords 超时 --lib-ids 12 --page 2
 zentao bug resolve --ids 123,124 --resolution fixed --format=json
@@ -427,7 +447,7 @@ zentao mcp serve --transport http --url https://zentao.example.com
 
 stdout 用于结果和批量报告；stderr 用于进度、诊断和无法产生结果的错误。JSON 模式的参数错误也是 `{ok:false,error}`。退出码：0 成功、1 执行失败、2 用法错误、130 取消。
 
-`--no-input` 禁止浏览器和所有提示；`--yes` 只确认明确操作；`--quiet` 压制进度，保留结果和错误。`--color auto|always|never` 独立控制终端颜色。`--timeout` 限制单个请求，`--deadline` 限制整次命令，包括登录、预取与执行。
+`--no-input` 禁止浏览器和所有提示；`--yes` 只确认明确操作；`--quiet` 压制进度，保留结果和错误。`--color auto|always|never` 独立控制终端颜色。`--timeout` 限制单次 HTTP 请求，`--command-timeout` 限制整条命令，包括登录、预取与执行，单位均为毫秒。
 
 MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST 搜索可供只读工具使用；SQL 查询保守地留在写工具组。HTTP MCP 不发现或执行本地文件上传；stdio 可上传。取消涵盖认证和业务调用，取消一个并发调用不会终止其他调用。
 

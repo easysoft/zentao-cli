@@ -10,12 +10,13 @@ const get = getAction(file, 'get')!;
 const gid = 'Zy0+Pz8/eA==';
 
 async function runFile(server: URL, args: readonly string[], token = 'test-token') {
-    const child = Bun.spawn([process.execPath, '--no-env-file', 'src/index.ts', 'file', ...args, '--format=json'], {
+    const format = args.some(arg => arg.startsWith('--format=')) ? [] : ['--format=json'];
+    const child = Bun.spawn([process.execPath, '--no-env-file', 'src/index.ts', 'file', ...args, ...format], {
         env: { ...process.env, ZENTAO_URL: server.href, ZENTAO_ACCOUNT: 'test', ZENTAO_TOKEN: token, ZENTAO_PASSWORD: 'fixture-password' },
         stdin: 'ignore', stdout: 'pipe', stderr: 'pipe',
     });
-    const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-    return { stdout, stderr, code };
+    const [bytes, stderr, code] = await Promise.all([new Response(child.stdout).bytes(), new Response(child.stderr).text(), child.exited]);
+    return { stdout: new TextDecoder().decode(bytes), bytes, stderr, code };
 }
 
 test('CLI sends literal gids from both input forms, including number-like Base64', async () => {
@@ -23,7 +24,7 @@ test('CLI sends literal gids from both input forms, including number-like Base64
     const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch(req) {
         const url = new URL(req.url);
         if (url.searchParams.has('mode')) return Response.json({ version: '22.5' });
-        paths.push(url.pathname);
+        paths.push(url.pathname + url.search);
         return Response.json({ file: { id: 7 } });
     } });
     try {
@@ -35,6 +36,9 @@ test('CLI sends literal gids from both input forms, including number-like Base64
             expect(JSON.parse(stdout).data).toEqual({ id: 7 });
             expect(paths.splice(0)).toEqual([`/api.php/v2/files/${encodeURIComponent(identifier)}`]);
         }
+        const scoped = await runFile(server.url, ['get', '1e03', '--object-type=doc', '--object-id=21']);
+        expect(scoped.code, scoped.stderr).toBe(0);
+        expect(paths).toEqual(['/api.php/v2/files/1e03?objectType=doc&objectID=21']);
     } finally { server.stop(true); }
 });
 
@@ -71,6 +75,53 @@ test('CLI file URLs resolve inside the selected installation and make the same r
         }
     } finally { server.stop(true); }
 }, { timeout: 20_000 });
+
+test('file read resolves an editor image gid without forwarding the page query or fetching the document', async () => {
+    const paths: string[] = [];
+    const key = 'image_1=';
+    const encoded = btoa('g-' + key);
+    const name = `file-ajaxQuery-${encoded}-doc-21-${btoa(key)}-editor.html`;
+    const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch(req) {
+        const url = new URL(req.url);
+        paths.push(url.pathname + url.search);
+        if (url.searchParams.has('mode')) return Response.json({ version: '23.0' });
+        if (url.pathname.endsWith('/read')) return new Response(url.searchParams.get('stream') === '1' ? 'AP8=' : Uint8Array.of(0, 255));
+        return Response.json({ file: { id: '7', gid: key, objectType: 'doc', objectID: '21' } });
+    } });
+    const site = new URL('zentao/', server.url);
+    const query = `/index.php?m=file&f=ajaxQuery&fileID=${encodeURIComponent(encoded)}&objectType=doc&objectID=21&extra=editor`;
+    try {
+        for (const [link, stream] of [
+            [site.href + name + '?session=private-query#g=' + btoa(key), 0],
+            [query.replaceAll('&', '&amp;'), 1],
+        ] as const) {
+            const result = await runFile(site, ['read', link, '--stream=' + stream]);
+            expect(result.code, result.stderr).toBe(0);
+            expect(JSON.parse(result.stdout).data).toBe('AP8=');
+            expect(paths.splice(0)).toEqual(['/zentao/?mode=getconfig',
+                '/zentao/api.php/v2/files/' + encoded.replace(/=+$/, '') + '?objectType=doc&objectID=21',
+                '/zentao/api.php/v2/files/7/read?stream=' + stream]);
+        }
+        for (const stream of [0, 1]) {
+            const raw = await runFile(site, ['read', name, '--stream=' + stream, '--format=raw']);
+            expect(raw.code, raw.stderr).toBe(0);
+            if (stream) expect(raw.stdout).toBe('AP8=');
+            else expect(raw.bytes).toEqual(Uint8Array.of(0, 255));
+            expect(paths.splice(0).at(-1)).toBe('/zentao/api.php/v2/files/7/read?stream=' + stream);
+        }
+        for (const args of [
+            ['read', 'https://other.example/' + name], ['read', new URL('/zentao-old/' + name, site).href],
+            ['read', name, '--file-id=7'], ['read', query, '--ids=7'], ['get', name],
+            ['read', name.replace(encoded, 'not-base64')], ['read', name.replace('doc-21', 'doc-0')],
+            ['read', query + '&objectID=22'], ['read', name + '?fileID=7'],
+        ]) {
+            const result = await runFile(site, args, '');
+            expect(result.code, result.stderr).toBe(2);
+            expect(JSON.parse(result.stderr).error.code).toBe('2009');
+            expect(paths).toEqual([]);
+        }
+    } finally { server.stop(true); }
+}, { timeout: 15_000 });
 
 test('CLI requires the new attachment name before login and renames with one PUT', async () => {
     const requests: Array<{ method: string; path: string; body?: unknown }> = [];
@@ -111,6 +162,8 @@ test('MCP exposes both file/get identifier types and preserves gids for SDK rout
     try {
         const help = await mcp.client.callTool({ name: 'zentao_action_help', arguments: { module: 'file', action: 'get' } });
         expect(toolData(help).parameters).toContainEqual(expect.objectContaining({ name: 'fileID', type: ['integer', 'string'] }));
+        expect(toolData(help).parameters).toContainEqual(expect.objectContaining({ name: 'objectID' }));
+        expect(toolData(help).parameters).toContainEqual(expect.objectContaining({ name: 'objectType' }));
         for (const fileID of [gid, 'aGk', '1e03', '+123', 7, '7']) {
             const result = await mcp.client.callTool({ name: 'zentao_file', arguments: { action: 'get', params: { fileID } } });
             expect(toolData(result)).toEqual({ id: 7 });

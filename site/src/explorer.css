@@ -7,10 +7,9 @@
   --accent-bg: var(--accent-soft);
   --code: var(--surface-soft);
   --focus: var(--accent);
-  scrollbar-gutter: auto;
 }
 .explorer-page {
-  font: 14px/1.65 var(--sans);
+  font: var(--text-body) / 1.65 var(--sans);
 }
 .reader-fallback {
   padding: 24px;
@@ -29,27 +28,18 @@
 }
 .explorer-page .topbar {
   background: var(--page);
-  padding: 10px 24px;
-}
-.explorer-page .site-brand {
-  min-width: 0;
-}
-.explorer-page .wordmark {
-  gap: 10px;
-  font-size: 18px;
+  padding: 7px 24px;
 }
 .explorer-page .site-links {
   display: flex;
   gap: 18px;
-  padding-left: 42px;
-  font-size: 13px;
-  font-weight: 550;
+  font-weight: 600;
 }
 .explorer-page .site-links a {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
-  color: var(--muted);
+  min-height: 40px;
+  color: var(--ink);
 }
 .explorer-page .site-links a:hover {
   color: var(--accent);
@@ -69,12 +59,14 @@
 }
 .explorer-page .search-box input {
   background: var(--surface);
-  height: 44px;
+  height: 36px;
+  padding-block: 6px;
   border-color: var(--strong-border);
 }
 .explorer-page .shortcut {
   position: absolute;
   right: 12px;
+  background: var(--surface-soft);
   pointer-events: none;
 }
 .explorer-page .search-box input:not(:placeholder-shown) + .shortcut,
@@ -89,7 +81,10 @@
   outline-offset: 4px;
 }
 .explorer-page .scope-button {
-  min-height: 40px;
+  min-height: 36px;
+  padding-inline: 8px;
+  scroll-margin-block: 10px;
+  font-size: var(--text-body);
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -100,11 +95,17 @@
   font-size: 12px;
 }
 .explorer-page .scope-button[aria-current="true"] {
-  box-shadow: inset 2px 0 var(--accent);
+  background: var(--highlight);
+  color: var(--on-highlight);
+  clip-path: var(--pixel-cut);
+  outline-color: currentColor;
+}
+.explorer-page .scope-button[aria-current="true"] :is(.module-name, .count) {
+  color: inherit;
 }
 .explorer-page .results-heading h2,
 .explorer-page .sidebar-title {
-  font-size: 15px;
+  font-size: 14px;
 }
 .explorer-page .result-item {
   border-radius: 0;
@@ -114,15 +115,16 @@
   outline-offset: -2px;
 }
 .explorer-page .result-item .title {
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 650;
 }
 .explorer-page .result-item .description {
-  font-size: 13px;
+  font-size: var(--text-body);
+  text-wrap: pretty;
   color: var(--muted);
 }
 .explorer-page .result-item .entry-type {
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--subtle);
 }
 .explorer-page .result-item .description:empty,
@@ -133,19 +135,18 @@
   color: var(--accent);
 }
 .explorer-page .reader h1 {
-  font-size: clamp(21px, 1.75vw, 26px);
+  font-size: 23px;
   font-weight: 750;
 }
-.explorer-page .reader .lead {
-  font-size: 15px;
-}
+.explorer-page .reader .lead,
+.explorer-page .prose,
 .explorer-page
   :is(.reader-top, .parameter-tools)
   :is(.text-button, .breadcrumb, .required-control, input[type="search"]) {
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 .explorer-page .parameter-tools input[type="search"] {
-  min-height: 40px;
+  min-height: 36px;
 }
 .explorer-page
   :is(
@@ -155,14 +156,10 @@
     .results-heading span,
     .nav-label
   ) {
-  font-size: 13px;
-}
-.explorer-page .prose {
-  font-size: 15px;
-  line-height: 1.8;
+  font-size: var(--text-small);
 }
 .explorer-page .prose h2 {
-  font-size: 19px;
+  font-size: var(--text-heading);
 }
 .explorer-page .prose :is(table, pre) {
   font-size: 13px;
@@ -188,7 +185,9 @@
 .explorer-page .code-block {
   color: var(--terminal-ink);
   background: var(--terminal);
-  border-color: var(--terminal-line);
+  border: 0;
+  clip-path: var(--pixel-cut);
+  scrollbar-color: var(--terminal-line) var(--terminal);
 }
 .explorer-page .code-toolbar {
   color: var(--terminal-muted);
@@ -212,26 +211,29 @@
   box-shadow: var(--shadow);
   z-index: 30;
 }
-@media (min-width: 1300px) {
+@media (min-width: 1101px) {
   .explorer-page .layout {
-    grid-template-columns: 236px clamp(300px, 22vw, 370px) minmax(0, 1fr);
+    /* Leave room for the parameter table on 1280px displays. */
+    grid-template-columns: 200px clamp(264px, 30vw - 120px, 336px) minmax(
+        0,
+        1fr
+      );
+  }
+  .explorer-page .reader-inner {
+    max-width: 944px;
+    padding: 24px 24px 72px;
   }
 }
-@media (min-width: 951px) {
+@media (min-width: 701px) {
   .explorer-page .topbar {
-    grid-template-columns: clamp(178px, 15vw, 212px) minmax(240px, 1fr) auto auto;
+    grid-template-columns: clamp(156px, 15vw, 168px) minmax(200px, 1fr) auto auto;
     min-height: var(--header-height);
-    column-gap: 24px;
-  }
-  .explorer-page .site-brand {
-    display: contents;
+    column-gap: clamp(16px, 2vw, 24px);
   }
   .explorer-page .site-links {
     grid-column: 3;
     grid-row: 1;
     gap: 24px;
-    padding-left: 0;
-    font-size: 14px;
   }
   .explorer-page .search-box {
     max-width: 680px;
@@ -245,28 +247,37 @@
     border-left: 1px solid var(--strong-border);
   }
 }
-@media (max-width: 950px) {
-  .explorer-page .site-links {
-    padding-left: 0;
-  }
-}
 @media (max-width: 700px) {
   .explorer-page .topbar {
-    padding: 8px 16px 14px;
+    grid-template-columns: 1fr auto auto;
+    padding: 8px var(--gutter) 14px;
+    gap: 8px;
   }
   .explorer-page .appearance {
-    align-self: start;
+    grid-column: 3;
+    margin-right: -6px;
   }
   .explorer-page .site-links {
-    gap: 14px;
+    gap: clamp(10px, 3.2vw, 16px);
+    font-size: 13px;
   }
-  .explorer-page .site-links a {
-    min-height: 32px;
+  .explorer-page .site-links span {
+    display: none;
   }
   .explorer-page .wordmark {
     display: flex;
     min-height: 40px;
-    font-size: 17px;
+    gap: 6px;
+    font-size: clamp(15px, 4.4vw, 17px);
+  }
+  .explorer-page .wordmark img {
+    width: 30px;
+  }
+  .explorer-page .search-box input {
+    height: 44px;
+  }
+  .explorer-page .reader h1 {
+    font-size: 21px;
   }
   .explorer-page .reader-top {
     margin-bottom: 12px;
@@ -281,9 +292,8 @@
   .explorer-page .reader-top .breadcrumb {
     margin-top: 3px;
   }
-  .explorer-page .prose,
-  .explorer-page .reader .lead {
-    font-size: 14px;
+  .explorer-page .parameter-tools input[type="search"] {
+    min-height: 40px;
   }
 }
 @media (forced-colors: active) {
@@ -363,7 +373,7 @@
   .explorer-page .action-parameters td:first-child {
     order: -2;
     flex: 1;
-    font-size: 14px;
+    font-size: var(--text-body);
     color: var(--ink);
   }
   .explorer-page .action-parameters td:nth-child(5) {
@@ -376,7 +386,7 @@
     order: 0;
     width: 100%;
     min-width: 0;
-    font-size: 14px;
+    font-size: var(--text-body);
     color: var(--ink);
     margin-bottom: 4px;
   }

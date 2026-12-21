@@ -31,27 +31,56 @@ zentao-cli/
 
 ## 测试
 
-使用 bun 的测试框架 [bun:test](https://bun.sh/docs/test) 编写测试用例。
+项目使用 Bun 1.5 的 [bun:test](https://bun.com/docs/test/parallel)。`bun run test` 默认由 4 个进程并行执行测试文件。每个文件使用独立的全局环境，文件内的测试仍按原顺序执行。Bun 将文件耗时保存在 `.cache/test-timings.json`，后续优先运行耗时较长的文件。
 
 ```bash
-# 运行所有测试
-bun test
+# 全量测试和覆盖率
+bun run test
+bun run coverage
 
-# 运行指定测试文件
+# 资源有限时与 CI 一样使用 2 个进程
+bun run test -- --parallel=2
+
+# 串行排查或只运行一个文件
+bun test
 bun test tests/module-handler.test.ts
+
+# 只跑本地改动涉及的测试（与 HEAD 比较）
+bun run test -- --changed=HEAD
 ```
 
+`--changed` 适合开发时快速反馈。通过子进程启动 CLI、读取技能文件等依赖关系可能无法静态识别。CI 和发布前均执行全量测试。
+
+## 代码检查
+
+```bash
+# 检查全部代码，或只检查本地改动（与 HEAD 比较）
+bun run lint
+bun run lint -- --changed=HEAD
+
+# Bun 增量类型检查和 TypeScript 复核
+bun run typecheck
+bun run typecheck:tsc
+```
+
+CI 和发布前均运行 lint 和两套类型检查。lint 发现警告也会失败。Bun 的增量类型检查缓存保存在 `.cache/`。
+
 ## 构建
+
+独立版使用 Bun 1.5 构建。`build:sf` 默认开启 `trim` 裁剪运行时。单独构建本机目标时使用 AOT 预编译，跨平台或一次构建多个目标时统一使用 ESM 字节码，包括列表中的本机目标。npm 包仍面向 Node.js 18 及以上版本。
 
 ```bash
 # 构建 npm 发布产物
 bun run build
 
-# 构建当前操作系统所属平台的单文件版本，输出到 release/
+# 构建本机 AOT 独立版，输出到 release/
 bun run build:sf
 
-# 构建所有主流平台的单文件版本，输出到 release/
-bun run build:sf -- --targets=all
+# 在本机验证发布用的字节码版本
+bun run build:sf -- --bytecode --outfile ./release/zentao-bytecode
+
+# 构建全部五个发布目标，等同于 bun run build:sf -- --targets=all
+bun run build:sf:all
 
 # 指定目标平台和输出目录
 bun run build:sf -- --targets=linux-x64,darwin-arm64 --outdir ./artifacts
@@ -63,8 +92,40 @@ bun run build:sf -- --targets=linux-x64 --outfile ./release/zentao
 bun run build:workbuddy
 ```
 
+`--aot` 只接受单个本机目标，不能和 `--bytecode` 同用。Bun 1.5 的 AOT 和 `trim` 仍属实验性功能。需要对照原始构建时，运行 `bun run scripts/build.ts --compile --minify`，可单独追加 `--trim`、`--bytecode` 或 `--aot`。构建 npm 包后，运行 `bun run scripts/verify-build-artifacts.ts` 校验 Node.js、AOT 和字节码三个版本的命令帮助与技能导出。
+
 WorkBuddy 用户可查看[接入说明](use-zentao-in-agents.md#workbuddy)。原生凭证表单、本地预览与发布前校验见[连接器说明](../connectors/workbuddy/README.md)。
 
+### 分析构建体积
+
+给构建命令加上 `--analyze`，即可在终端查看体积报告。多平台构建会逐个目标输出，发布目录中不会写入分析文件。
+
+```bash
+bun run build -- --analyze
+bun run build:sf -- --analyze
+bun run build:sf -- --targets=linux-x64,darwin-arm64 --analyze
+```
+
+`On disk` 是 npm 入口脚本或独立版可执行文件的实际大小。报告按 Bun [metafile](https://bun.com/docs/bundler#metafile) 的 `bytesInOutput` 分别统计项目文件和打包依赖的体积，列出各自最大的五项。npm 版单独列出外部依赖。独立版的 `Bun bundle` 是编译过程中的中间产物，运行时和部分编译数据无法归到具体源码。比较体积变化时，请使用相同的目标平台和编译模式。
+
+<!-- standalone:start -->
+### 发布离线版
+
+在 macOS 或 Linux 上准备 Git、Bun、`file`、`tar`、`gzip`、`zip` 和 `unzip`。发布时还需用 GitHub CLI 登录具有仓库发布权限的账号。将示例中的标签替换为已推送的正式版本。
+
+```bash
+# 仅构建并校验
+bun run release:standalone -- v0.5.3
+
+# 构建、校验并发布到 GitHub Releases
+bun run release:standalone -- v0.5.3 --publish
+```
+
+命令核对本地和远端标签，从对应提交导出干净源码，按锁文件安装依赖。五个压缩包及 `SHA256SUMS` 输出到 `release/standalone/v0.5.3/`。逐包检查解压内容、架构和权限，并在本机平台运行版本、帮助与技能导出测试。
+
+发布时先上传至草稿，校验所有文件后公开。中断后使用相同环境重跑可补传缺失文件。草稿文件有差异时先核对，已公开版本不会被覆盖。官网直链依赖固定文件名，发布后应核验[离线版下载入口](https://zentao-cli.catou.se/?install=standalone#start)。
+
+<!-- standalone:end -->
 ## 更多技术文档
 
 完整的用户命令参考提供 [Markdown 版本](./command-reference.md) 和 [可搜索的 HTML 版本](./command-reference.html)。HTML 是单文件页面，可直接用浏览器打开，无需启动服务。更新命令或升级 `zentao-api` 后，运行以下命令同时同步两种格式，并检查文档是否过期：
@@ -73,6 +134,8 @@ WorkBuddy 用户可查看[接入说明](use-zentao-in-agents.md#workbuddy)。原
 bun run scripts/generate-command-reference.ts
 bun run scripts/generate-command-reference.ts --check
 ```
+
+`--check` 只读取文件。任一文档缺失或过期时，脚本会以状态码 1 退出，并给出重新生成命令。每个过期文件最多展示 3 处差异，超长的 HTML 数据行只显示改动附近的文字。
 
 用法与场景示例维护在 `docs/command-guide.md`；生成标记之后的内容来自共享命令契约与实际 Commander 命令树。HTML 页面模板位于 `scripts/command-reference.template.html`，与 Markdown 共用同一份正文。生成过程只读取离线帮助，不访问禅道服务。
 

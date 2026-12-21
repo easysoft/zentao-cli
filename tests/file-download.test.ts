@@ -83,7 +83,121 @@ test('saves an empty attachment and preserves the target on HTTP and version err
     expect(readdirSync(directory)).toEqual(['attachment.bin']);
 });
 
-test.each(['--deadline=500', '--timeout=500'])('cleans a stalled download on %s', async limit => {
+test('a 200 login page cannot replace an existing screenshot', async () => {
+    target = join(directory, 'screenshot.png');
+    writeFileSync(target, 'old');
+    upstream = () => new Response('<!-- gateway --><html><form action="/user-login.html">private-page</form></html>', {
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
+    const result = await download('/file-read-7.png?session=private-query');
+    expect(result.code, result.stdout).toBe(1);
+    expect(JSON.parse(result.stderr).error).toMatchObject({ code: '2008', message: expect.stringContaining('附件') });
+    expect(result.stderr).not.toContain('private-page');
+    expect(result.stderr).not.toContain('private-query');
+    expect(result.stdout).toBe('');
+    expect(readFileSync(target, 'utf8')).toBe('old');
+    expect(readdirSync(directory)).toEqual(['screenshot.png']);
+    expect(calls).toEqual(['/?mode=getconfig', '/api.php/v2/files/7/read?stream=0']);
+});
+
+test('recognizes a split HTML response even when it claims to be an image', async () => {
+    upstream = () => new Response(new ReadableStream({ start(controller) {
+        controller.enqueue(Buffer.from('\uFEFF  <!doc'));
+        setTimeout(() => {
+            controller.enqueue(Buffer.from('type html><html><body>Sign in</body></html>'));
+            controller.close();
+        }, 25);
+    } }), { headers: { 'Content-Type': 'image/png' } });
+    const result = await download();
+    expect(result.code, result.stdout).toBe(1);
+    expect(JSON.parse(result.stderr).error.code).toBe('2008');
+    expect(result.stdout).toBe('');
+    expect(readdirSync(directory)).toEqual([]);
+});
+
+test('uses the image URL when the output has no extension and the server sends a generic MIME type', async () => {
+    target = join(directory, 'screenshot');
+    upstream = () => new Response('<html><body>Login</body></html>'.padEnd(1024), {
+        headers: { 'Content-Type': 'application/octet-stream' },
+    });
+    const result = await download(server.url.href + 'file-read-7.png?session=private-query#preview');
+    expect(result.code, result.stdout).toBe(1);
+    expect(JSON.parse(result.stderr).error.code).toBe('2008');
+    expect(result.stderr).not.toContain('private-query');
+    expect(readdirSync(directory)).toEqual([]);
+    expect(calls).toEqual(['/?mode=getconfig', '/api.php/v2/files/7/read?stream=0']);
+});
+
+test.each(['application/json', 'application/octet-stream'])('a 200 API failure served as %s does not create a screenshot', async type => {
+    target = join(directory, 'screenshot.png');
+    upstream = () => Response.json({ status: 'fail', message: 'private-error' }, { headers: { 'Content-Type': type } });
+    const result = await download();
+    expect(result.code, result.stdout).toBe(1);
+    expect(JSON.parse(result.stderr).error.code).toBe('2008');
+    expect(result.stderr).not.toContain('private-error');
+    expect(readdirSync(directory)).toEqual([]);
+});
+
+test.each([
+    ['report.html', 'text/html', Buffer.from('<!doctype html><html><body>Report</body></html>')],
+    ['data.json', 'application/json', Buffer.from('{"status":"ready"}')],
+    ['screenshot.png', 'application/octet-stream', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')],
+] as const)('preserves the contents of a valid %s attachment', async (name, type, bytes) => {
+    target = join(directory, name);
+    upstream = () => new Response(bytes, { headers: { 'Content-Type': type } });
+    const result = await download();
+    expect(result.code, result.stderr).toBe(0);
+    expect(readFileSync(target)).toEqual(bytes);
+    expect(calls).toEqual(['/?mode=getconfig', '/api.php/v2/files/7/read?stream=0']);
+});
+
+test('editor images with a shared gid resolve by document and filename and never download the other copy', async () => {
+    const image = { objectType: 'doc', objectID: 21, id: 18, gid: 'shared-image=' };
+    const lookup = btoa('g-' + image.gid);
+    const link = `/file-ajaxQuery-${lookup}-doc-21-${btoa(image.gid)}-editor.html#g=${btoa(image.gid)}`;
+    const title = '示例 & 100%+图.gif';
+    const html = `<div><img alt="示例 &amp; 100%+图.gif" src="${link}"><img src="${link.replace('-doc-21-', '-doc-22-')}" alt="other.gif"></div>`;
+    let scoped = image;
+    const headers: Array<string | null> = [];
+    upstream = request => {
+        const { pathname } = new URL(request.url);
+        headers.push(request.headers.get('ZenTao-Action-Assistant'));
+        if (pathname.endsWith('/doc/docs/21')) return Response.json({ doc: { id: 21, html } });
+        if (pathname.endsWith('/files/0')) return Response.json({ result: 'success', data: scoped });
+        if (pathname.endsWith('/files/18/read')) return new Response('GIF89a');
+        return Response.json({ file: { ...image, id: 7, objectID: 39 } });
+    };
+    const result = await download(link, '--assistant=test-image');
+    expect(result.code, result.stderr).toBe(0);
+    expect(readFileSync(target, 'utf8')).toBe('GIF89a');
+    expect(headers).toEqual(Array(4).fill('test-image'));
+    expect(calls.map(path => path.split('?')[0])).toEqual([
+        '/', '/api.php/v2/files/' + lookup.replace(/=+$/, ''), '/api.php/v2/doc/docs/21',
+        '/api.php/v2/files/0', '/api.php/v2/files/18/read',
+    ]);
+    expect(Object.fromEntries(new URL(calls[1], server.url).searchParams)).toEqual({ objectType: 'doc', objectID: '21' });
+    expect(Object.fromEntries(new URL(calls[3], server.url).searchParams)).toEqual({
+        objectType: 'doc', objectID: '21', extra: 'editor', title: btoa(encodeURIComponent(title)),
+    });
+    for (scoped of [{ ...image, gid: 'different' }, { ...image, objectID: 22 }, { ...image, id: 0 }]) {
+        calls = [];
+        const failed = await download(link);
+        expect(JSON.parse(failed.stderr).error.code).toBe('2013');
+        expect(calls.some(path => path.includes('/read'))).toBe(false);
+        expect(readFileSync(target, 'utf8')).toBe('GIF89a');
+    }
+    upstream = () => Response.json({ status: 'fail' }, { status: 403 });
+    calls = [];
+    expect(JSON.parse((await download(link)).stderr).error.code).toBe('2006');
+    expect(calls).toHaveLength(2);
+    expect(readFileSync(target, 'utf8')).toBe('GIF89a');
+    version = '22.7';
+    calls = [];
+    expect(JSON.parse((await download(link)).stderr).error.code).toBe('2010');
+    expect(calls).toEqual(['/?mode=getconfig']);
+});
+
+test.each(['--command-timeout=500', '--timeout=500'])('cleans a stalled download on %s', async limit => {
     writeFileSync(target, 'old');
     upstream = () => new Response(new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(32768)); } }));
     const result = await download('7', limit);

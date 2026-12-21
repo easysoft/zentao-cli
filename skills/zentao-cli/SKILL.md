@@ -6,13 +6,13 @@ description: 使用 ZenTao CLI 查询和维护禅道中的产品、项目、需�
 description_zh: 由禅道官方（https://www.zentao.net/）提供的 ZenTao CLI，可查询与维护禅道中的产品、项目、需求、任务和 Bug，支持执行状态流转并汇总进展。适用于操作禅道数据、查询个人待办，以及安装、配置和排查 zentao-cli 问题等场景。
 description_en: Official ZenTao CLI from ZenTao (https://www.zentao.net/). Query and maintain products, projects, requirements, tasks, and bugs in ZenTao; perform status transitions and summarize progress. For operating on ZenTao data, querying personal to-dos, and installing, configuring, or troubleshooting zentao-cli issues.
 license: MIT
-version: 0.5.3
+version: 0.7.0
 author: 禅道软件
 maintainer: Sun Hao <sunhao@chandao.com>
 metadata:
   repository: https://github.com/easysoft/zentao-cli.git
   keywords: [zentao, 禅道, cli, project-management]
-  version: 0.5.3
+  version: 0.7.0
 ---
 
 # 禅道 CLI
@@ -61,9 +61,13 @@ zentao doc my-docs --space-id 1 --lib-id 2
 
 业务字段同时支持空格与等号赋值。简单数组重复选项，复杂数组使用 JSON；所有未知字段、冲突输入和非法值会在认证前报错。多个路径参数分别提供，位置参数只代表帮助中声明的第一个目标。
 
-## 通过链接读取或下载附件
+## 读写文档图片和附件
 
 把禅道图片地址或附件下载链接直接传给 `zentao file read`。相对链接按当前站点解析，完整链接须匹配所选站点的协议、主机、端口和安装目录。用 `--format=json` 读取时，`data` 是 Base64 编码的文件内容。用 `--output` 下载时，CLI 将原文件保存到指定路径。
+
+读取或分析协同文档时，用 `zentao doc get <文档ID> --fields content --format=json` 获取正文，检查 `data.content` 中的 Markdown 图片链接。将 `![图片说明](URL)` 中的 URL 原样传给 `zentao file read`，包括 `file-ajaxQuery` 链接，结合图片和上下文理解正文。用户只需要文字时可跳过图片。旧版 SDK 的 Markdown 可能省略图片，可从 `--fields html` 返回的 `data.html` 中读取 `<img>` 的 `src`。
+
+创建或更新协同文档时，把用户指定的本地图片写成 `![说明](file:./截图.png)` 放入 `content`，无需 `--markdown`。CLI 会自动上传并替换为完整网址。更新时提交完整正文，保留已有内容和图片链接，检查 `meta.fileWarnings` 并回读核实。
 
 ```bash
 zentao file read '/file-read-298.png' --format=json

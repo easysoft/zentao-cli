@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { canAutoFill, paginationFields, pathIdType } from './contract.js';
+import { DocumentImage } from './file-url.js';
 import type { ModuleAction, ModuleActionParam, ModuleDefinition } from '../types/index.js';
 import { ZentaoError } from '../errors.js';
 
@@ -99,6 +100,8 @@ export function validateActionParams(mod: ModuleDefinition, action: ModuleAction
             }
             continue;
         }
+        // Only a parsed URL can defer the numeric file ID lookup until after authentication.
+        if (param.name === 'fileID' && mod.name === 'file' && action.name === 'read' && value instanceof DocumentImage) continue;
         const pathID = param.role === 'path' ? pathIdType(mod, action, param.name) : undefined;
         // Flattened SDK params convert integer to number; recover the original body type.
         validateValue(param.name, value, { ...param, type: param.type ?? pathID, ...(param.role === 'body' ? bodyProperties?.[param.name] : {}) });

@@ -75,7 +75,7 @@ test('a legacy profile loads missing route configuration without its token and h
     expect(legacy.stdout.trim()).toBe('/legacy/index.php?m=bug&f=view');
     expect(requests).toEqual([{ path: '/legacy/?mode=getconfig', token: null, assistant: null }]);
     expect(readFileSync(config, 'utf8')).toBe(contents);
-    const stopped = await run(['link', '--server', server.url.origin + '/slow', 'create', 'bug', 'view', '--deadline=60', '--format=json']);
+    const stopped = await run(['link', '--server', server.url.origin + '/slow', 'create', 'bug', 'view', '--command-timeout=60', '--format=json']);
     expect(stopped.code).toBe(1);
     expect(stopped.stdout).toBe('');
     expect(JSON.parse(stopped.stderr).error.code).toBe('5001');

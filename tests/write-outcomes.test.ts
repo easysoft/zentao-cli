@@ -26,12 +26,12 @@ beforeEach(() => {
         if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '23.0', requestType: 'PATH_INFO', requestFix: '-' });
         const path = url.pathname.replace('/api.php/v2', '');
         calls.push(req.method + ' ' + path);
-        if (req.method === 'POST' && path === '/files') {
+        if (req.method === 'POST' && path === '/files' && url.searchParams.has('uid')) {
             uploadUid = url.searchParams.get('uid');
             return Response.json({ data: { id: '71', url: '/preview.png' } });
         }
         if (req.method === 'DELETE' && path === '/files/71') return Response.json({ status: 'success' });
-        return Response.json(receipt, { status });
+        return receipt instanceof Response ? receipt.clone() : Response.json(receipt, { status });
     } });
 });
 
@@ -49,6 +49,54 @@ async function run(format: string, ...args: string[]) {
     const [exit, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
     return { exit, out, err };
 }
+
+const fatal = '<br />\n<b>Fatal error</b>: Uncaught ValueError: mt_rand(0, -5) in /app/model.php:568\nStack trace:\n#0 /app/file.php';
+
+test('file create rejects an HTTP 200 PHP fatal error', async () => {
+    receipt = new Response(fatal, { headers: { 'Content-Type': 'text/html' } });
+    const { exit, out, err } = await run('json', 'file', 'create', '--file', join(directory, 'image.png'),
+        '--object-type=bug', '--object-id=115', '--extra=');
+    expect(exit).toBe(1);
+    expect(out).toBe('');
+    expect(JSON.parse(err)).toMatchObject({ ok: false, error: {
+        code: '2008', message: expect.stringContaining('Fatal error: Uncaught ValueError: mt_rand(0, -5)'),
+    } });
+    expect(err).not.toContain('Stack trace');
+    expect(calls).toEqual(['POST /files']);
+});
+
+test.each(['json', 'raw'])('%s rejects a plain PHP fatal error on a list request', async format => {
+    receipt = new Response('PHP Fatal error: Uncaught Error: missing function');
+    const { exit, out, err } = await run(format, 'product', 'list');
+    expect(exit).toBe(1);
+    expect(out).toBe('');
+    expect(JSON.parse(err)).toMatchObject({ ok: false, error: { code: '2008' } });
+    expect(calls).toEqual(['GET /products']);
+});
+
+test('a PHP fatal error during autofill prevents the subsequent write', async () => {
+    receipt = new Response('Fatal error: Uncaught Error: missing function');
+    const { exit, err } = await run('json', 'product', 'update', '7', '--name=Updated');
+    expect(exit).toBe(1);
+    expect(JSON.parse(err)).toMatchObject({ ok: false, error: { code: '2008' } });
+    expect(calls).toEqual(['GET /products/7']);
+});
+
+test('a PHP fatal error after sending a write preserves the upload batch for reconciliation', async () => {
+    receipt = new Response(fatal);
+    const { exit, err } = await run('json', 'bug', 'create', '--product=1', '--opened-build=trunk', '--title=Sample', '--steps', html);
+    expect(exit).toBe(1);
+    expect(uploadUid).toBeTruthy();
+    expect(JSON.parse(err).error).toMatchObject({ code: '2008', details: { uid: uploadUid, fileIDs: [71] } });
+    expect(calls).toEqual(['POST /files', 'POST /bugs']);
+});
+
+test('a bug can quote a PHP fatal error in its steps', async () => {
+    receipt = { bug: { id: 115, steps: fatal } };
+    const { exit, out, err } = await run('json', 'bug', 'get', '115');
+    expect(exit, err).toBe(0);
+    expect(JSON.parse(out)).toMatchObject({ ok: true, data: { id: 115, steps: fatal } });
+});
 
 test('raw rejects a nested deletion failure and retains the original receipt', async () => {
     receipt = { status: 'success', message: 'Request received', data: { result: 'fail', message: 'File in use' } };

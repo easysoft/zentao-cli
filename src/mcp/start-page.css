@@ -1,0 +1,163 @@
+.zt-theme[aria-checked="false"] .zt-sun, .zt-theme[aria-checked="true"] .zt-moon { display: none; }
+.zt-site { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.zt-site a, .zt-page-footer code {
+  font: var(--text-small)/1.7 var(--mono);
+  padding: 2px 5px;
+  background: var(--surface-soft);
+  border-radius: var(--radius-label);
+}
+#zt-insecure { margin-bottom: 16px; }
+.zt-steps {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.zt-step {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.zt-step span:first-child {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 24px;
+  background: var(--surface-soft);
+  color: var(--accent);
+  clip-path: var(--pixel-cut);
+  font: 750 var(--text-body)/1 var(--mono);
+}
+.zt-step:hover { color: var(--accent); }
+.zt-step:hover span:first-child { background: var(--accent-soft); }
+.zt-step[aria-current] { color: var(--ink); font-weight: 750; }
+.zt-step[aria-current] span:first-child { background: var(--highlight); color: var(--on-highlight); }
+.zt-step-connector { flex: 1; border-top: 1px dashed var(--strong-border); }
+.method-options { margin-bottom: 20px; }
+.method-options span { min-height: 38px; padding-inline: 8px; white-space: normal; text-align: center; pointer-events: none; }
+.method-options input:disabled { cursor: not-allowed; }
+#zt-credentials:disabled .method-options { opacity: .6; }
+
+.zt-password { display: flex; align-items: center; position: relative; }
+.zt-password .zt-input { padding-right: 48px; }
+.zt-reveal { position: absolute; right: 2px; width: 38px; height: 38px; outline-offset: -3px; }
+.zt-eye-off, [aria-pressed="true"] .zt-eye { display: none; }
+[aria-pressed="true"] .zt-eye-off { display: block; }
+.zt-primary { width: 100%; }
+.zt-continue { margin-top: 24px; }
+.zt-copy { margin-top: 16px; }
+.zt-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  color: var(--accent);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+.zt-panel-footer { text-align: center; margin-top: 8px; }
+.zt-feedback { min-height: 1.75em; margin-top: 10px; font-size: var(--text-small); color: var(--muted); }
+.zt-feedback[data-tone="success"] { color: var(--success); }
+.zt-feedback[data-tone="error"] { color: var(--error); }
+
+.zt-token { padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
+.zt-token-heading-row, .zt-token-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; }
+.zt-token-heading { font-size: var(--text-body); font-weight: 650; }
+.zt-token-state { color: var(--success); font-size: var(--text-small); }
+.zt-token-state[data-empty="true"] { color: var(--subtle); }
+#zt-token-empty, #zt-clear-token { margin-left: auto; }
+#zt-token-filled { margin-top: 8px; }
+.zt-token-tools { margin-top: 2px; font-size: var(--text-small); }
+.zt-token-feedback:empty { margin: 0; min-height: 0; }
+.zt-checkbox { display: flex; gap: 8px; cursor: pointer; margin-top: 6px; }
+.zt-checkbox input { margin: 4px 0 0; width: 16px; height: 16px; flex: none; accent-color: var(--highlight); cursor: pointer; }
+#zt-include-warning { margin-top: 10px; }
+.zt-guide-text { margin: 10px 0 4px; }
+.zt-docs { font-size: var(--text-small); font-weight: 600; }
+
+.zt-preview, #zt-config {
+  background: var(--terminal);
+  color: var(--terminal-ink);
+  clip-path: var(--pixel-cut);
+  margin: 14px 0 0;
+}
+#zt-config { margin-bottom: 12px; white-space: pre; }
+.zt-preview-trigger { display: block; width: 100%; text-align: left; }
+.zt-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--terminal-line);
+  background: var(--terminal-top);
+  color: var(--terminal-muted);
+  font-size: var(--text-small);
+}
+#zt-preview-action { color: var(--terminal-accent); }
+.zt-preview-trigger:hover .zt-preview-heading { background: var(--terminal-line); }
+.zt-code, .zt-prompt-excerpt, .zt-verification-prompt { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.zt-code, .zt-prompt-excerpt {
+  font: 13px/1.75 var(--mono);
+  scrollbar-color: var(--terminal-line) var(--terminal);
+  overflow: auto;
+  max-height: 320px;
+}
+.zt-code { padding: 13px 14px; }
+.zt-prompt-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-height: 3.5em;
+  overflow: hidden;
+  margin: 13px 14px;
+}
+.zt-code:focus-visible, .zt-preview-trigger:focus-visible { outline-color: var(--terminal-accent); outline-offset: -4px; }
+.zt-setup-title { font-size: var(--text-heading); line-height: 1.5; letter-spacing: -.015em; margin-bottom: 6px; }
+.zt-setup-text { color: var(--muted); line-height: 1.85; }
+.zt-verification-prompt {
+  margin: 14px 0 18px;
+  padding: 13px 16px;
+  background: var(--surface-soft);
+  border-radius: var(--radius);
+  font: 600 var(--text-body)/1.85 var(--sans);
+}
+.zt-verify-note { margin: 8px 0; }
+.zt-details summary { list-style: none; width: fit-content; display: flex; align-items: center; gap: 6px; min-height: 38px; font-weight: 600; }
+.zt-details summary::-webkit-details-marker { display: none; }
+.zt-details summary:hover { color: var(--accent); }
+.zt-details[open] summary svg { transform: rotate(90deg); }
+.zt-details-body { padding: 4px 0; }
+.zt-page-footer { margin-top: 14px; padding-top: 6px; }
+.zt-page-footer p + p { margin-top: 6px; }
+@media (max-width: 767px) {
+  .method-options span { min-height: 42px; }
+  .zt-code, .zt-prompt-excerpt { font-size: 12px; }
+  .zt-reveal { width: 42px; height: 42px; }
+  .zt-link, .zt-details summary { min-height: 40px; }
+}
+@media (max-width: 480px) {
+  .zt-steps {
+    display: grid;
+    grid-template-columns: 1fr 5% 1.2fr 5% 1fr;
+    align-items: start;
+    gap: 4px;
+    padding-bottom: 16px;
+    margin-bottom: 18px;
+  }
+  .zt-step { flex-direction: column; gap: 6px; font-size: 12px; }
+  .zt-step-connector { margin-top: 12px; }
+  .zt-token-tools { gap: 0 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zt-details summary svg { transition: transform .15s; }
+}
+@media (forced-colors: active) {
+  .zt-step[aria-current] span:first-child, .method-options input:checked + span { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .zt-code:focus-visible, .zt-preview-trigger:focus-visible { outline-color: Highlight; }
+}

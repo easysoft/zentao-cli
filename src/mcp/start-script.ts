@@ -68,7 +68,6 @@ export const mcpStartScript = brandRaw`
     document.title = t('title') + ' · ZenTao';
     document.querySelectorAll('[data-i18n]').forEach(element => { element.textContent = t(element.dataset.i18n); });
     document.querySelectorAll('[data-i18n-aria]').forEach(element => { element.setAttribute('aria-label', t(element.dataset.i18nAria)); });
-    document.querySelectorAll('[data-i18n-placeholder]').forEach(element => { element.placeholder = t(element.dataset.i18nPlaceholder); });
     $('zt-language').value = language;
     $('zt-language').title = t('language');
     $('zt-theme-switch').setAttribute('aria-checked', String(theme === 'dark'));
@@ -90,8 +89,8 @@ export const mcpStartScript = brandRaw`
     $('zt-manual').hidden = setupMode !== 'manual';
     $('zt-token-status').textContent = t(token ? 'tokenReady' : 'tokenEmpty');
     $('zt-token-status').dataset.empty = String(!token);
-    $('zt-first-number').textContent = token ? '✓' : '1';
-    $('zt-second-number').textContent = setupDone ? '✓' : '2';
+    $('zt-first-number').textContent = token ? '✓' : '01';
+    $('zt-second-number').textContent = setupDone ? '✓' : '02';
     $('zt-token-filled').hidden = !token;
     $('zt-token-empty').hidden = !!token;
     $('zt-include').disabled = !token;

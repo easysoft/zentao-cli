@@ -18,7 +18,7 @@ A command-line tool for ZenTao that lets you access and manage ZenTao data from 
 
 ## Requirements
 
-* Node.js 18 or later
+* Node.js 18 or later when using npm or npx
 * ZenTao Open Source `22.0`, Biz `biz13.0`, Max `max8.0`, or IPD `ipd5.0` or later
 
 Some operations require a newer ZenTao version. The CLI checks compatibility and reports any requirements before sending a request. See [API coverage and version compatibility](docs/cli-usage.md#api-覆盖与版本兼容).
@@ -27,6 +27,18 @@ Some operations require a newer ZenTao version. The CLI checks compatibility and
 
 The examples below apply to version 0.4.4 and later. For version 0.4.3 or earlier, follow the local `--help` output.
 
+<!-- standalone:start -->
+### Standalone download
+
+[Download a standalone build](https://zentao-cli.catou.se/?install=standalone#start) for Windows x64, macOS (Apple Silicon or Intel), or Linux with glibc (x64 or ARM64). Copy the archive to the target computer and extract it. Node.js, Bun, and npm are optional. Each [GitHub release](https://github.com/easysoft/zentao-cli/releases) includes a `SHA256SUMS` file.
+
+From the extracted directory, run `./zentao --version` or `.\zentao.exe --version` in Windows PowerShell. Add that directory to your `PATH`, open a new terminal, then run `zentao login` and `zentao product list`. Signing in and querying data require access to your ZenTao server. Help and built-in skill installation and export work offline.
+
+To upgrade, download the new archive and replace the executable. Use `zentao self update` only for package manager installations.
+
+### Package managers
+
+<!-- standalone:end -->
 ```bash
 # Install globally
 npm install -g zentao-cli
@@ -206,12 +218,18 @@ For the generated configuration format and all startup options, see [MCP service
 
 `zentao mcp-server` is designed for a shared deployment managed by a company administrator. Users need only the service URL and their own ZenTao tokens, without installing zentao-cli. ZenTao handles requests according to each account's permissions.
 
+<!-- standalone:start -->
+
+Start with the [MCP deployment quickstart](https://zentao-cli.catou.se/#deploy). For servers without internet access, [download the standalone CLI](https://zentao-cli.catou.se/?deploy=standalone#deploy) on a connected computer, then transfer the archive to the server and extract it.
+
+<!-- standalone:end -->
+
 ```bash
 # On the server, start the service with a fixed ZenTao site URL
 zentao mcp-server https://zentao.example.com
 ```
 
-After startup, open `http://127.0.0.1:9090/start`. Users can obtain their personal tokens on this page and copy the connection instructions for an agent to help with setup. Administrators must expose both `/start` and `/mcp` through an HTTPS reverse proxy.
+After startup, open `http://127.0.0.1:9090/start` on the server. Expose `/start`, `/start/token`, and `/mcp` through an HTTPS reverse proxy. Share the HTTPS URL for `/start` so users can obtain their own tokens and setup instructions.
 
 * For administrators: [ZenTao MCP deployment guide](docs/mcp-server.md)
 * For users: [Connect an agent to the ZenTao MCP service](docs/mcp-user-guide.md)

@@ -4,7 +4,46 @@ import {
     buildCompileOptions,
     getCurrentPlatformTarget,
     parseBuildArgs,
-} from '../scripts/build-options';
+} from '../scripts/build-options.js';
+
+describe('standalone build modes', () => {
+    const host = { platform: 'darwin', arch: 'arm64' } as const;
+    const parse = (...args: string[]) => parseBuildArgs(['--compile', ...args], host);
+
+    test('plain builds keep the optimizations independent', () => {
+        expect(parseBuildArgs([])).toMatchObject({ aot: false, bytecode: false, trim: false });
+        expect(parse()).toMatchObject({ aot: false, bytecode: false, trim: false });
+        expect(parse('--trim')).toMatchObject({ aot: false, bytecode: false, trim: true });
+        expect(parse('--bytecode')).toMatchObject({ aot: false, bytecode: true, trim: false });
+        expect(parse('--aot', '--trim')).toMatchObject({ aot: true, bytecode: false, trim: true });
+    });
+
+    test('optimized native builds use AOT unless bytecode is requested', () => {
+        for (const args of [[], ['--target=macos-arm64'], ['--targets=bun-darwin-arm64']]) {
+            expect(parse('--optimize', ...args)).toMatchObject({ aot: true, bytecode: false, trim: true });
+        }
+        expect(parse('--optimize', '--bytecode')).toMatchObject({ aot: false, bytecode: true, trim: true });
+    });
+
+    test('optimized foreign and multi-target builds use bytecode for every target', () => {
+        for (const target of ['darwin-x64', 'linux-arm64', 'bun-linux-x64-musl', 'darwin-arm64,windows-x64', 'all']) {
+            expect(parse('--optimize', '--targets=' + target)).toMatchObject({ aot: false, bytecode: true, trim: true });
+        }
+    });
+
+    test('explicit AOT rejects incompatible builds before writing any targets', () => {
+        expect(() => parse('--aot', '--bytecode')).toThrow('--aot cannot be combined with --bytecode');
+        expect(() => parse('--aot', '--target=darwin-x64')).toThrow('single native target');
+        expect(() => parse('--aot', '--targets=darwin-arm64,linux-x64')).toThrow('single native target');
+        expect(() => parse('--optimize', '--aot', '--targets=all')).toThrow('single native target');
+    });
+
+    test('standalone flags cannot affect the Node.js build', () => {
+        for (const flag of ['--bytecode', '--aot', '--trim', '--optimize']) {
+            expect(() => parseBuildArgs([flag])).toThrow('require --compile');
+        }
+    });
+});
 
 describe('build script target resolution', () => {
     test('empty targets resolves to the current operating system platform', () => {

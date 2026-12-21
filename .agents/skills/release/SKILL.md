@@ -1,11 +1,13 @@
 ---
 name: release
-description: 为 zentao-cli 准备并可选发布新版本：检查工作区和上个 Git tag 以来的变更，按 SemVer 确认版本号，更新 package.json、CHANGES.md 及已变更随包技能的 metadata.version，运行 Bun 验证，创建发布提交与 tag，并在明确要求后发布到 npm。用户提出发布版本、准备 release、升级版本号、整理变更日志、同步技能版本、创建发布 tag，或发布 zentao-cli npm 包时使用。
+description: 为 zentao-cli 准备新版本，核对变更、版本号、CHANGES.md 和随包技能版本，运行 Bun 验证并创建发布提交与 tag。用户提出发布版本、准备 release、升级版本号、整理变更日志、同步技能版本、创建发布 tag、发布离线独立版到 GitHub Releases 或发布 npm 包时使用。
 ---
 
 # 发布 zentao-cli
 
 从仓库根目录执行流程并遵守 `AGENTS.md`。尊重用户指定的执行范围；用户要求完整发布时，完成本地发布准备、提交和 tag。不要擅自丢弃既有改动、推送远端或发布 npm 包。
+
+用户只要求为已有正式标签构建或补发离线版时，直接执行第 8 节，保留原版本、提交和标签。
 
 ## 1. 检查发布前状态
 
@@ -122,3 +124,11 @@ npm pack --dry-run --ignore-scripts
 3. 发布成功后报告 [zentao-cli npm 包](https://www.npmjs.com/package/zentao-cli)。
 
 发布失败时保留本地提交和 tag，说明失败步骤；不要重复发布、强制移动 tag 或改写已创建的版本历史。
+
+## 8. 发布离线独立版
+
+每个正式版本的标签推送到 `easysoft/zentao-cli` 后，为同一标签发布五个平台的离线包和 SHA256 校验文件。GitHub Releases 与 npm 分别按用户授权执行。
+
+1. 用 `bun run release:standalone -- v<版本号>` 仅构建和校验，产物在 `release/standalone/v<版本号>/`。命令会比对远端标签，从对应提交构建并验证解压后的文件。
+2. 用户已要求发布离线版时，直接运行 `bun run release:standalone -- v<版本号> --publish`，命令包含上一步并通过 GitHub CLI 上传草稿，核对资产后公开。失败时检查草稿，在相同构建环境中重试，保留已发布资产。
+3. 检查 [GitHub Releases](https://github.com/easysoft/zentao-cli/releases) 和[官网离线版入口](https://zentao-cli.catou.se/?install=standalone#start)，逐一验证下载和 `SHA256SUMS`。报告发布地址、版本和实际运行验证过的平台。
