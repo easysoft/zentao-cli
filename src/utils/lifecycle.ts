@@ -9,7 +9,7 @@ export function startCommandLifecycle(options: GlobalOptions): () => void {
     reason = undefined;
     const cancel = () => { reason = 'interrupt'; controller!.abort(new ZentaoError('E5003')); };
     process.once('SIGINT', cancel);
-    const timer = options.deadline ? setTimeout(() => { reason = 'deadline'; controller!.abort(new ZentaoError('E5001')); }, options.deadline) : undefined;
+    const timer = options.commandTimeout ? setTimeout(() => { reason = 'deadline'; controller!.abort(new ZentaoError('E5001')); }, options.commandTimeout) : undefined;
     timer?.unref();
     return () => { clearTimeout(timer); process.removeListener('SIGINT', cancel); };
 }

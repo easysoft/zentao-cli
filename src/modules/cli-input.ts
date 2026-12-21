@@ -96,6 +96,10 @@ export async function prepareCliParams(mod: ModuleDefinition, action: ModuleActi
     };
     for (const [name, value] of Object.entries(values)) {
         if (value === undefined) continue;
+        // Older CLI versions used --deadline for a command timeout in milliseconds.
+        if (name === 'deadline' && typeof value === 'string' && /^\d+$/.test(value.trim())) {
+            invalid('--deadline', '截止日期请用 YYYY-MM-DD，设置整条命令的超时时间请用 --command-timeout <毫秒>');
+        }
         const schema = definitions.find(param => param.name === name);
         assign(name, schema ? parseCliValue(value as string, schema) : Number(value));
     }

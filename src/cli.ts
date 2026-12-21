@@ -6,9 +6,9 @@ import { ZentaoError } from './errors.js';
 import { brandText } from './brand.js';
 import { validateAssistant } from './api/assistant.js';
 
-function positive(value: string): number {
+function positiveMilliseconds(option: string, value: string): number {
     if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1) {
-        throw new ZentaoError('E2009', { option: 'timeout/deadline', reason: '必须为正安全整数（毫秒）' });
+        throw new ZentaoError('E2009', { option, reason: '必须为正安全整数（毫秒）' });
     }
     return Number(value);
 }
@@ -30,8 +30,8 @@ export function createRootCommand(): Command {
         .option('--quiet', '压制进度和提示，保留结果和错误')
         .addOption(new Option('--color <mode>', '颜色控制').choices(['auto', 'always', 'never']).default('auto'))
         .option('--insecure', '跳过 TLS 证书验证')
-        .option('--timeout <ms>', '单次 HTTP 请求超时', positive)
-        .option('--deadline <ms>', '整次命令期限，含认证和预取', positive)
+        .option('--timeout <ms>', '单次 HTTP 请求超时', value => positiveMilliseconds('--timeout', value))
+        .option('--command-timeout <ms>', '整条命令的超时时间，含认证和预取', value => positiveMilliseconds('--command-timeout', value))
         .exitOverride();
     program.action(() => program.outputHelp());
     return program;

@@ -9,7 +9,7 @@ export interface GlobalOptions {
     input?: boolean;
     quiet?: boolean;
     color?: 'auto' | 'always' | 'never';
-    deadline?: number;
+    commandTimeout?: number;
     signal?: AbortSignal;
     /** 默认输出格式，可被子命令 `--format` 覆盖 */
     format?: OutputFormat;

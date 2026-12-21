@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+> **升级提示** 整条命令的超时参数从 `--deadline 30000` 改为 `--command-timeout 30000`。Bug、任务等的截止日期从 `--data-deadline 2027-01-02` 改为 `--deadline 2027-01-02`。旧写法不再支持，JSON 和 MCP 仍使用 `deadline`。
+
 ## 0.6.1
 
 > **从 0.5.3 升级** 使用 `zentao file create` 预上传编辑器图片时，请加上 `--extra=editor`。从 0.6.0 起，默认上传普通附件。

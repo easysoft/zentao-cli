@@ -368,7 +368,7 @@ zentao help bug create --format=json
 - 数字、布尔和数组按当前动作的 schema 校验；`--count` / `--no-count` 或 `--count=false` 明确设置布尔值。
 - 简单数组可重复选项（`--lib-ids 12 --lib-ids 18`），复杂数组使用 JSON。JSON 内保留 SDK 字段名和类型。
 - 请求体使用 `--data '{"title":"示例"}'`、`--data @body.json` 或显式 `--data @-`。没有 `@-` 就不读取 stdin；POST 查询也遵守同一规则。
-- 与全局或输出选项重名的业务字段加 `data-` 前缀，例如 `task update 123 --data-deadline 2026-10-30` 和工作流的 `--data-fields`；JSON 字段名保持原样。
+- 与全局或输出选项重名的业务字段加 `data-` 前缀，例如基线的 `--data-version` 和工作流的 `--data-fields`。JSON 字段名保持原样。
 - 未知字段、非法值、重复来源冲突和多个范围会在认证之前失败。省略、空字符串与 null 不混同；null 仅在 schema 允许时有效。
 - `--ids 123,124` 仅用于支持批量的对象操作，与单个目标互斥，先校验全部 ID 再去重。创建多条记录请显式逐条调用 create，不将对象 ID 当成批量创建输入。
 - 删除需要确认；非交互调用必须 `--yes`。批量部分失败会保留逐项结果并返回非零退出码；`--batch-fail-fast` 跳过后续项，不回滚。
@@ -403,7 +403,7 @@ zentao profile use 'admin@https://zentao.example.com'
 zentao auth status --verify --format=json
 zentao --profile 'admin@https://zentao.example.com' product list --page-size 20
 zentao story create --product 12 --title '支持验证码登录' --plan 10
-zentao bug create --product 12 --title '登录失败' --opened-build trunk --data-deadline 2027-01-02
+zentao bug create --product 12 --title '登录失败' --opened-build trunk --deadline 2027-01-02
 cat query.json | zentao db query --data @- --format=json
 zentao knowledge search --keywords 登录 --keywords 超时 --lib-ids 12 --page 2
 zentao bug resolve --ids 123,124 --resolution fixed --format=json
@@ -443,7 +443,7 @@ zentao mcp serve --transport http --url https://zentao.example.com
 
 stdout 用于结果和批量报告；stderr 用于进度、诊断和无法产生结果的错误。JSON 模式的参数错误也是 `{ok:false,error}`。退出码：0 成功、1 执行失败、2 用法错误、130 取消。
 
-`--no-input` 禁止浏览器和所有提示；`--yes` 只确认明确操作；`--quiet` 压制进度，保留结果和错误。`--color auto|always|never` 独立控制终端颜色。`--timeout` 限制单个请求，`--deadline` 限制整次命令，包括登录、预取与执行。
+`--no-input` 禁止浏览器和所有提示；`--yes` 只确认明确操作；`--quiet` 压制进度，保留结果和错误。`--color auto|always|never` 独立控制终端颜色。`--timeout` 限制单次 HTTP 请求，`--command-timeout` 限制整条命令，包括登录、预取与执行，单位均为毫秒。
 
 MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST 搜索可供只读工具使用；SQL 查询保守地留在写工具组。HTTP MCP 不发现或执行本地文件上传；stdio 可上传。取消涵盖认证和业务调用，取消一个并发调用不会终止其他调用。
 

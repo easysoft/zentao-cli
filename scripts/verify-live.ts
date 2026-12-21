@@ -34,7 +34,7 @@ function sanitize(value: string): string {
 let commands: string[] = [];
 async function cli(args: string[], options: { env?: NodeJS.ProcessEnv; input?: string; code?: number; plain?: boolean; unselected?: boolean } = {}): Promise<any> {
     commands.push(`zentao ${args.map(arg => /^[A-Za-z0-9_./:@=,-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\"'\"'")}'`).join(' ')}`);
-    const child = Bun.spawn([nodeExecutable, entry, '--config', config, '--no-input', '--deadline=30000',
+    const child = Bun.spawn([nodeExecutable, entry, '--config', config, '--no-input', '--command-timeout=30000',
         ...(key && !options.unselected ? ['--profile', key] : []), ...(!options.plain ? ['--format=json'] : []), ...args], {
         env: options.env ?? cleanEnv, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe',
     });
@@ -184,8 +184,8 @@ try {
         return { project: fixtures.project, execution: fixtures.execution };
     }, ['product']);
     await check('Task deadline flag coexists with command deadline and autofill', async () => {
-        fixtures.task = id(await cli(['task', 'create', '--execution-id', String(fixtures.execution), '--name', `${tag}_task`, '--type=devel', '--estimate=2', '--assigned-to', account!, '--data-deadline=2026-12-20']));
-        await cli(['task', 'update', String(fixtures.task), '--desc', 'line1=a\r\nline2=b\r\n', '--data-deadline=2026-12-21']);
+        fixtures.task = id(await cli(['task', 'create', '--execution-id', String(fixtures.execution), '--name', `${tag}_task`, '--type=devel', '--estimate=2', '--assigned-to', account!, '--deadline=2026-12-20']));
+        await cli(['task', 'update', String(fixtures.task), '--desc', 'line1=a\r\nline2=b\r\n', '--deadline=2026-12-21']);
         const read = await cli(['task', 'get', String(fixtures.task)]); assert.equal(read.data.deadline, '2026-12-21'); assert.match(read.data.desc, /line2=b/);
         return { id: fixtures.task, deadline: read.data.deadline };
     }, ['execution']);

@@ -16,4 +16,4 @@ meta 的 returned 是实际返回数，fetched 是获取数，total 为服务器
 
 filter/search/sort 都仅作用于已获取范围；复杂查询可用 jq。业务查询字段（如 browse-type、filters、order-by）由服务端处理，不能与客户端 filter 混淆。
 
-quiet 仅压制进度，结果仍输出。诊断和错误使用 stderr。timeout 是单请求毫秒数，deadline 是含认证与预取的整次期限；取消不会回滚已完成写入。
+quiet 仅压制进度，结果仍输出。诊断和错误使用 stderr。`--timeout` 限制单次 HTTP 请求，`--command-timeout` 限制整条命令，包括认证和预取，单位均为毫秒。取消不会回滚已完成写入。

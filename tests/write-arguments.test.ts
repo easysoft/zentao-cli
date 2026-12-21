@@ -166,7 +166,7 @@ describe('CLI write argument regressions', () => {
 
     test.each([0, 1, 2])('preserves multiline descriptions at argument position %i and the other updates', async (position) => {
         const desc = '第一行=a\r\n第二行=b\r\n';
-        const args = ['--story=1794', '--data-deadline=2026-09-19'];
+        const args = ['--story=1794', '--deadline=2026-09-19'];
         args.splice(position, 0, `--desc=${desc}`);
         const result = await run(['task', 'update', '123', ...args]);
         expect(result.exitCode).toBe(0);

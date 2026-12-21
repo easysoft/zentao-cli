@@ -13,6 +13,10 @@ test('completion follows real actions and skips preceding global option values',
         expect(completionCandidates(program, [...flags, 'bug', 'cr'])).toEqual(['create']);
     }
     expect(completionCandidates(program, ['--format', 'j'])).toEqual(['json']);
+    expect(completionCandidates(program, ['--command-t'])).toEqual(['--command-timeout']);
+    expect(completionCandidates(program, ['--deadline'])).toEqual([]);
+    expect(completionCandidates(program, ['bug', 'create', '--deadline'])).toEqual(['--deadline']);
+    expect(completionCandidates(program, ['bug', 'create', '--data-deadline'])).toEqual([]);
 });
 test.each(['deadline', 'interrupt'])('%s cancels authentication and prevents later requests', async (mode) => {
     const dir = mkdtempSync(join(tmpdir(), 'zentao-cancel-'));
@@ -26,7 +30,7 @@ test.each(['deadline', 'interrupt'])('%s cancels authentication and prevents lat
     } });
     try {
         const path = join(dir, 'config.json'); writeFileSync(path, '{}');
-        const child = Bun.spawn([process.execPath, '--no-env-file', 'src/index.ts', '--config', path, '--format=json', ...(mode === 'deadline' ? ['--deadline=120'] : []), 'product', 'list'], {
+        const child = Bun.spawn([process.execPath, '--no-env-file', 'src/index.ts', '--config', path, '--format=json', ...(mode === 'deadline' ? ['--command-timeout=120'] : []), 'product', 'list'], {
             env: { ...process.env, ZENTAO_URL: `http://127.0.0.1:${server.port}`, ZENTAO_ACCOUNT: 'test', ZENTAO_PASSWORD: 'password', ZENTAO_TOKEN: '' },
             stdout: 'pipe', stderr: 'pipe', stdin: 'ignore',
         });
@@ -41,7 +45,7 @@ test.each(['deadline', 'interrupt'])('%s cancels authentication and prevents lat
 });
 
 test('deadline cancels explicit stdin without waiting for EOF', async () => {
-    const child = Bun.spawn([process.execPath, '--no-env-file', 'src/index.ts', 'product', 'create', '--data=@-', '--deadline=60', '--format=json'], {
+    const child = Bun.spawn([process.execPath, '--no-env-file', 'src/index.ts', 'product', 'create', '--data=@-', '--command-timeout=60', '--format=json'], {
         env: { ...process.env, ZENTAO_URL: '', ZENTAO_ACCOUNT: '', ZENTAO_TOKEN: '', ZENTAO_PASSWORD: '' },
         stdin: 'pipe', stdout: 'pipe', stderr: 'pipe',
     });

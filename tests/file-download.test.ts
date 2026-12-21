@@ -197,7 +197,7 @@ test('editor images with a shared gid resolve by document and filename and never
     expect(calls).toEqual(['/?mode=getconfig']);
 });
 
-test.each(['--deadline=500', '--timeout=500'])('cleans a stalled download on %s', async limit => {
+test.each(['--command-timeout=500', '--timeout=500'])('cleans a stalled download on %s', async limit => {
     writeFileSync(target, 'old');
     upstream = () => new Response(new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(32768)); } }));
     const result = await download('7', limit);

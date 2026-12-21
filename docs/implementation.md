@@ -26,7 +26,7 @@ CLI JSON 成功为 `{ok,data,meta}`，失败为 `{ok:false,error}`。JSON 默认
 
 ## 生命周期与 MCP
 
-一个 CLI 命令对应一个 AbortController，整次 deadline 和 SIGINT 覆盖 stdin、认证、更新预取、文件上传及业务请求；timeout 单独限制每次 HTTP 请求。批量取消后不继续请求。已完成写入不回滚。
+一个 CLI 命令对应一个 AbortController。`--command-timeout` 和 SIGINT 覆盖 stdin、认证、更新预取、文件上传及业务请求，`--timeout` 单独限制每次 HTTP 请求。批量取消后不继续请求。已完成写入不回滚。
 
 MCP 保留逐请求上下文与 structuredContent/outputSchema。并发认证使用引用计数：取消一个调用只退出该等待者，全部等待者取消才终止共享认证。按账号查询旧版用户列表时按需翻页。HTTP 模式过滤本地文件操作，知识 POST 搜索显式标注只读，SQL 保守保留在写工具组。
 

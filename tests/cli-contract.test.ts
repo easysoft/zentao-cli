@@ -127,7 +127,7 @@ test('a timed-out refresh preserves the last version and respects command cancel
     } });
     expect(await run(['--timeout=40', ...args], '', env)).toEqual({ exitCode: 0, stdout: '', stderr: '' });
     expect(readFileSync(cache, 'utf8')).toBe(stale);
-    const cancelled = await run(['--deadline=40', 'help', 'story', '--format=json'], '', env);
+    const cancelled = await run(['--command-timeout=40', 'help', 'story', '--format=json'], '', env);
     expect(cancelled.exitCode).toBe(1);
     expect(JSON.parse(cancelled.stderr).error.code).toBe('5001');
     expect((await run(['--timeout=1000', ...args], '', env)).stdout.trim()).toBe('get-grades');
@@ -166,6 +166,22 @@ test('typed flags preserve string values and accept space/equal syntax', async (
     expect(result.exitCode, result.stderr).toBe(0);
     expect(calls.at(-1)?.body).toMatchObject({ name: '007', desc: 'true' });
 });
+test('bug deadlines are independent of request and command timeouts', async () => {
+    const result = await run([
+        '--command-timeout', '5000', 'bug', 'create', '--product=12', '--title=Login', '--opened-build=trunk',
+        '--deadline', '2027-01-02', '--timeout=1000', '--format=json',
+    ]);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(calls.at(-1)?.body).toEqual({ productID: 12, title: 'Login', openedBuild: ['trunk'], deadline: '2027-01-02' });
+});
+test.each([['--deadline', '30000'], ['--deadline=30000']].map(args => ({ args })))(
+    'rejects a millisecond deadline before sending a write: %j', async ({ args }) => {
+        const result = await run(['task', 'update', '123', ...args, '--format=json']);
+        expect(result.exitCode).toBe(2);
+        expect(JSON.parse(result.stderr).error).toMatchObject({ code: '2009', message: expect.stringContaining('--command-timeout') });
+        expect(calls).toEqual([]);
+    },
+);
 test('link-case sends paired case versions through the business flag', async () => {
     const result = await run([
         'testtask', 'link-case', '17', '--case', '42', '--case', '53',
@@ -254,6 +270,8 @@ for (const args of [['version'], ['profile', 'list'], ['profile', 'show'], ['con
 }
 
 for (const args of [['unknown'], ['product', 'list', '--paeg=2'], ['product', 'create', '--name=x', '--name=y'],
+    ['--command-timeout=0', 'version'], ['--deadline=30000', 'product', 'list'],
+    ['task', 'update', '123', '--data-deadline=2027-01-02'],
     ['db', 'query', '--sql=select 1', '--count', '--no-count'],
     ['db', 'query', '--data={"sql":"select 1","page":-1}'],
     ['db', 'query', '--all', '--data={"sql":"select 1","page":2}'],
