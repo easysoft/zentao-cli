@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="从 ZenTao CLI 迁移到 zentao-api 0.9.8，读写富文本中的文件、管理附件、读写协同文档，并在本地解析文件链接。">
+<meta name="description" content="从 ZenTao CLI 迁移到 zentao-api 0.9.9，读写富文本中的文件、管理附件、读写协同文档，并在本地解析文件链接。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>禅道文件读写指南 · ZenTao CLI × zentao-api</title>
 <script>
@@ -291,7 +291,7 @@ dialog::backdrop{background:#081f3690;backdrop-filter:blur(2px)}
 <section id="examples" aria-labelledby="main-title">
   <div class="intro">
     <div>
-      <div class="headline"><h1 id="main-title">禅道文件读写指南</h1><span class="version"><svg class="icon"><use href="#i-box"/></svg>zentao-api 0.9.8</span></div>
+      <div class="headline"><h1 id="main-title">禅道文件读写指南</h1><span class="version"><svg class="icon"><use href="#i-box"/></svg>zentao-api 0.9.9</span></div>
       <p>从 ZenTao CLI 命令到 JavaScript 实现，按文件所在的位置选择读写方式。</p>
     </div>
     <button class="outline setup"><svg class="icon"><use href="#i-terminal"/></svg>接入准备<svg class="icon"><use href="#i-go"/></svg></button>
@@ -409,25 +409,26 @@ dialog::backdrop{background:#081f3690;backdrop-filter:blur(2px)}
     <summary>直接用 SDK 时，哪些 CLI 行为需要自己实现？</summary>
     <p>普通附件的 SDK 默认值是 <code>extra: 'editor'</code>，CLI 默认传空字符串。HTML 字段里 SDK 可处理 <code>file:///</code> 和 <code>file:42</code>。CLI 还会展开 <code>file:./</code>、<code>file:../</code> 与用户主目录，保留图片说明，并按规范化路径去重。HTTP MCP 禁止从服务端任意读取本地路径。</p>
     <p>对协同文档，CLI 用 markdown-it 找出图片地址的位置，在 <code>beforeRequest</code> 中临时把图片交给 SDK 的 HTML 上传逻辑处理，序列化时将完整 URL 写回 Markdown。这里的独立示例使用公开的 <code>file/create</code> 和显式 UID，无需改写 SDK 注册表。示例只处理行内图片语法，跳过代码、普通链接和已有网址。</p>
-    <p>读取 <code>file-ajaxQuery</code> 时，CLI 多做了一层 GID 和所属文档校验。<code>parseFileUrl</code> 只处理标准的读取或下载链接。<button class="textlink" data-jump="resolveDocFile">查看 GID 查找代码 →</button></p>
+    <p>CLI 和 MCP 用 <code>parseFileReference</code> 识别站内链接。遇到 <code>file-ajaxQuery</code>，<code>readFile</code> 会核对 GID 和文档归属。只需元数据时，用 <code>resolveFileReference</code>。<button class="textlink" data-jump="resolveDocFile">查看 GID 查找代码 →</button></p>
   </details>
   <details>
     <summary>怎样区分富文本、协同文档和旧版 HTML 文档？</summary>
     <p><strong>对象富文本</strong>　SDK 识别请求体中标明 <code>textType: 'html'</code> 或描述以 <code>(HTML)</code> 结尾的顶层字段。例如 Bug 的 <code>steps</code>、任务的 <code>desc</code>。普通字符串字段不会自动处理图片。</p>
     <p><strong>协同文档</strong>　<code>contentType: 'doc'</code> 接收原生 Markdown。服务器保存区块快照。<code>doc/get</code> 默认将可识别的快照转换为 <code>content</code>，保留原始 <code>rawContent</code>，并借助 <code>html</code> 补全图片地址。无法识别时保留原文。<code>raw: true</code> 可查看未归一化的服务端响应。</p>
-    <p>示例传入 <code>renderMarkdown: text =&gt; text</code>，让 SDK 0.9.8 将协同文档的 <code>content</code> 排除在 HTML 图片处理之外。这样即使代码块里写了 <code>&lt;img&gt;</code>，也不会因此上传本地文件。实际上传的图片由 <code>assets</code> 显式指定。</p>
+    <p>示例传入 <code>renderMarkdown: text =&gt; text</code>，让 SDK 0.9.9 将协同文档的 <code>content</code> 排除在 HTML 图片处理之外。这样即使代码块里写了 <code>&lt;img&gt;</code>，也不会因此上传本地文件。实际上传的图片由 <code>assets</code> 显式指定。</p>
     <p><strong>旧版文档</strong>　<code>contentType: 'html'</code> 直接保存 HTML。读取时示例从 <code>content</code> 查找图片和超链接。更新时沿用富文本做法，调用 <code>doc/update</code> 并显式提交 <code>docID</code>、<code>title</code>、<code>contentType: 'html'</code> 和完整的 <code>content</code>。</p>
   </details>
   <details>
     <summary>如何处理正文中的 PDF、压缩包和普通超链接？</summary>
-    <p><code>extractFileIdsFromHtml</code> 只提取匹配的图片。对 HTML 中的 <code>&lt;a href&gt;</code>，用 DOM 或 parse5 取得 <code>href</code>，再用 <code>parseFileUrl(href, client.siteUrl)</code> 校验。对 Markdown，提取链接节点的目标地址。匹配站内文件路由后，把数字 ID 交给 <code>file/read</code>。外部链接保持原样。</p>
-    <p>写入时先给受支持的对象上传普通附件，确认归属后，把上传回执提供的链接写成 <code>[需求说明](完整链接)</code> 或 HTML 链接。上传文件与插入链接是两步，SDK 不会把普通 <code>href</code> 当作待上传的图片。引用其他对象的文件不会转移归属，读者仍需原对象权限。</p>
+    <p><code>extractFileIdsFromHtml</code> 只提取匹配的图片。对 HTML 中的 <code>&lt;a href&gt;</code>，用 DOM 或 parse5 取得 <code>href</code>，再用 <code>parseFileReference(href, client.siteUrl)</code> 校验。对 Markdown，提取链接节点的目标地址。匹配站内文件路由后，把数字 ID 交给 <code>file/read</code>。外部链接保持原样。</p>
+    <p>写入时先给受支持的对象上传普通附件。只需下载地址时，用 <code>await createFileLink(fileID, { client, method: 'download', relative: false })</code>。确认归属后，将链接写成 <code>[需求说明](完整链接)</code> 或 HTML 链接。上传文件与插入链接是两步，SDK 不会把普通 <code>href</code> 当作待上传的图片。引用其他对象的文件不会转移归属，读者仍需原对象权限。</p>
     <div class="toolrow" style="padding-bottom:15px"><button class="textlink" data-jump="readRichLinks">读取 HTML 文件链接 →</button><button class="textlink" data-jump="writeRichLink">写入 HTML 文件链接 →</button><button class="textlink" data-jump="linkAttachment">插入 Markdown 链接 →</button></div>
   </details>
   <details>
     <summary>如何选择原始字节、Base64 和流式下载？</summary>
-    <p>SDK 的 <code>file/read</code> 默认返回 <code>ArrayBuffer</code>。传 <code>stream: 1</code> 得到 Base64 字符串，两者都把完整文件读入内存。只看常见图片可用 <code>readImageFile(url, { client })</code>，它按扩展名判断格式，非图片或空内容会返回 <code>undefined</code>。保留原始文件时优先用 <code>file/read</code>。</p>
-    <p>CLI 的普通输出和 JSON 默认使用 Base64，<code>--format=raw</code> 可输出原始字节，<code>--output</code> 会流式写入磁盘。应用下载大文件可用 <code>client.request</code> 配合 <code>responseType: 'response'</code>。<button class="textlink" data-jump="streamAttachment">查看流式下载 →</button></p>
+    <p><code>readFile(source, { client })</code> 先核对元数据，再返回 <code>fileID</code>、<code>filename</code>、<code>contentType</code> 和 <code>data</code>。默认按 <code>ArrayBuffer</code> 读取。按用途选择 <code>responseType</code>，可传 <code>'base64'</code>、<code>'blob'</code> 或 <code>'response'</code>。只读图片可用 <code>readImageFile</code>。</p>
+    <p>已有核对过的数字 ID 时，可直接调用 <code>file/read</code>，省去再次查询元数据。默认读取原始字节，传 <code>stream: 1</code> 得到 Base64 字符串。这两种方式都会把完整文件读入内存。</p>
+    <p>CLI 的普通输出和 JSON 默认使用 Base64，<code>--format=raw</code> 可输出原始字节，<code>--output</code> 会流式写入磁盘。应用下载大文件可用 <code>readFile</code> 配合 <code>responseType: 'response'</code>。<button class="textlink" data-jump="streamAttachment">查看流式下载 →</button></p>
   </details>
   <details>
     <summary>上传失败、保存超时或收到 fileWarnings 时怎么办？</summary>
@@ -447,33 +448,36 @@ dialog::backdrop{background:#081f3690;backdrop-filter:blur(2px)}
   </details>
   <details class="sources">
     <summary>源码与版本依据</summary>
-    <p>本指南按 CLI 提交 <code>a96f062</code> 中的文件处理逻辑和 <code>zentao-api@0.9.8</code> 编写。源码链接需要联网，示例、复制、下载和链接解析均可离线使用。</p>
+    <p>本指南按 CLI 提交 <code>514bda6</code> 中的文件处理逻辑和 <code>zentao-api@0.9.9</code> 编写。源码链接需要联网，示例、复制、下载和链接解析均可离线使用。</p>
     <p><strong>CLI</strong>
-    <a href="https://github.com/easysoft/zentao-cli/blob/a96f062/src/modules/executor.ts">请求执行</a>
-    <a href="https://github.com/easysoft/zentao-cli/blob/a96f062/src/modules/cli-input.ts">附件默认值</a>
-    <a href="https://github.com/easysoft/zentao-cli/blob/a96f062/src/modules/file-url.ts">链接解析</a>
-    <a href="https://github.com/easysoft/zentao-cli/blob/a96f062/src/modules/file-read.ts">文档图片查找</a>
-    <a href="https://github.com/easysoft/zentao-cli/blob/a96f062/src/modules/html-images.ts">图片上传和替换</a>
-    <a href="https://github.com/easysoft/zentao-cli/blob/a96f062/src/utils/markdown.ts">Markdown 图片定位</a></p>
+    <a href="https://github.com/easysoft/zentao-cli/blob/514bda6/src/modules/executor.ts">请求执行</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/514bda6/src/modules/cli-input.ts">附件默认值</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/514bda6/src/modules/file-url.ts">链接解析</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/514bda6/src/modules/file-read.ts">文档图片读取</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/514bda6/src/modules/html-images.ts">图片上传和替换</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/514bda6/src/utils/markdown.ts">Markdown 图片定位</a></p>
     <p><strong>SDK</strong>
-    <a href="https://github.com/easysoft/zentao-api/blob/2c1929e/docs/guide/examples.md">官方示例</a>
-    <a href="https://github.com/easysoft/zentao-api/blob/2c1929e/src/modules/override.ts">文件与文档动作</a>
-    <a href="https://github.com/easysoft/zentao-api/blob/2c1929e/src/request/html-file-request.ts">上传批次与恢复</a>
-    <a href="https://github.com/easysoft/zentao-api/blob/2c1929e/src/utils/html.ts">图片提取</a></p>
+    <a href="https://github.com/easysoft/zentao-api/blob/3b014b0/docs/guide/examples.md">官方示例</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/3b014b0/src/modules/override.ts">文件与文档动作</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/3b014b0/src/request/html-file-request.ts">上传批次与恢复</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/3b014b0/src/request/file-reference.ts">附件归属</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/3b014b0/src/request/read-file.ts">读取内容</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/3b014b0/src/request/file-link.ts">生成链接</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/3b014b0/src/utils/html.ts">图片提取</a></p>
   </details>
 </section>
 
 </main>
-<footer class="wrap"><span>ZenTao CLI <b>/</b> zentao-api 0.9.8</span><a href="#examples">返回顶部<svg class="icon"><use href="#i-up"/></svg></a></footer>
+<footer class="wrap"><span>ZenTao CLI <b>/</b> zentao-api 0.9.9</span><a href="#examples">返回顶部<svg class="icon"><use href="#i-up"/></svg></a></footer>
 <dialog id="dialog" aria-labelledby="dialog-title">
   <div class="modal-head"><h2 id="dialog-title"></h2><button class="square" id="close" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
   <div id="modal"></div>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="text/plain" id="module-code">
-// ZenTao CLI file examples · zentao-api 0.9.8 · Node.js 18+ / Bun
-// bun add zentao-api@0.9.8 parse5@8 markdown-it@14
-import { ZentaoClient, request, extractFileIdsFromHtml, parseFileUrl, supportsFileBinding, createLink } from 'zentao-api'
+// ZenTao CLI file examples · zentao-api 0.9.9 · Node.js 18+ / Bun
+// bun add zentao-api@0.9.9 parse5@8 markdown-it@14
+import { ZentaoClient, request, extractFileIdsFromHtml, parseFileReference, resolveFileReference, readFile, supportsFileBinding, createLink, createFileLink } from 'zentao-api'
 import { pathToFileURL } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
@@ -563,14 +567,12 @@ export async function readAttachment(client, bugID, fileID) {
 
 // @part verifyOwner
 export async function verifyOwner(client, fileID, type, id) {
-  const { data } = await request('file/get', { fileID }, {
-    client, throwOnFail: true
-  })
-  if (!data || Number(data.id) !== Number(fileID) ||
-      data.objectType !== type || Number(data.objectID) !== Number(id)) {
+  const meta = await resolveFileReference(fileID, { client })
+  if (meta.fileID !== Number(fileID) ||
+      meta.objectType !== type || meta.objectID !== Number(id)) {
     throw new Error('请核对文件归属 #' + fileID)
   }
-  return data
+  return { ...meta, id: meta.fileID }
 }
 
 // @part addAttachment
@@ -619,8 +621,8 @@ export async function streamAttachment(client, fileID, destination) {
   if (!Number.isSafeInteger(fileID) || fileID < 1) {
     throw new Error('需要正整数文件 ID')
   }
-  const response = await client.request('/files/' + fileID + '/read', {
-    query: { stream: 0 }, responseType: 'response', timeout: 120000
+  const { data: response } = await readFile(fileID, {
+    client, responseType: 'response', timeout: 120000
   })
   if (!response.ok || !response.body) throw new Error('下载失败')
   await pipeline(Readable.fromWeb(response.body),
@@ -634,8 +636,8 @@ export async function readRichLinks(client, bugID) {
   const refs = []
   const files = new Map()
   for (const { href } of htmlAttributes(bug.steps, 'a')) {
-    const route = href && parseFileUrl(href, client.siteUrl)
-    if (!route) continue
+    const route = href && parseFileReference(href, client.siteUrl)
+    if (route?.type !== 'file' || !route.method) continue
     const { fileID } = route
     refs.push({ href, fileID })
     if (files.has(fileID)) continue
@@ -671,47 +673,11 @@ export async function writeRichLink(client, bugID, fileID) {
 
 // @part parseDocImage
 export function parseDocImage(src, siteUrl) {
-  const value = src.trim()
-  if (!value || /[\\\p{Cc}]/u.test(value)) return
-  try {
-    const root = new URL(siteUrl.replace(/\/+$/, '')
-      .replace(/\/api\.php\/v2$/i, '') + '/')
-    if (!/^https?:$/.test(root.protocol) || root.username ||
-        root.password || root.search || root.hash) return
-    const absolute = /^(?:https?:)?\/\//i.test(value)
-    if (!absolute && /^[a-z][\w+.-]*:/i.test(value)) return
-    const base = absolute ? root : new URL('https://local.invalid/')
-    const url = new URL(value, base)
-    if (!url.href.startsWith(base.href) || url.username || url.password) return
-    const q = new URLSearchParams(url.search.replace(/&amp;/gi, '&'))
-    const keys = ['m', 'f', 'module', 'method', 'fileID',
-                  'objectType', 'objectID', 'extra', 'title']
-    let encoded, doc
-    const path = /\/file-ajaxQuery-([^-]+)-doc-(\d+)-[^-]*-editor\.html$/i
-      .exec(url.pathname)
-    if (path) {
-      if (keys.some(k => q.has(k))) return
-      encoded = decodeURIComponent(path[1])
-      doc = path[2]
-    } else {
-      if (!/\/(?:index\.php)?$/.test(url.pathname)) return
-      if (keys.some(k => q.getAll(k).length > 1)) return
-      const short = q.has('m') || q.has('f')
-      if (short && (q.has('module') || q.has('method'))) return
-      if (q.get(short ? 'm' : 'module') !== 'file' ||
-          q.get(short ? 'f' : 'method')?.toLowerCase() !== 'ajaxquery' ||
-          q.get('objectType') !== 'doc' || q.get('extra') !== 'editor') return
-      doc = q.get('objectID')
-      encoded = q.get('fileID')
-    }
-    if (!/^\d+$/.test(doc) || !Number.isSafeInteger(+doc) || +doc < 1) return
-    const key = atob(encoded)
-    if (!/^g-[\w+/-]+={0,2}$/.test(key)) return
-    const full = btoa(key)
-    const fileID = full.replace(/=+$/, '')
-    if (encoded !== full && encoded !== fileID) return
-    return { docID: Number(doc), gid: key.slice(2), fileID }
-  } catch { return }
+  const ref = parseFileReference(src, siteUrl)
+  if (ref?.type !== 'documentImage') return
+  // Preserve the exported helper's unpadded lookup key.
+  const fileID = btoa('g-' + ref.gid).replace(/=+$/, '')
+  return { docID: ref.docID, gid: ref.gid, fileID }
 }
 
 // @part htmlAttributes
@@ -736,33 +702,13 @@ function htmlAttributes(html, tag) {
 
 // @part resolveDocFile
 export async function resolveDocFile(client, doc, src) {
-  const direct = parseFileUrl(src, client.siteUrl)
-  if (direct) return direct.fileID
-
-  const ref = parseDocImage(src, client.siteUrl)
-  if (!ref || ref.docID !== Number(doc.id)) {
+  const ref = parseFileReference(src, client.siteUrl)
+  if (ref?.type === 'file' && ref.method) return ref.fileID
+  if (ref?.type !== 'documentImage' || ref.docID !== Number(doc.id)) {
     throw new Error('请检查站点、图片地址及文档 ID')
   }
-  const { data } = await request('file/get', { fileID: ref.fileID },
-    { client, throwOnFail: true })
-  const matches = file => file?.objectType === 'doc' &&
-    Number(file.objectID) === ref.docID && file.gid === ref.gid &&
-    Number.isSafeInteger(Number(file.id)) && Number(file.id) > 0
-  if (matches(data)) return Number(data.id)
-
-  // Look up this document if another copy has the same GID.
-  const image = htmlAttributes(doc.html, 'img').find(({ src, alt }) => {
-    const other = parseDocImage(src, client.siteUrl)
-    return alt && other?.docID === ref.docID && other.gid === ref.gid
-  })
-  if (image) {
-    const scoped = await client.request('/files/0', {
-      query: { objectType: 'doc', objectID: ref.docID,
-        extra: 'editor', title: btoa(encodeURIComponent(image.alt)) }
-    })
-    if (matches(scoped?.data)) return Number(scoped.data.id)
-  }
-  throw new Error('未找到归属当前文档且 GID 一致的图片')
+  const file = await resolveFileReference(ref, { client, document: doc })
+  return file.fileID
 }
 
 // @part docReferences
@@ -803,11 +749,18 @@ export async function readDocument(client, docID) {
   const { data: doc } = await request('doc/get', { docID }, options)
   const refs = docReferences(doc)
   const files = new Map()
+  const images = new Map()
   for (const ref of refs) {
-    const src = ref.src
-    if (!parseFileUrl(src, client.siteUrl) &&
-        !parseDocImage(src, client.siteUrl)) continue
-    const fileID = await resolveDocFile(client, doc, src)
+    const route = parseFileReference(ref.src, client.siteUrl)
+    if (!route || (route.type === 'file' && !route.method)) continue
+    let fileID = route.fileID
+    if (route.type === 'documentImage') {
+      const key = route.docID + ':' + route.gid
+      if (!images.has(key)) {
+        images.set(key, await resolveDocFile(client, doc, ref.src))
+      }
+      fileID = images.get(key)
+    }
     ref.fileID = fileID
     if (files.has(fileID)) continue
     const { data } = await request('file/read', { fileID }, options)
@@ -885,11 +838,14 @@ export async function uploadMarkdown(client, markdown, assets) {
       }, { client, throwOnFail: true })
       if (!data?.id) throw new Error('上传回执缺少文件 ID')
       fileIDs.push(data.id)
-      const link = data.url || await buildReadUrl(client, data.id)
-      const url = new URL(link, client.siteUrl + '/')
-      if (!/^https?:$/.test(url.protocol) || url.username || url.password) {
-        throw new Error('上传回执含无效地址')
+      const link = data.url || await createFileLink(data.id, {
+        client, method: 'read', relative: false
+      })
+      const ref = parseFileReference(link, client.siteUrl)
+      if (ref?.type !== 'file' || !ref.method || ref.fileID !== Number(data.id)) {
+        throw new Error('上传回执中的地址与文件不符')
       }
+      const url = new URL(link, client.siteUrl + '/')
       urls.set(src, url.href.replaceAll('(', '%28').replaceAll(')', '%29'))
     }
     let content = markdown
@@ -901,21 +857,6 @@ export async function uploadMarkdown(client, markdown, assets) {
     error.batch = { uid, fileIDs }
     throw error
   }
-}
-
-// @part buildReadUrl
-async function buildReadUrl(client, fileID) {
-  const { data } = await request('file/get', { fileID },
-    { client, throwOnFail: true })
-  const serverConfig = await client.getZentaoConfig()
-  const viewType = data?.extension
-  if (!/^[a-z0-9]{1,16}$/i.test(viewType || '')) {
-    throw new Error('无法确认上传文件的扩展名')
-  }
-  return createLink({ server: client.siteUrl, serverConfig }, {
-    moduleName: 'file', methodName: 'read',
-    vars: 'fileID=' + fileID, viewType, relative: false
-  })
 }
 
 // @part localImages
@@ -985,13 +926,11 @@ function localImages(markdown) {
 
 // @part linkAttachment
 export function linkAttachment(client, href, label = '下载附件') {
-  const route = parseFileUrl(href, client.siteUrl)
-  if (!route) throw new Error('需要当前站点的读取或下载链接')
-  const url = new URL(href.replace(/&amp;/gi, '&'), client.siteUrl + '/')
-  const root = client.siteUrl.replace(/\/+$/, '') + '/'
-  if (!url.href.startsWith(root) || url.username || url.password) {
-    throw new Error('链接必须包含正确的安装目录')
+  const route = parseFileReference(href, client.siteUrl)
+  if (route?.type !== 'file' || !route.method) {
+    throw new Error('需要当前站点的读取或下载链接')
   }
+  const url = new URL(href.replace(/&amp;/gi, '&'), client.siteUrl + '/')
   const text = label.replace(/[\\[\]]/g, '\\$&').replace(/[\r\n]/g, ' ')
   return '[' + text + '](<' + url.href + '>)'
 }
@@ -999,7 +938,8 @@ export function linkAttachment(client, href, label = '下载附件') {
 </script>
 <script>
 'use strict'
-// Offline route recognition from zentao-api 0.9.8 (MIT).
+// BEGIN SDK URL PARSER
+// Generated by scripts/generate-file-guide-parser.ts from zentao-api@0.9.9/url
 /*
 MIT License
 
@@ -1023,123 +963,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-function tryNormalizeSiteUrl(baseUrl) {
-  const trimmed = baseUrl.trim().replace(/\/+$/, "");
-  const siteUrl = trimmed.replace(/\/api\.php\/v2$/i, "");
-  let parsed;
-  try {
-    parsed = new URL(siteUrl);
-  } catch {
-    return;
-  }
-  if (!["http:", "https:"].includes(parsed.protocol) || parsed.search || parsed.hash) {
-    return;
-  }
-  return parsed.toString().replace(/\/+$/, "");
-}
-function fileQueryParams(url, mode) {
-  if (mode === "imageSrc")
-    return url.searchParams;
-  const search = url.search.replace(mode === "strict" ? /&amp;/gi : /&amp;/g, "&");
-  return search === url.search ? url.searchParams : new URLSearchParams(search);
-}
-function parseFileRoute(url, siteUrl, source) {
-  const src = typeof url === "string" ? url.trim() : "";
-  if (!src || /[\\\u0000-\u001f]/.test(src))
-    return;
-  let parsed;
-  try {
-    let base = "https://zentao.invalid/";
-    if (/^(?:https?:)?\/\//i.test(src)) {
-      const site = siteUrl && tryNormalizeSiteUrl(siteUrl);
-      if (!site)
-        return;
-      base = `${site}/`;
-    } else if (/^[a-z][a-z\d+.-]*:/i.test(src)) {
-      return;
-    }
-    parsed = new URL(src, base);
-    if (!parsed.href.startsWith(base))
-      return;
-  } catch {
-    return;
-  }
-  if (!parsed.pathname.endsWith("/") && !parsed.pathname.endsWith("/index.php")) {
-    if (source === "strict" && parsed.search) {
-      const params = fileQueryParams(parsed, source);
-      if (["module", "method", "m", "f", "fileID"].some((key) => params.has(key)))
-        return;
-    }
-    const read = /\/file-read-(\d+)(?:\.([A-Za-z0-9]+))?$/.exec(parsed.pathname);
-    if (read && (read[2] || source === "strict"))
-      return fileRoute(read[1], "read", read[2]?.toLowerCase());
-    if (source === "imageSrc")
-      return;
-    const download = /\/file-download-(\d+)(?:-left)?\.html$/.exec(parsed.pathname);
-    return download ? fileRoute(download[1], "download") : undefined;
-  }
-  const params = fileQueryParams(parsed, source);
-  if (source === "strict" && (params.getAll("fileID").length !== 1 || params.getAll("module").length + params.getAll("m").length !== 1 || params.getAll("method").length + params.getAll("f").length !== 1))
-    return;
-  for (const [moduleKey, methodKey] of [["module", "method"], ["m", "f"]]) {
-    const method = params.get(methodKey);
-    if (params.get(moduleKey) === "file" && (method === "read" || source !== "imageSrc" && method === "download")) {
-      const digits = params.get("fileID");
-      if (digits && /^\d+$/.test(digits))
-        return fileRoute(digits, method);
-    }
-  }
-}
-function fileRoute(digits, method, extension) {
-  const fileID = Number(digits);
-  if (Number.isSafeInteger(fileID) && fileID > 0) {
-    return extension ? { fileID, method, extension } : { fileID, method };
-  }
-}
-// @part parseDocImage
-function parseDocImage(src, siteUrl) {
-  const value = src.trim()
-  if (!value || /[\\\p{Cc}]/u.test(value)) return
-  try {
-    const root = new URL(siteUrl.replace(/\/+$/, '')
-      .replace(/\/api\.php\/v2$/i, '') + '/')
-    if (!/^https?:$/.test(root.protocol) || root.username ||
-        root.password || root.search || root.hash) return
-    const absolute = /^(?:https?:)?\/\//i.test(value)
-    if (!absolute && /^[a-z][\w+.-]*:/i.test(value)) return
-    const base = absolute ? root : new URL('https://local.invalid/')
-    const url = new URL(value, base)
-    if (!url.href.startsWith(base.href) || url.username || url.password) return
-    const q = new URLSearchParams(url.search.replace(/&amp;/gi, '&'))
-    const keys = ['m', 'f', 'module', 'method', 'fileID',
-                  'objectType', 'objectID', 'extra', 'title']
-    let encoded, doc
-    const path = /\/file-ajaxQuery-([^-]+)-doc-(\d+)-[^-]*-editor\.html$/i
-      .exec(url.pathname)
-    if (path) {
-      if (keys.some(k => q.has(k))) return
-      encoded = decodeURIComponent(path[1])
-      doc = path[2]
-    } else {
-      if (!/\/(?:index\.php)?$/.test(url.pathname)) return
-      if (keys.some(k => q.getAll(k).length > 1)) return
-      const short = q.has('m') || q.has('f')
-      if (short && (q.has('module') || q.has('method'))) return
-      if (q.get(short ? 'm' : 'module') !== 'file' ||
-          q.get(short ? 'f' : 'method')?.toLowerCase() !== 'ajaxquery' ||
-          q.get('objectType') !== 'doc' || q.get('extra') !== 'editor') return
-      doc = q.get('objectID')
-      encoded = q.get('fileID')
-    }
-    if (!/^\d+$/.test(doc) || !Number.isSafeInteger(+doc) || +doc < 1) return
-    const key = atob(encoded)
-    if (!/^g-[\w+/-]+={0,2}$/.test(key)) return
-    const full = btoa(key)
-    const fileID = full.replace(/=+$/, '')
-    if (encoded !== full && encoded !== fileID) return
-    return { docID: Number(doc), gid: key.slice(2), fileID }
-  } catch { return }
-}
+;(()=>{function g(e){let r=e.trim().replace(/\/+$/,"").replace(/\/api\.php\/v2$/i,""),t;try{t=new URL(r)}catch{return}if(!["http:","https:"].includes(t.protocol)||t.search||t.hash)return;return t.toString().replace(/\/+$/,"")}function u(e,n){if(n==="imageSrc")return e.searchParams;let r=e.search.replace(n==="strict"?/&amp;/gi:/&amp;/g,"&");return r===e.search?e.searchParams:new URLSearchParams(r)}function y(e,n){if(!e.pathname.endsWith("/")&&!e.pathname.endsWith("/index.php")){if(n==="strict"&&e.search){let c=u(e,n);if(["module","method","m","f","fileID"].some((i)=>c.has(i)))return}let t=/\/file-read-(\d+)(?:\.([A-Za-z0-9]+))?$/.exec(e.pathname);if(t&&(t[2]||n==="strict"))return d(t[1],"read",t[2]?.toLowerCase());if(n==="imageSrc")return;let o=/\/file-download-(\d+)(?:-left)?\.html$/.exec(e.pathname);return o?d(o[1],"download"):void 0}let r=u(e,n);if(n==="strict"&&(r.getAll("fileID").length!==1||r.getAll("module").length+r.getAll("m").length!==1||r.getAll("method").length+r.getAll("f").length!==1))return;for(let[t,o]of[["module","method"],["m","f"]]){let c=r.get(o);if(r.get(t)==="file"&&(c==="read"||n!=="imageSrc"&&c==="download")){let i=r.get("fileID");if(i&&/^\d+$/.test(i))return d(i,c)}}}function d(e,n,r){let t=m(e);if(t)return r?{fileID:t,method:n,extension:r}:{fileID:t,method:n}}function m(e){if(typeof e==="string"&&/^\d+$/.test(e))e=Number(e);if(typeof e==="number"&&Number.isSafeInteger(e)&&e>0)return e}function I(e){return typeof e==="string"&&/^[\w+/-]+={0,2}$/.test(e)}function x(e,n){let r=n==="reference",t=u(e,r?"strict":"imageSrc"),o=/\/file-ajaxQuery-([^-]+)-doc-(\d+)-[^-]*-editor\.html$/i.exec(e.pathname),c=["m","f","module","method","fileID","objectType","objectID","title","extra"];try{let i,s;if(o){if(r&&c.some((l)=>t.has(l)))return;i=decodeURIComponent(o[1]),s=m(o[2])}else{if(!e.pathname.endsWith("/")&&!e.pathname.endsWith("/index.php"))return;if(r&&(c.some((l)=>t.getAll(l).length>1)||(t.has("m")||t.has("f"))&&(t.has("module")||t.has("method"))))return;if((t.get("m")??t.get("module"))!=="file"||(t.get("f")??t.get("method"))?.toLowerCase()!=="ajaxquery"||t.get("objectType")!=="doc"||t.get("extra")!=="editor")return;i=t.get("fileID")??"",s=m(t.get("objectID"))}let f=atob(i);if(!f.startsWith("g-"))return;let a=f.slice(2);if(r){let l=btoa(f);if(!s||!I(a)||i!==l&&i!==l.replace(/=+$/,""))return}return{docID:s,gid:a}}catch{return}}function h(e,n){let r=typeof e==="string"?e.trim():e,t=m(typeof r==="string"?r.replace(/^file:[ \t]*/i,""):r);if(t)return{type:"file",fileID:t};if(typeof r!=="string"||!r||/[\\\p{Cc}]/u.test(r))return;let o=/^(?:https?:)?\/\//i.test(r);if(o&&!n)return;if(!o&&/^[a-z][\w+.-]*:/i.test(r))return;try{let c=n===void 0?"https://zentao.invalid":g(n);if(!c)return;let i=c+"/",s=new URL(r,i);if(!s.href.startsWith(i)||s.username||s.password)return;let f=y(s,"strict");if(f)return{type:"file",...f};let a=x(s,"reference");if(a?.docID)return{type:"documentImage",docID:a.docID,gid:a.gid}}catch{return}}function p(e,n){return h(e,n)}globalThis.parseFileReference=p;})();
+// END SDK URL PARSER
 const groups = {
   rich: ['readRichText','writeRichText','uploadFromPicker','preupload','readRichLinks','writeRichLink'],
   attachments: ['listAttachments','readAttachment','addAttachment','renameAttachment','removeAttachment','streamAttachment'],
@@ -1192,9 +1017,9 @@ example('listAttachments','读取列表','从对象详情取出普通附件',[
 '// bug/get → data\n{\n  "id": 329,\n  "files": {\n    "312": { "id": 312, "title": "report.pdf", "size": 24576 },\n    "313": { "id": 313, "title": "log.txt", "size": 448 }\n  }\n}')
 example('readAttachment','下载附件','核对归属后读取文件',[
  D('选取列表中的文件','区分 ~bugID~ 和 ~fileID~，确认用户选中的附件属于该对象。','2-4'),
- D('读取文件元数据','~verifyOwner~ 内部调用 ~file/get~，检查 ~id~、~objectType~ 和 ~objectID~。','5'),
+ D('读取文件元数据','~verifyOwner~ 用 ~resolveFileReference~ 核对文件 ID 和所属对象。','5'),
  D('获取实际字节','用 ~file/read~ 读出内容。需要 Base64 时添加 ~stream: 1~，直接使用返回的字符串。','6-9')
-], '传入站内链接时，先用 ~parseFileUrl~ 提取数字 ID。需要写入磁盘的大文件请选“流式下载”。',
+], '传入站内链接时，先用 ~parseFileReference~ 提取数字 ID。需要写入磁盘的大文件请选“流式下载”。',
 "const file = await readAttachment(client, 329, 312)\nconsole.log(file.meta.title, file.bytes.length)",
 'zentao file get 312 --fields id,title,objectType,objectID,size\nzentao file read 312 --output ./report.pdf\nzentao file read 312 --format=json',
 '// file/get → data\n{ "id": 312, "title": "report.pdf",\n  "objectType": "bug", "objectID": 329 }\n\n// file/read 默认返回\nArrayBuffer(24576)\n\n// 添加 stream: 1 后\n"JVBERi0xLjcK..."')
@@ -1208,7 +1033,7 @@ example('addAttachment','上传附件','将普通附件直接挂到已有对象'
 '// POST /files，multipart/form-data\nfile = report.pdf\nobjectType = bug\nobjectID = 329\nextra = ""\n\n// 上传回执示例\n{ "id": 312, "url": "/file-read-312.pdf" }')
 example('readRichLinks','读取文件链接','从 HTML 超链接读取 PDF 等文件',[
  D('取出链接目标','先用 ~bug/get~ 取原始 HTML。用 parse5 遍历 ~<a>~ 元素，得到实体解码后的 ~href~。','2-6'),
- D('识别站内路由','~parseFileUrl~ 识别读取和下载链接，忽略外部网站、普通页面与无效地址。保留引用位置和文件 ID。','7-10'),
+ D('识别站内路由','~parseFileReference~ 识别读取和下载链接，忽略外部网站、普通页面与无效地址。保留引用位置和文件 ID。','7-10'),
  D('按 ID 读取字节','对重复的文件只调用一次 ~file/read~。大文件可改用附件列表中的流式下载示例。','11-15')
 ], '同一富文本里，图片看 ~img.src~，普通文件看 ~a.href~。本例只读取当前账户有权访问的站内文件，不访问链接指向的其他网站。',
 "const { refs, files } = await readRichLinks(client, 329)\nconsole.log(refs, files.size)",
@@ -1218,7 +1043,7 @@ example('writeRichLink','插入文件链接','在 Bug 重现步骤末尾插入�
  D('先上传并确认归属','已有附件直接传文件 ID。新文件先用“对象附件列表”里的上传示例获取 ID，再核对归属。','1-2'),
  D('按站点配置生成链接','用 ~createLink~ 生成下载地址，兼容子目录和查询参数路由。把链接与标题转义后写入 ~<a>~。','3-11'),
  D('保留原文，追加链接','回读完整 ~steps~，检查是否含待处理的本地图片。追加链接再保存，回查时可用“读取文件链接”。','13-20')
-], 'SDK 的自动上传只处理图片。插入普通链接不会上传文件，也不会改变文件归属。多人编辑时请核对最新内容，避免覆盖其他人的修改。',
+], '只需链接时可调用 ~createFileLink~。本例已经读取标题和归属，用 ~createLink~ 复用已核对的 ID，省去再次查询。插入普通链接不会改变文件归属。',
 "// 312 是已上传到 Bug 329 的附件 ID\nconst saved = await writeRichLink(client, 329, 312)\nconsole.log(saved.writeOutcome)",
 "zentao file create --file ./report.pdf --object-type bug --object-id 329 --format=json\nzentao bug get 329 --fields steps --format=json\n# 根据回执和站点路由，将链接追加到完整的 steps.html 后\nzentao bug update 329 --steps \"$(cat ./steps.html)\"",
 '// 原始 steps\n<p>登录后出现白屏</p>\n\n// 更新后的 steps\n<p>登录后出现白屏</p>\n<p><a href="https://pm.example.com/file-download-312.html">report.pdf</a></p>')
@@ -1241,28 +1066,28 @@ example('removeAttachment','删除附件','经用户确认后删除指定附件'
 '// 用户取消\n{ "cancelled": true }\n\n// 确认且删除成功\n{ "outcome": "confirmed", "present": false }')
 example('streamAttachment','流式下载','大文件边下载边写入磁盘',[
  D('校验数字 ID','仅把有效的数字文件 ID 放入请求路径。','2-4'),
- D('保留原生 Response','使用 ~client.request~，传 ~responseType: \'response\'~。~stream: 0~ 选择原始字节。','5-8'),
+ D('保留原生 Response','使用 ~readFile~ 核对元数据，传 ~responseType: \'response\'~。~stream: 0~ 选择原始字节。','5-8'),
  D('连接读写流','Node.js 通过 ~pipeline~ 处理背压。~wx~ 防止覆盖已有文件。','9-10')
 ], '示例直接写入新路径，中断时可能留下不完整文件。正式应用可先写独立临时文件，成功后再移动到目标路径。',
 "await streamAttachment(client, 312, './download.pdf')",
 "zentao file read 312 --output ./download.pdf\n\n# 需要交给其他程序处理时也可输出原始字节\nzentao file read 312 --format=raw | wc -c",
-'GET /files/312/read?stream=0\n\nResponse.body\n  → Readable.fromWeb()\n  → pipeline()\n  → ./download.pdf')
+'GET /files/312\nGET /files/312/read?stream=0\n\nResponse.body\n  → Readable.fromWeb()\n  → pipeline()\n  → ./download.pdf')
 example('readDocument','读取正文','读取协同文档中的图片和文件',[
  D('获取 Markdown 正文','~doc/get~ 将可识别的协同文档快照转成 ~content~。~html~ 可用于找原始图片，~rawContent~ 可用于核对快照。','2-4'),
- D('区分两类地址','标准读取或下载链接可直接解析数字 ID。~file-ajaxQuery~ 要先按文档 ID 和 GID 查找。外部链接不自动下载。','5-11'),
- D('按文件 ID 下载','~file/read~ 读取字节。保留原始引用，并对重复 ID 去重。','12-16')
-], 'CLI 可把 Markdown 中的完整图片地址直接交给 ~zentao file read~。SDK 0.9.8 保留图片链接，GID 查找由示例代码补充。',
+ D('区分两类地址','标准读取或下载链接可直接解析数字 ID。~file-ajaxQuery~ 要先按文档 ID 和 GID 查找。外部链接不自动下载。','5-17'),
+ D('按文件 ID 下载','~file/read~ 读取字节。保留原始引用，对文档图片和数字 ID 分别去重。','18-23')
+], 'CLI 可把 Markdown 中的完整图片地址直接交给 ~zentao file read~。SDK 直接读取单张图片可用 ~readFile(src, { client, document: doc })~。',
 "const { doc, refs, files } = await readDocument(client, 186)\nconsole.log(doc.version, refs, files.size)",
 "zentao doc get 186 --fields id,contentType,content,html --format=json\n\n# 将 Markdown 图片括号内的完整地址传给 file read\n# 以下数字 ID 来自文档 186 的验证记录\nzentao file read 243 --output ./image.gif",
 '// 文档 186 读取记录\n{ "id": 186, "contentType": "doc", "files": [] }\n\n// 根据正文图片链接解析出的数字文件 ID\n243   GIF    2,147 bytes\n244   SVG    1,207 bytes\n245   PNG   48,659 bytes\n\n// 三张图片都属于 doc / 186')
 example('resolveDocFile','解析 GID','将编辑器图片链接转换为文件 ID',[
- D('先校验链接','验证站点和安装目录。从路径或查询参数取出 ~fileID~，解码 Base64 得到 ~g-~ 开头的值。~#g~ 片段可省略。','2-8'),
- D('按 GID 查找','去除末尾的 Base64 填充后调用 ~file/get~。仅在 ~docID~、~gid~、对象类型全部吻合时使用数字 ID。','9-14'),
- D('处理同 GID 的副本','若查到其他文档的副本，从原 HTML 找同一图片的 ~alt~ 文件名，再调用 ~/files/0~ 限定文档并重新校验。','16-29')
-], '这是 CLI 的兼容逻辑，无需数据库查询。文件名匹配后仍须核对 GID。若不能确认归属，应停止读取。',
+ D('识别本站引用','~parseFileReference~ 校验安装目录和路由。标准读取或下载链接可直接得到数字 ID。','2-3'),
+ D('核对文档 ID','只处理当前文档的编辑器图片。传入已读取的文档，以便复用 ~html~。','4-6'),
+ D('查找正确的副本','~resolveFileReference~ 按 GID 和文档查询。若结果属于其他文档，SDK 会从匹配的图片取文件名，再按文档核对归属。','7-8')
+], '无法核实归属时 SDK 抛出 ~E_FILE_REFERENCE_MISMATCH~。应停止读取该图片，避免下载同 GID 的其他副本。',
 "const { data: doc } = await request('doc/get', { docID: 186 }, { client })\nconst src = docReferences(doc).find(r => r.kind === 'image').src\nconst fileID = await resolveDocFile(client, doc, src)\nconsole.log(fileID)",
 "# URL 为从 content 提取的完整地址\nzentao file read \"$URL\" --format=json\n# file get 不能直接使用 file-ajaxQuery，改传解析后的数字 ID\nzentao file get 243 --fields id,objectType,objectID",
-'// 结构示例，GID 为演示值\nfile-ajaxQuery-Zy1hYmM=-doc-186-YWJj-editor.html\n\nBase64 解码 → g-abc\nfile/get    → fileID = "Zy1hYmM"\n\n// 仅在这些字段匹配时读取返回的 id\n{ "objectType": "doc", "objectID": 186, "gid": "abc" }')
+'// 结构示例，GID 为演示值\nfile-ajaxQuery-Zy1hYmM=-doc-186-YWJj-editor.html\n\nBase64 解码 → g-abc\nfile/get    → fileID = "Zy1hYmM", objectType = "doc", objectID = 186\n\n// 仅在这些字段匹配时读取返回的 id\n{ "objectType": "doc", "objectID": 186, "gid": "abc" }')
 const mdAssets = "const assets = new Map([['file:./shot.png', './shot.png']])\n"
 example('createDocument','创建文档','用本地图片创建协同文档',[
  D('准备 Markdown 与文件映射','提供 ~spaceID~、~libID~、标题和正文。用 ~assets~ 明确列出允许上传的来源。','1-2'),
@@ -1282,16 +1107,16 @@ mdAssets+"// 读取已经审阅的完整正文，版本号来自开始编辑时\
 '// 更新示意，真实请求要包含全部正文\nPUT /doc/docs/123\n{\n  "title": "登录指南", "contentType": "doc", "uid": "doc_B",\n  "content": "![新版](https://pm.example.com/file-read-364.png)"\n}\n\n// file/get\n{ "id": 364, "objectType": "doc", "objectID": 123 }')
 example('uploadMarkdown','替换图片链接','只替换本地图片的目标地址',[
  D('定位并验证来源','使用 Markdown 解析器定位行内图片，跳过代码和普通链接。所有本地引用必须命中授权映射。','2-10'),
- D('逐张上传新文件','同一来源字符串只上传一次。每次传相同 UID 和 ~extra: \'editor\'~。优先使用回执 URL，缺少 URL 时按站点配置构造。','11-26'),
- D('从后往前替换','保留图片说明和标题。把返回的 ~content~ 和 ~uid~ 一起交给保存接口，不能只完成上传。','27-36')
+ D('逐张上传新文件','同一来源字符串只上传一次。每次传相同 UID 和 ~extra: \'editor\'~。优先使用回执 URL，缺少 URL 时用 ~createFileLink~ 生成。校验站点和 ID 后再写回。','11-31'),
+ D('从后往前替换','保留图片说明和标题。把返回的 ~content~ 和 ~uid~ 一起交给保存接口，不能只完成上传。','32-40')
 ], 'CLI 内部使用 HTML 图片上传流程。本示例用公开 API 分步实现。手动上传由调用方负责失败恢复，详见常见问题。',
 mdAssets+"const md = '![现场](file:./shot.png)'\nconst batch = await uploadMarkdown(client, md, assets)\nconsole.log(batch.content, batch.uid)\n// 接下来用 batch.content 和 batch.uid 一起保存，勿再次上传",
 "# CLI 将链接替换与文档保存合并执行\nzentao doc create-my-doc --space-id 1 --lib-id 2 --title '复现步骤' --content '![现场](file:./shot.png)'",
 '// 替换前\n![登录](<file:./登录 截图.png> "步骤 1")\n\n// 替换后\n![登录](<https://pm.example.com/file-read-42.png> "步骤 1")\n\n// 普通网页链接和代码示例保持原样')
 example('linkAttachment','插入文件链接','在正文中链接已有附件',[
- D('获取可访问的附件地址','选用已有的站内读取或下载链接。先用 ~parseFileUrl~ 验证路由与所属站点。','2-3'),
- D('保留站点安装目录','补全为 HTTP(S) 完整 URL，并检查用户名、密码和安装目录。','4-8'),
- D('生成普通 Markdown 链接','将链接插入审阅后的完整正文再保存。图片语法在左方括号前带 ~!~。','9-10')
+ D('获取可访问的附件地址','选用已有的站内读取或下载链接。先用 ~parseFileReference~ 验证路由与所属站点。','2-5'),
+ D('保留站点安装目录','将校验通过的地址补全为站内 HTTP(S) 完整 URL。','6'),
+ D('生成普通 Markdown 链接','将链接插入审阅后的完整正文再保存。图片语法在左方括号前带 ~!~。','7-8')
 ], '读取文件时可直接用地址解析出的数字 ID 调用 ~file/read~。引用其他对象的附件时，读者也需要对原对象有访问权。',
 "const link = linkAttachment(client, 'file-download-312.html', '需求说明')\nconsole.log(link)",
 "zentao file get 312 --fields title,objectType,objectID\nzentao file read '/file-download-312.html' --output ./report.pdf\n# 将完整链接写进 Markdown 正文后，再保存文档",
@@ -1315,9 +1140,9 @@ const deps = {
   preupload: ['verifyOwner'], readAttachment:['listAttachments','verifyOwner'],
   addAttachment:['listAttachments','verifyOwner'], renameAttachment:['verifyOwner'],
   removeAttachment:['listAttachments','verifyOwner'],
-  docReferences:['htmlAttributes'], resolveDocFile:['parseDocImage','htmlAttributes'],
+  docReferences:['htmlAttributes'],
   readDocument:['docReferences','resolveDocFile'],
-  uploadMarkdown:['localImages','buildReadUrl'], saveAndVerify:['verifyOwner'],
+  uploadMarkdown:['localImages'], saveAndVerify:['verifyOwner'],
   createDocument:['uploadMarkdown','saveAndVerify'], updateDocument:['uploadMarkdown','saveAndVerify']
 }
 function source(key) {
@@ -1506,7 +1331,7 @@ function snippet(title, text, big=false) {
     (big?'<pre class="source" tabindex="0"><code>'+lines(text.trim(),'js')+'</code></pre>':'<pre class="modal-code" tabindex="0"><code>'+text.split('\n').map(s=>highlight(s)).join('\n')+'</code></pre>')+'</div>'
 }
 function installation(code) {
-  return 'bun add zentao-api@0.9.8' +
+  return 'bun add zentao-api@0.9.9' +
     (code.includes("from 'markdown-it'") ? ' markdown-it@14' : '') +
     (code.includes("from 'parse5'") ? ' parse5@8' : '')
 }
@@ -1514,7 +1339,7 @@ const install=installation(fullModule)
 const init="import { connect, readRichText } from './zentao-files.mjs'\n\nconst client = connect(process.env.ZENTAO_URL, process.env.ZENTAO_TOKEN)\nconst { refs } = await readRichText(client, 329)\nconsole.log(refs)"
 function setup(){
   show('接入准备',
-    '<h3>1. 安装依赖</h3><p>使用 Node.js 18+ 或 Bun 的 ESM 项目。只用基础接口时安装 <code>zentao-api@0.9.8</code> 即可。完整模块还用到 Markdown 和 HTML 解析器。</p>'+
+    '<h3>1. 安装依赖</h3><p>使用 Node.js 18+ 或 Bun 的 ESM 项目。只用基础接口时安装 <code>zentao-api@0.9.9</code> 即可。完整模块还用到 Markdown 和 HTML 解析器。</p>'+
     snippet('终端',install)+
     '<h3>2. 下载示例模块</h3><p>将 <code>zentao-files.mjs</code> 放进项目目录。导入模块不会自动发请求。使用当前用户授权的 Token 和禅道站点根地址，子目录安装时保留子目录。SDK 会自动追加 <code>/api.php/v2</code>。</p>'+
     '<button class="outline all-download">'+icon('download')+'下载全部示例</button>'+
@@ -1581,16 +1406,14 @@ function analyze(){
     base = new URL(site)
     if(!/^https?:$/.test(base.protocol) || base.username || base.password || base.search || base.hash)throw new Error()
   }catch{return present('检查站点根地址','需要 HTTP(S) 站点地址，保留安装目录，去掉账号、查询参数和片段。','','',true)}
-  const numeric=/^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && +value>0
-  const file = numeric?{fileID:+value}:parseFileRoute(value,site,'strict')
-  if(file) return present((numeric?'数字文件 ID':file.method==='read'?'图片或文件读取链接':'附件下载链接')+' · #'+file.fileID,
-    (numeric?'可以直接按 ID 获取元数据或文件内容。':'~parseFileUrl~ 已识别路由。')+'用 ~file/get~ 查归属，用 ~file/read~ 读字节。',
-    "await request('file/read', { fileID: "+file.fileID+" }, { client })",'readAttachment')
-  const ref = parseDocImage(value,site)
-  if(ref) return present('协同文档图片 · #'+ref.docID,
-    'GID 为 ~'+ref.gid+'~。先核对文件归属，再用返回的数字 ID 读取。离线时无法确认最终文件 ID。',
-    "await request('file/get', { fileID: '"+ref.fileID+"' }, { client })",'resolveDocFile')
-  if(/^file:/i.test(value))return present('这是写入时的图片来源','~file:42~ 是富文本里的已有文件引用。~file:./~ 用于 CLI 本地图片上传。读取时请用数字 ID 或站内链接。','','writeRichText',true)
+  const ref = parseFileReference(value,site)
+  if(ref?.type==='file') return present((!ref.method?'文件 ID':ref.method==='read'?'图片或文件读取链接':'附件下载链接')+' · #'+ref.fileID,
+    '~parseFileReference~ 已识别文件。用 ~resolveFileReference~ 核对元数据，~readFile~ 可直接返回元数据和内容。',
+    "await readFile("+ref.fileID+", { client })",'readAttachment')
+  if(ref?.type==='documentImage') return present('协同文档图片 · #'+ref.docID,
+    'GID 为 ~'+ref.gid+'~。SDK 会核对文档和图片归属。离线时无法确认最终文件 ID。',
+    "await resolveFileReference({ type: 'documentImage', docID: "+ref.docID+", gid: '"+ref.gid+"' }, { client })",'resolveDocFile')
+  if(/^file:/i.test(value))return present('这是本地图片来源','~file:./~ 用于 CLI 上传本地图片，已有附件请用 ~file:42~ 或站内链接。','','writeRichText',true)
   present('未匹配当前站点的文件链接','检查协议、主机、端口、安装目录和路由参数。重复或混用路由参数的链接会被拒绝。','','',true)
 }
 for(const button of $$('[data-sample]')) button.onclick=()=>{urlInput.value=examples[button.dataset.sample];analyze()}
@@ -1602,7 +1425,7 @@ const versions=['22.0 / 13.0 / 8.0 / 5.0','22.5 / 13.5 / 8.5 / 5.5','23.0 / 14.0
 const apiRows=[
  ['bug/get','bugID','~data.steps~ 为 HTML，~data.files~ 为附件列表',0,'listAttachments'],
  ['bug/update','bugID, steps','提交完整 HTML，按需启用 ~autoFill~',0,'writeRichText'],
- ['file/get','fileID','~data.id~、~title~、~objectType~、~objectID~',1,'readAttachment'],
+ ['file/get','fileID, objectType?, objectID?','~data.id~、~title~、~objectType~、~objectID~',1,'readAttachment'],
  ['file/read','fileID, stream?','默认 ~ArrayBuffer~，传 1 得到 Base64',2,'streamAttachment'],
  ['file/create','file, objectType?, objectID?, extra?, uid?','~data.id~ 和可选的 ~data.url~。UID 及 extra 需 23.0 系列',0,'addAttachment'],
  ['file/update','fileID, fileName','重命名后回查 ~title~',1,'renameAttachment'],
