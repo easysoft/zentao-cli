@@ -50,8 +50,23 @@ export function getAction(mod: ModuleDefinition, actionName: string): ModuleActi
     return mod.actions.find(action => action.name.toLowerCase() === name);
 }
 
+// Testcase step fields are string arrays in the SDK schema; the registry
+// descriptions still illustrate the nested-object form, which the CLI
+// rejects. Describe the array form the CLI actually accepts.
+const TESTCASE_STEP_DESCRIPTIONS: Record<string, string> = {
+    steps: '用例步骤（字符串数组），例如 ["步骤1", "步骤1.1"]',
+    expects: '用例步骤期望（字符串数组），例如 ["期望1", "期望1.1"]',
+    stepType: '用例步骤类型（字符串数组，元素为 step 或 group），例如 ["group", "step"]',
+};
+
 export const getModuleActionParams: typeof sdkGetModuleActionParams = (moduleName, actionName, options) => {
     const params = sdkGetModuleActionParams(moduleName, actionName, options);
+    if (moduleName === 'testcase' && (actionName === 'create' || actionName === 'update')) {
+        for (const param of params) {
+            const description = TESTCASE_STEP_DESCRIPTIONS[param.name];
+            if (description) param.description = description;
+        }
+    }
     // The SDK consumes an explicit upload uid even though object schemas omit it.
     if (params.some(param => param.role === 'body' && param.textType === 'html') && !params.some(param => param.name === 'uid')) {
         const action = sdkGetModuleAction(moduleName, actionName)!;

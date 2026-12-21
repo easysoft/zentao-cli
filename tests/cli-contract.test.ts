@@ -214,3 +214,31 @@ test('testcase create keeps braces and commas inside an explicit JSON steps arra
     expect(result.exitCode, result.stderr).toBe(0);
     expect(calls.at(-1)?.body).toMatchObject({ steps: [step], expects: ['成功'], stepType: ['step'] });
 });
+
+test('testcase create accepts ordinary text starting with a brace', async () => {
+    const result = await run([
+        'testcase', 'create', '--product-id=1', '--title=Example', '--type=feature',
+        '--steps={{username}} 为空时提交', '--format=json',
+    ]);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(calls.at(-1)?.body).toMatchObject({ steps: ['{{username}} 为空时提交'] });
+});
+
+test('testcase create still rejects a trimmed nested steps object', async () => {
+    const result = await run([
+        'testcase', 'create', '--product-id=1', '--title=Example', '--type=feature',
+        '--steps=  {"1":"Example"}  ', '--format=json',
+    ]);
+    expect(result.exitCode, result.stdout).not.toBe(0);
+    expect(JSON.parse(result.stderr).error.code).toBe('2009');
+    expect(calls).toHaveLength(0);
+});
+
+test('testcase create accumulates repeated step flags in order', async () => {
+    const result = await run([
+        'testcase', 'create', '--product-id=1', '--title=Example', '--type=feature',
+        '--steps=第一步', '--steps=第二步', '--expects=期望1', '--expects=期望2', '--format=json',
+    ]);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(calls.at(-1)?.body).toMatchObject({ steps: ['第一步', '第二步'], expects: ['期望1', '期望2'] });
+});
