@@ -34,6 +34,23 @@ function actionParameters(mod: ModuleDefinition, action: ModuleAction, definitio
     });
 }
 
+type SchemaProperty = ValueSchema & { description?: string };
+
+function actionRequestBody(mod: ModuleDefinition, action: ModuleAction) {
+    const requestBody = action.requestBody;
+    const schema = requestBody?.schema as { properties?: Record<string, SchemaProperty> } | undefined;
+    const properties = schema?.properties;
+    if (!requestBody || !schema || !properties) return requestBody;
+    let changed = false;
+    const nextProperties = Object.fromEntries(Object.entries(properties).map(([name, value]) => {
+        const description = testcaseStepDescription(mod.name, action.name, name);
+        if (!description || value.description === description) return [name, value];
+        changed = true;
+        return [name, { ...value, description }];
+    }));
+    return changed ? { ...requestBody, schema: { ...schema, properties: nextProperties } } : requestBody;
+}
+
 export function paginationFields(mod: ModuleDefinition, action: ModuleAction, parameters?: ReturnType<typeof actionParameters>) {
     if (action.type !== 'list' || !action.pagerGetter) return undefined;
     const params = parameters ?? actionParameters(mod, action);
@@ -83,7 +100,7 @@ export function actionContract(mod: ModuleDefinition, action: ModuleAction, defi
         markdownFields: htmlInputFields(mod.name, action.name, parameters),
         target: target?.name, batch: supportsBatch(action),
         pagination: pagination ? { page: pagination.page.name, pageSize: pagination.size.name } : null,
-        requestBody: action.requestBody,
+        requestBody: actionRequestBody(mod, action),
         readOnly: actionIsReadOnly(action),
         destructive: !actionIsReadOnly(action) && ['update', 'delete', 'action'].includes(action.type),
         autoFill: canAutoFill(mod, action),

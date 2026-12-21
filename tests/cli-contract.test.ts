@@ -170,6 +170,15 @@ test('testcase step help uses string-array examples for create and update', asyn
         expect(help).toContain('用例步骤期望（字符串数组），例如 ["期望1", "期望1.1"]');
         expect(help).toContain('用例步骤类型（字符串数组，元素为 step 或 group），例如 ["group", "step"]');
         expect(help).not.toContain('嵌套');
+        const json = await run(['help', 'testcase', action, '--format=json']);
+        expect(json.exitCode, json.stderr).toBe(0);
+        const properties = JSON.parse(json.stdout).data.requestBody.schema.properties;
+        expect(properties).toMatchObject({
+            steps: { type: 'array', description: '用例步骤（字符串数组），例如 ["步骤1", "步骤1.1"]' },
+            expects: { type: 'array', description: '用例步骤期望（字符串数组），例如 ["期望1", "期望1.1"]' },
+            stepType: { type: 'array', description: '用例步骤类型（字符串数组，元素为 step 或 group），例如 ["group", "step"]' },
+        });
+        expect(JSON.stringify(properties)).not.toContain('嵌套');
     }
 });
 test('typed flags preserve string values and accept space/equal syntax', async () => {
