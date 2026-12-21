@@ -83,6 +83,74 @@ test('saves an empty attachment and preserves the target on HTTP and version err
     expect(readdirSync(directory)).toEqual(['attachment.bin']);
 });
 
+test('a 200 login page cannot replace an existing screenshot', async () => {
+    target = join(directory, 'screenshot.png');
+    writeFileSync(target, 'old');
+    upstream = () => new Response('<!-- gateway --><html><form action="/user-login.html">private-page</form></html>', {
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
+    const result = await download('/file-read-7.png?session=private-query');
+    expect(result.code, result.stdout).toBe(1);
+    expect(JSON.parse(result.stderr).error).toMatchObject({ code: '2008', message: expect.stringContaining('附件') });
+    expect(result.stderr).not.toContain('private-page');
+    expect(result.stderr).not.toContain('private-query');
+    expect(result.stdout).toBe('');
+    expect(readFileSync(target, 'utf8')).toBe('old');
+    expect(readdirSync(directory)).toEqual(['screenshot.png']);
+    expect(calls).toEqual(['/?mode=getconfig', '/api.php/v2/files/7/read?stream=0']);
+});
+
+test('recognizes a split HTML response even when it claims to be an image', async () => {
+    upstream = () => new Response(new ReadableStream({ start(controller) {
+        controller.enqueue(Buffer.from('\uFEFF  <!doc'));
+        setTimeout(() => {
+            controller.enqueue(Buffer.from('type html><html><body>Sign in</body></html>'));
+            controller.close();
+        }, 25);
+    } }), { headers: { 'Content-Type': 'image/png' } });
+    const result = await download();
+    expect(result.code, result.stdout).toBe(1);
+    expect(JSON.parse(result.stderr).error.code).toBe('2008');
+    expect(result.stdout).toBe('');
+    expect(readdirSync(directory)).toEqual([]);
+});
+
+test('uses the image URL when the output has no extension and the server sends a generic MIME type', async () => {
+    target = join(directory, 'screenshot');
+    upstream = () => new Response('<html><body>Login</body></html>'.padEnd(1024), {
+        headers: { 'Content-Type': 'application/octet-stream' },
+    });
+    const result = await download(server.url.href + 'file-read-7.png?session=private-query#preview');
+    expect(result.code, result.stdout).toBe(1);
+    expect(JSON.parse(result.stderr).error.code).toBe('2008');
+    expect(result.stderr).not.toContain('private-query');
+    expect(readdirSync(directory)).toEqual([]);
+    expect(calls).toEqual(['/?mode=getconfig', '/api.php/v2/files/7/read?stream=0']);
+});
+
+test.each(['application/json', 'application/octet-stream'])('a 200 API failure served as %s does not create a screenshot', async type => {
+    target = join(directory, 'screenshot.png');
+    upstream = () => Response.json({ status: 'fail', message: 'private-error' }, { headers: { 'Content-Type': type } });
+    const result = await download();
+    expect(result.code, result.stdout).toBe(1);
+    expect(JSON.parse(result.stderr).error.code).toBe('2008');
+    expect(result.stderr).not.toContain('private-error');
+    expect(readdirSync(directory)).toEqual([]);
+});
+
+test.each([
+    ['report.html', 'text/html', Buffer.from('<!doctype html><html><body>Report</body></html>')],
+    ['data.json', 'application/json', Buffer.from('{"status":"ready"}')],
+    ['screenshot.png', 'application/octet-stream', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')],
+] as const)('preserves the contents of a valid %s attachment', async (name, type, bytes) => {
+    target = join(directory, name);
+    upstream = () => new Response(bytes, { headers: { 'Content-Type': type } });
+    const result = await download();
+    expect(result.code, result.stderr).toBe(0);
+    expect(readFileSync(target)).toEqual(bytes);
+    expect(calls).toEqual(['/?mode=getconfig', '/api.php/v2/files/7/read?stream=0']);
+});
+
 test('editor images with a shared gid resolve by document and filename and never download the other copy', async () => {
     const image = { objectType: 'doc', objectID: 21, id: 18, gid: 'shared-image=' };
     const lookup = btoa('g-' + image.gid);

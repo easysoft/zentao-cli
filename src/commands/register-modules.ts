@@ -95,7 +95,8 @@ export function registerModuleCommands(program: Command, version?: string): void
                 const options: ModuleActionOptions = { ...parsed, pick: parsed.fields, recPerPage: parsed.pageSize };
                 const values = Object.fromEntries(mappings.map(item => [item.name, parsed[item.attribute]]));
                 let source: ReturnType<typeof resolveAuthSource> | undefined;
-                const params = await prepareCliParams(mod, action, contract.target ? args[0] as string | undefined : undefined, options, values, url => {
+                const target = contract.target ? args[0] as string | undefined : undefined;
+                const params = await prepareCliParams(mod, action, target, options, values, url => {
                     source = resolveAuthSource(options.profile);
                     fileTargetAtSite(url, source.server);
                 });
@@ -103,7 +104,7 @@ export function registerModuleCommands(program: Command, version?: string): void
                 if (fileRead && options.output !== undefined) {
                     const format = options.format ?? getProfileConfig(profile).defaultOutputFormat;
                     if (format === 'raw') throw new ZentaoError('E2009', { option: 'output', reason: '写入文件时请使用 table、markdown 或 json 输出下载结果' });
-                    const result = await downloadFile(client, action, params.fileID, options.output, options);
+                    const result = await downloadFile(client, action, params.fileID, options.output, options, target);
                     emitResult(result, { format });
                     return;
                 }
