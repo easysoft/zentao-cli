@@ -1,16 +1,24 @@
 import { randomUUID } from 'node:crypto';
 import { open, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { ZentaoClient } from '../api/index.js';
+import { getModuleAction, type ZentaoClient } from 'zentao-api';
 import { mapSdkError, ZentaoError } from '../errors.js';
-import { resolveFileReadId } from '../modules/file-read.js';
+import { readDocumentImage } from '../modules/file-read.js';
+import { DocumentImage } from '../modules/file-url.js';
 import type { ModuleAction, ModuleActionOptions } from '../types/index.js';
 import { commandSignal } from '../utils/lifecycle.js';
 
 /** Keep the target intact until all bytes have been received and written. */
 export async function downloadFile(client: ZentaoClient, action: ModuleAction, target: unknown, path: string, options: ModuleActionOptions) {
     const signal = options.signal ?? commandSignal();
-    const fileID = await resolveFileReadId(client, action, target, { ...options, signal });
+    const transport = { signal, timeout: options.timeout, insecure: options.insecure };
+    // Numeric reads only need file/read. Avoid an extra metadata request for them.
+    if (!(target instanceof DocumentImage)) {
+        const { version } = await client.getZentaoConfig(transport);
+        if (!getModuleAction('file', 'read', { version })) {
+            throw new ZentaoError('E2010', { action: 'file/read', version, minVersion: action.minVersion.join(' / ') });
+        }
+    }
     const fileError = (error: unknown): never => {
         throw new ZentaoError('E5005', { path, reason: error instanceof Error ? error.message : String(error) });
     };
@@ -18,10 +26,11 @@ export async function downloadFile(client: ZentaoClient, action: ModuleAction, t
     const file = await open(temporary, 'wx', 0o600).catch(fileError);
     let saved = false;
     try {
-        const response = await client.request(action.path.replace('{fileID}', fileID), {
-            method: 'GET', query: { stream: 0 }, responseType: 'response',
-            actionAssistant: options.assistant, timeout: options.timeout, insecure: options.insecure, signal,
-        });
+        const response = target instanceof DocumentImage
+            ? await readDocumentImage(client, target, 'response', { ...options, signal })
+            : await client.request(action.path.replace('{fileID}', String(target)), {
+                ...transport, method: 'GET', query: { stream: 0 }, responseType: 'response', actionAssistant: options.assistant,
+            });
         let bytes = 0;
         if (response.body) {
             for await (const chunk of response.body) {

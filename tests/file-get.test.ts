@@ -10,12 +10,13 @@ const get = getAction(file, 'get')!;
 const gid = 'Zy0+Pz8/eA==';
 
 async function runFile(server: URL, args: readonly string[], token = 'test-token') {
-    const child = Bun.spawn([process.execPath, '--no-env-file', 'src/index.ts', 'file', ...args, '--format=json'], {
+    const format = args.some(arg => arg.startsWith('--format=')) ? [] : ['--format=json'];
+    const child = Bun.spawn([process.execPath, '--no-env-file', 'src/index.ts', 'file', ...args, ...format], {
         env: { ...process.env, ZENTAO_URL: server.href, ZENTAO_ACCOUNT: 'test', ZENTAO_TOKEN: token, ZENTAO_PASSWORD: 'fixture-password' },
         stdin: 'ignore', stdout: 'pipe', stderr: 'pipe',
     });
-    const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-    return { stdout, stderr, code };
+    const [bytes, stderr, code] = await Promise.all([new Response(child.stdout).bytes(), new Response(child.stderr).text(), child.exited]);
+    return { stdout: new TextDecoder().decode(bytes), bytes, stderr, code };
 }
 
 test('CLI sends literal gids from both input forms, including number-like Base64', async () => {
@@ -98,7 +99,15 @@ test('file read resolves an editor image gid without forwarding the page query o
             expect(result.code, result.stderr).toBe(0);
             expect(JSON.parse(result.stdout).data).toBe('AP8=');
             expect(paths.splice(0)).toEqual(['/zentao/?mode=getconfig',
-                '/zentao/api.php/v2/files/' + encoded.replace(/=+$/, ''), '/zentao/api.php/v2/files/7/read?stream=' + stream]);
+                '/zentao/api.php/v2/files/' + encoded.replace(/=+$/, '') + '?objectType=doc&objectID=21',
+                '/zentao/api.php/v2/files/7/read?stream=' + stream]);
+        }
+        for (const stream of [0, 1]) {
+            const raw = await runFile(site, ['read', name, '--stream=' + stream, '--format=raw']);
+            expect(raw.code, raw.stderr).toBe(0);
+            if (stream) expect(raw.stdout).toBe('AP8=');
+            else expect(raw.bytes).toEqual(Uint8Array.of(0, 255));
+            expect(paths.splice(0).at(-1)).toBe('/zentao/api.php/v2/files/7/read?stream=' + stream);
         }
         for (const args of [
             ['read', 'https://other.example/' + name], ['read', new URL('/zentao-old/' + name, site).href],

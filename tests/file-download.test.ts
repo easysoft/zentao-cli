@@ -107,6 +107,7 @@ test('editor images with a shared gid resolve by document and filename and never
         '/', '/api.php/v2/files/' + lookup.replace(/=+$/, ''), '/api.php/v2/doc/docs/21',
         '/api.php/v2/files/0', '/api.php/v2/files/18/read',
     ]);
+    expect(Object.fromEntries(new URL(calls[1], server.url).searchParams)).toEqual({ objectType: 'doc', objectID: '21' });
     expect(Object.fromEntries(new URL(calls[3], server.url).searchParams)).toEqual({
         objectType: 'doc', objectID: '21', extra: 'editor', title: btoa(encodeURIComponent(title)),
     });
@@ -117,6 +118,11 @@ test('editor images with a shared gid resolve by document and filename and never
         expect(calls.some(path => path.includes('/read'))).toBe(false);
         expect(readFileSync(target, 'utf8')).toBe('GIF89a');
     }
+    upstream = () => Response.json({ status: 'fail' }, { status: 403 });
+    calls = [];
+    expect(JSON.parse((await download(link)).stderr).error.code).toBe('2006');
+    expect(calls).toHaveLength(2);
+    expect(readFileSync(target, 'utf8')).toBe('GIF89a');
     version = '22.7';
     calls = [];
     expect(JSON.parse((await download(link)).stderr).error.code).toBe('2010');

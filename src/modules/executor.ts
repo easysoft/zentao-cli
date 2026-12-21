@@ -16,7 +16,7 @@ import { validateValue } from './validation.js';
 import { localUploadsBlocked } from './file-policy.js';
 import { setHtmlImageInputs } from './html-images.js';
 import { DocumentImage } from './file-url.js';
-import { resolveFileReadId } from './file-read.js';
+import { readDocumentImage } from './file-read.js';
 
 export interface ModuleExecutionResult {
     /** 解析到的动作定义 */
@@ -39,6 +39,10 @@ export interface ModuleExecutionResult {
 function parseFields(fields?: string): string[] | undefined {
     const parsed = fields?.split(',').map((field) => field.trim()).filter(Boolean);
     return parsed && parsed.length > 0 ? parsed : undefined;
+}
+
+function getResultData(data: unknown) {
+    return data instanceof ArrayBuffer ? Buffer.from(data).toString('base64') : data ?? {};
 }
 
 /**
@@ -137,7 +141,10 @@ export async function executeModuleCommand(
     let processedCount = 0;
     try {
         if (params.fileID instanceof DocumentImage) {
-            params.fileID = await resolveFileReadId(client, action, params.fileID, options);
+            const content = await readDocumentImage(client, params.fileID, params.stream === 1 ? 'base64' : 'arrayBuffer', options);
+            const rawResponse = rawOutput ? content : { status: 'success', data: content };
+            const data = rawOutput ? content : getResultData(content);
+            return { action, data, rawResponse, fields, isList: false };
         }
         if (rawOutput) {
             let outcome: WriteOutcome | undefined;
@@ -230,7 +237,7 @@ export async function executeModuleCommand(
     }
 
     if (action.type === 'get') {
-        const data = response.data instanceof ArrayBuffer ? Buffer.from(response.data).toString('base64') : response.data ?? {};
+        const data = getResultData(response.data);
         return { action, data, rawResponse: response, resultObjectType: response.resultObjectType, fields, isList: false };
     }
 
