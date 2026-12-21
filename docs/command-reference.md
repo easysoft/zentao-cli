@@ -4899,12 +4899,9 @@ Options:
                           install 安装部署 | config 配置相关 | performance 性能测试 |
                           security 安全相关 | other 其他)
   --precondition <value>  前置条件
-  --steps <value>         用例步骤, 如果是嵌套用例，可以通过key表示嵌套关系 {"1": "分组1", "1.1":
-                          "子分组1.1", "1.1.1": "步骤1.1.1"}
-  --expects <value>       用例步骤期望, 如果是嵌套用例步骤，可以通过key表示嵌套关系 {"1": "", "1.1": "",
-                          "1.1.1": "步骤1.1.1的期望"}
-  --step-type <value>     用例步骤类型(step 步骤 | group 父级步骤), 如果是嵌套用例步骤，可以通过key表示嵌套关系
-                          {"1": "group", "1.1": "group", "1.1.1": "step"}
+  --steps <value>         用例步骤（字符串数组），例如 ["步骤1", "步骤1.1"]
+  --expects <value>       用例步骤期望（字符串数组），例如 ["期望1", "期望1.1"]
+  --step-type <value>     用例步骤类型（字符串数组，元素为 step 或 group），例如 ["group", "step"]
   --project <value>       所属项目
   --execution <value>     所属执行
   --product <id>          productID 或 scope/scopeID 别名
@@ -4925,9 +4922,9 @@ Options:
 | --pri | pri | body | integer | 否 | — | 优先级<br>{"format":"int32"} |
 | --type | type | body | string | 否 | — | 用例类型(unit 单元测试 \| interface 接口测试 \| feature 功能测试 \| install 安装部署 \| config 配置相关 \| performance 性能测试 \| security 安全相关 \| other 其他)<br>{} |
 | --precondition | precondition | body | string | 否 | — | 前置条件<br>{} |
-| --steps | steps | body | array | 否 | — | 用例步骤, 如果是嵌套用例，可以通过key表示嵌套关系 {"1": "分组1", "1.1": "子分组1.1", "1.1.1": "步骤1.1.1"}<br>{"items":{"type":"string"}} |
-| --expects | expects | body | array | 否 | — | 用例步骤期望, 如果是嵌套用例步骤，可以通过key表示嵌套关系 {"1": "", "1.1": "", "1.1.1": "步骤1.1.1的期望"}<br>{"items":{"type":"string"}} |
-| --step-type | stepType | body | array | 否 | — | 用例步骤类型(step 步骤 \| group 父级步骤), 如果是嵌套用例步骤，可以通过key表示嵌套关系 {"1": "group", "1.1": "group", "1.1.1": "step"}<br>{"items":{"type":"string"}} |
+| --steps | steps | body | array | 否 | — | 用例步骤（字符串数组），例如 ["步骤1", "步骤1.1"]<br>{"items":{"type":"string"}} |
+| --expects | expects | body | array | 否 | — | 用例步骤期望（字符串数组），例如 ["期望1", "期望1.1"]<br>{"items":{"type":"string"}} |
+| --step-type | stepType | body | array | 否 | — | 用例步骤类型（字符串数组，元素为 step 或 group），例如 ["group", "step"]<br>{"items":{"type":"string"}} |
 | --project | project | body | integer | 否 | — | 所属项目<br>{"format":"int32"} |
 | --execution | execution | body | integer | 否 | — | 所属执行<br>{"format":"int32"} |
 
@@ -4982,12 +4979,9 @@ Options:
                           install 安装部署 | config 配置相关 | performance 性能测试 |
                           security 安全相关 | other 其他)
   --precondition <value>  前置条件
-  --steps <value>         用例步骤, 如果是嵌套用例，可以通过key表示嵌套关系 {"1": "分组1", "1.1":
-                          "子分组1.1", "1.1.1": "步骤1.1.1"}
-  --expects <value>       用例步骤期望, 如果是嵌套用例步骤，可以通过key表示嵌套关系 {"1": "", "1.1": "",
-                          "1.1.1": "步骤1.1.1的期望"}
-  --step-type <value>     用例步骤类型(step 步骤 | group 父级步骤), 如果是嵌套用例步骤，可以通过key表示嵌套关系
-                          {"1": "group", "1.1": "group", "1.1.1": "step"}
+  --steps <value>         用例步骤（字符串数组），例如 ["步骤1", "步骤1.1"]
+  --expects <value>       用例步骤期望（字符串数组），例如 ["期望1", "期望1.1"]
+  --step-type <value>     用例步骤类型（字符串数组，元素为 step 或 group），例如 ["group", "step"]
   --data <json|@file|@->  JSON 对象、文件或显式标准输入
   --ids <ids>             批量目标 ID，逗号分隔并去重
   --batch-fail-fast       失败后跳过剩余目标
@@ -5009,9 +5003,9 @@ Options:
 | --pri | pri | body | integer | 否 | — | 优先级<br>{"format":"int32"} |
 | --type | type | body | string | 否 | — | 用例类型(unit 单元测试 \| interface 接口测试 \| feature 功能测试 \| install 安装部署 \| config 配置相关 \| performance 性能测试 \| security 安全相关 \| other 其他)<br>{} |
 | --precondition | precondition | body | string | 否 | — | 前置条件<br>{} |
-| --steps | steps | body | array | 否 | — | 用例步骤, 如果是嵌套用例，可以通过key表示嵌套关系 {"1": "分组1", "1.1": "子分组1.1", "1.1.1": "步骤1.1.1"}<br>{"items":{"type":"string"}} |
-| --expects | expects | body | array | 否 | — | 用例步骤期望, 如果是嵌套用例步骤，可以通过key表示嵌套关系 {"1": "", "1.1": "", "1.1.1": "步骤1.1.1的期望"}<br>{"items":{"type":"string"}} |
-| --step-type | stepType | body | array | 否 | — | 用例步骤类型(step 步骤 \| group 父级步骤), 如果是嵌套用例步骤，可以通过key表示嵌套关系 {"1": "group", "1.1": "group", "1.1.1": "step"}<br>{"items":{"type":"string"}} |
+| --steps | steps | body | array | 否 | — | 用例步骤（字符串数组），例如 ["步骤1", "步骤1.1"]<br>{"items":{"type":"string"}} |
+| --expects | expects | body | array | 否 | — | 用例步骤期望（字符串数组），例如 ["期望1", "期望1.1"]<br>{"items":{"type":"string"}} |
+| --step-type | stepType | body | array | 否 | — | 用例步骤类型（字符串数组，元素为 step 或 group），例如 ["group", "step"]<br>{"items":{"type":"string"}} |
 
 <a id="action-testcase-update-module"></a>
 

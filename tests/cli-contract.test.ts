@@ -161,6 +161,26 @@ test('unwritable or malformed version caches do not break discovery', async () =
     expect((await run(args, '', env)).stdout).toBe(noCache.stdout);
     expect(calls).toHaveLength(3);
 });
+test('testcase step help uses string-array examples for create and update', async () => {
+    for (const action of ['create', 'update']) {
+        const result = await run(['testcase', action, '--help']);
+        expect(result.exitCode, result.stderr).toBe(0);
+        const help = result.stdout.replace(/\s+/g, ' ');
+        expect(help).toContain('用例步骤（字符串数组），例如 ["步骤1", "步骤1.1"]');
+        expect(help).toContain('用例步骤期望（字符串数组），例如 ["期望1", "期望1.1"]');
+        expect(help).toContain('用例步骤类型（字符串数组，元素为 step 或 group），例如 ["group", "step"]');
+        expect(help).not.toContain('嵌套');
+        const json = await run(['help', 'testcase', action, '--format=json']);
+        expect(json.exitCode, json.stderr).toBe(0);
+        const properties = JSON.parse(json.stdout).data.requestBody.schema.properties;
+        expect(properties).toMatchObject({
+            steps: { type: 'array', description: '用例步骤（字符串数组），例如 ["步骤1", "步骤1.1"]' },
+            expects: { type: 'array', description: '用例步骤期望（字符串数组），例如 ["期望1", "期望1.1"]' },
+            stepType: { type: 'array', description: '用例步骤类型（字符串数组，元素为 step 或 group），例如 ["group", "step"]' },
+        });
+        expect(JSON.stringify(properties)).not.toContain('嵌套');
+    }
+});
 test('typed flags preserve string values and accept space/equal syntax', async () => {
     const result = await run(['product', 'create', '--name', '007', '--desc=true', '--format=json']);
     expect(result.exitCode, result.stderr).toBe(0);
@@ -284,3 +304,62 @@ for (const args of [['unknown'], ['product', 'list', '--paeg=2'], ['product', 'c
         expect(calls).toHaveLength(0);
     });
 }
+
+for (const flag of ['--steps', '--expects', '--step-type']) {
+    test(`rejects nested testcase ${flag} objects before HTTP`, async () => {
+        const result = await run([
+            'testcase', 'create', '--product-id=1', '--title=Example', '--type=feature',
+            `${flag}= {"1":"Example","1.1":"Example child"}`, '--format=json',
+        ]);
+        expect(result.exitCode, result.stdout).not.toBe(0);
+        expect(JSON.parse(result.stderr).error.code).toBe('2009');
+        expect(calls).toHaveLength(0);
+    });
+}
+
+test('testcase update rejects nested steps before fetching the existing case', async () => {
+    const result = await run([
+        'testcase', 'update', '7', '--title=Example', '--steps={"1":"Example"}', '--format=json',
+    ]);
+    expect(result.exitCode).not.toBe(0);
+    expect(JSON.parse(result.stderr).error.code).toBe('2009');
+    expect(calls).toHaveLength(0);
+});
+
+test('testcase create keeps braces and commas inside an explicit JSON steps array', async () => {
+    const step = '{"a":"x,y"}';
+    const result = await run([
+        'testcase', 'create', '--product-id=1', '--title=Example', '--type=feature',
+        `--steps=${JSON.stringify([step])}`, '--expects=成功', '--step-type=step', '--format=json',
+    ]);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(calls.at(-1)?.body).toMatchObject({ steps: [step], expects: ['成功'], stepType: ['step'] });
+});
+
+test('testcase create accepts ordinary text starting with a brace', async () => {
+    const result = await run([
+        'testcase', 'create', '--product-id=1', '--title=Example', '--type=feature',
+        '--steps={{username}} 为空时提交', '--format=json',
+    ]);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(calls.at(-1)?.body).toMatchObject({ steps: ['{{username}} 为空时提交'] });
+});
+
+test('testcase create still rejects a trimmed nested steps object', async () => {
+    const result = await run([
+        'testcase', 'create', '--product-id=1', '--title=Example', '--type=feature',
+        '--steps=  {"1":"Example"}  ', '--format=json',
+    ]);
+    expect(result.exitCode, result.stdout).not.toBe(0);
+    expect(JSON.parse(result.stderr).error.code).toBe('2009');
+    expect(calls).toHaveLength(0);
+});
+
+test('testcase create accumulates repeated step flags in order', async () => {
+    const result = await run([
+        'testcase', 'create', '--product-id=1', '--title=Example', '--type=feature',
+        '--steps=第一步', '--steps=第二步', '--expects=期望1', '--expects=期望2', '--format=json',
+    ]);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(calls.at(-1)?.body).toMatchObject({ steps: ['第一步', '第二步'], expects: ['期望1', '期望2'] });
+});

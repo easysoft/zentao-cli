@@ -1,4 +1,4 @@
-import { getModuleActionParams } from './helper.js';
+import { getModuleActionParams, testcaseStepDescription } from './helper.js';
 import type { ModuleAction, ModuleActionParam, ModuleDefinition } from '../types/index.js';
 import { supportsBatch } from './targets.js';
 import { supportsFileUrl } from './file-url.js';
@@ -21,12 +21,34 @@ export function pathIdType(mod: ModuleDefinition, action: ModuleAction, name: st
 
 function actionParameters(mod: ModuleDefinition, action: ModuleAction, definitions = getModuleActionParams(mod.name, action.name)) {
     const body = action.requestBody?.schema.properties as Record<string, ValueSchema> | undefined;
-    return definitions.map(param => ({
-        ...param,
-        ...(param.role === 'body' ? body?.[param.name] : {}),
-        type: (param.role === 'body' ? body?.[param.name]?.type : undefined) ?? param.type
-            ?? (param.role === 'path' ? pathIdType(mod, action, param.name) : undefined) ?? 'string',
+    return definitions.map(param => {
+        const merged = {
+            ...param,
+            ...(param.role === 'body' ? body?.[param.name] : {}),
+            type: (param.role === 'body' ? body?.[param.name]?.type : undefined) ?? param.type
+                ?? (param.role === 'path' ? pathIdType(mod, action, param.name) : undefined) ?? 'string',
+        };
+        // The SDK request body schema repeats the stale nested-object example; keep the CLI's array description.
+        const description = testcaseStepDescription(mod.name, action.name, param.name);
+        return description ? { ...merged, description } : merged;
+    });
+}
+
+type SchemaProperty = ValueSchema & { description?: string };
+
+function actionRequestBody(mod: ModuleDefinition, action: ModuleAction) {
+    const requestBody = action.requestBody;
+    const schema = requestBody?.schema as { properties?: Record<string, SchemaProperty> } | undefined;
+    const properties = schema?.properties;
+    if (!requestBody || !schema || !properties) return requestBody;
+    let changed = false;
+    const nextProperties = Object.fromEntries(Object.entries(properties).map(([name, value]) => {
+        const description = testcaseStepDescription(mod.name, action.name, name);
+        if (!description || value.description === description) return [name, value];
+        changed = true;
+        return [name, { ...value, description }];
     }));
+    return changed ? { ...requestBody, schema: { ...schema, properties: nextProperties } } : requestBody;
 }
 
 export function paginationFields(mod: ModuleDefinition, action: ModuleAction, parameters?: ReturnType<typeof actionParameters>) {
@@ -78,7 +100,7 @@ export function actionContract(mod: ModuleDefinition, action: ModuleAction, defi
         markdownFields: htmlInputFields(mod.name, action.name, parameters),
         target: target?.name, batch: supportsBatch(action),
         pagination: pagination ? { page: pagination.page.name, pageSize: pagination.size.name } : null,
-        requestBody: action.requestBody,
+        requestBody: actionRequestBody(mod, action),
         readOnly: actionIsReadOnly(action),
         destructive: !actionIsReadOnly(action) && ['update', 'delete', 'action'].includes(action.type),
         autoFill: canAutoFill(mod, action),

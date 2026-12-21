@@ -38,6 +38,27 @@ test('action help examples and processing schemas match every action contract wi
     }
 }, { timeout: 15_000 });
 
+test('testcase action help keeps string-array step examples in the request body schema', async () => {
+    let requests = 0;
+    const mcp = await createMcpTestClient(() => { requests++; return Response.json({}); }, [], 'mcp serve', { ZENTAO_URL: '' });
+    try {
+        for (const action of ['create', 'update']) {
+            const result = await mcp.client.callTool({ name: 'zentao_action_help', arguments: { module: 'testcase', action } });
+            expect(result.isError).not.toBe(true);
+            const help = toolData(result);
+            expect(help.requestBody.schema.properties).toMatchObject({
+                steps: { type: 'array', description: '用例步骤（字符串数组），例如 ["步骤1", "步骤1.1"]' },
+                expects: { type: 'array', description: '用例步骤期望（字符串数组），例如 ["期望1", "期望1.1"]' },
+                stepType: { type: 'array', description: '用例步骤类型（字符串数组，元素为 step 或 group），例如 ["group", "step"]' },
+            });
+            expect(JSON.stringify(help.requestBody.schema.properties)).not.toContain('嵌套');
+        }
+        expect(requests).toBe(0);
+    } finally {
+        await mcp.close();
+    }
+}, { timeout: 10_000 });
+
 test('help marks unavailable actions and rejects irrelevant data processing options', async () => {
     let requests = 0;
     const mcp = await createMcpTestClient(() => { requests++; return Response.json({ version: '22.0' }); }, ['--read-only', '--modules', 'product']);

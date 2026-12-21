@@ -101,6 +101,26 @@ export async function prepareCliParams(mod: ModuleDefinition, action: ModuleActi
             invalid('--deadline', '截止日期请用 YYYY-MM-DD，设置整条命令的超时时间请用 --command-timeout <毫秒>');
         }
         const schema = definitions.find(param => param.name === name);
+        // Do not let the array parser turn a nested step map into ordinary step
+        // text. Only a value that parses as one complete JSON object (after
+        // trimming) is a nested map; ordinary text starting with "{" such as
+        // "{{username}} 为空时提交" must pass through untouched.
+        if (mod.name === 'testcase' && (action.name === 'create' || action.name === 'update')
+            && schema?.type === 'array' && ['steps', 'expects', 'stepType'].includes(name)) {
+            const parts = Array.isArray(value) ? value : [value];
+            const isNestedMap = (part: unknown): boolean => {
+                if (typeof part !== 'string') return false;
+                const text = part.trim();
+                if (!text.startsWith('{')) return false;
+                try {
+                    const parsed: unknown = JSON.parse(text);
+                    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed);
+                } catch {
+                    return false;
+                }
+            };
+            if (parts.some(isNestedMap)) invalid(schema.flag, '不支持嵌套步骤 JSON 对象，请用 JSON 字符串数组');
+        }
         assign(name, schema ? parseCliValue(value as string, schema) : Number(value));
     }
     if (mod.name === 'file' && action.name === 'read' && options.output !== undefined) {
