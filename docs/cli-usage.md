@@ -223,7 +223,7 @@ zentao link parse 'https://zentao.example.com/bug-view-329.html' --format=json
 
 ### API 覆盖与版本兼容
 
-CLI 使用 `zentao-api 0.9.10` 的注册表，提供 43 个模块、370 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
+CLI 使用 `zentao-api 0.9.11` 的注册表，提供 43 个模块、370 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
 
 | 场景 | CLI 示例 | 使用条件 |
 | --- | --- | --- |
@@ -308,6 +308,8 @@ zentao doc create-my-doc --help
 
 首个位置参数是首个路径目标的简写，其他路径参数使用各自的 kebab-case 选项。`doc`、`my` 等没有默认 `list` 的模块，在省略操作时会显示帮助。命名的列表、详情、创建、更新和删除操作遵循各自的类型，删除操作仍需确认或显式 `--yes`。
 
+给已有对象上传普通附件时，指定 `--object-type` 和 `--object-id`，省略 `--uid`。CLI 默认发送 `extra: ""`，stdio MCP 默认使用 `editor`，上传普通附件时需显式传入 `params.extra: ""`。在支持批次绑定的禅道版本上，SDK 为每个普通附件生成独立批次，避免后续保存其他对象时改变附件归属。旧版本沿用原上传格式。
+
 ### 在协同文档和富文本中插入本地图片
 
 创建或更新协同文档时，直接在 Markdown 正文中写 `![说明](file:./图片.png)`，无需 `--markdown`。CLI 会先上传本地图片，把地址替换为协同编辑器可加载的完整网址，保留正文格式、图片说明和标题。已有网址、普通链接和代码示例保持原样。
@@ -349,6 +351,8 @@ zentao bug update 329 --uid "$uid" --steps '<img src="file:42" alt="复现截图
 ```
 
 上传时 UID 属于查询参数。保存时，带富文本正文的动作支持 `--uid` 或 `--data` 中的 `uid`。MCP 对应使用 `params.uid`，保存时也可使用 `params.data.uid`。HTTP MCP 可绑定已上传的图片，本地图片上传使用 CLI 或 stdio MCP。
+
+同一 SDK 客户端在一次登录期间会拦截跨对象复用显式 UID 的写入。独立 CLI 命令之间不共享这项检查。每个对象都应使用自己的 UID，批量更新多个对象时省略 `--uid`。
 
 UID 支持字母、数字、下划线和连字符，保留值为 `0`、`1`、`apiv2` 和 `used`。此功能要求禅道 23.0、biz14.0、max9.0、ipd6.0 或更新版本，并包含服务端提交 `0a4de3a66f5` 或等效修复。
 

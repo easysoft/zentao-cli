@@ -51,6 +51,15 @@ test('MCP binds a pre-uploaded image through stdio or HTTP with the same Token a
                 { path: '/api.php/v2/files', token: 'test-token', uid },
                 { path: '/api.php/v2/products', token: 'test-token', uid },
             ]);
+            if (client === stdio.client) {
+                const reused = await client.callTool({ name: 'zentao_product', arguments: {
+                    action: 'create', params: { ...data, name: '另一个产品' },
+                } });
+                expect(reused).toMatchObject({ isError: true, structuredContent: { error: {
+                    code: 'E2004', writeOutcome: 'not-sent', message: expect.stringContaining('uid'),
+                } } });
+                expect(requests).toEqual([]);
+            }
         }
         const blocked = await remote.callTool({ name: 'zentao_product', arguments: { action: 'create', params: {
             name: '测试产品', uid: 'http-local-image', desc: `<img src="${pathToFileURL(file).href}">`,

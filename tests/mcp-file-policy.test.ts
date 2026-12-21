@@ -58,15 +58,17 @@ test('remote MCP blocks server file uploads before authentication while stdio pr
             }
         }
 
-        const extras: Array<FormDataEntryValue | null> = [];
+        const uploads: Array<{ uid: string | null; extra: string | null; formExtra: FormDataEntryValue | null }> = [];
         const stdio = await createMcpTestClient(async req => {
-            if (new URL(req.url).searchParams.get('mode') === 'getconfig') return Response.json({ version: '23.0' });
+            const url = new URL(req.url);
+            if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '23.0' });
             expect(req.method).toBe('POST');
             expect(req.headers.get('ZenTao-Action-Assistant')).toBe('AI <upload>');
-            expect(new URL(req.url).pathname).toBe('/api.php/v2/files');
+            expect(url.pathname).toBe('/api.php/v2/files');
             const form = await req.formData();
             expect(await (form.get('file') as File).text()).toBe(sentinel);
-            extras.push(form.get('extra'));
+            uploads.push({ uid: url.searchParams.get('uid'), extra: url.searchParams.get('extra'), formExtra: form.get('extra') });
+            expect(form.has('uid')).toBe(false);
             expect(form.get('objectType')).toBe('story');
             expect(form.get('objectID')).toBe('1');
             expect(form.has('assistant')).toBe(false);
@@ -79,7 +81,10 @@ test('remote MCP blocks server file uploads before authentication while stdio pr
                 const result = await stdio.client.callTool({ name: 'zentao_file', arguments: { action: 'create', assistant: 'AI <upload>', params: { data } } });
                 expect(result.isError).not.toBe(true);
             }
-            expect(extras).toEqual(['', 'editor']);
+            expect(uploads).toEqual([
+                { uid: expect.stringMatching(/^[A-Za-z0-9_-]+$/), extra: '', formExtra: null },
+                { uid: null, extra: null, formExtra: 'editor' },
+            ]);
         } finally {
             await stdio.close();
         }

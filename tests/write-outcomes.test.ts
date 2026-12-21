@@ -26,9 +26,9 @@ beforeEach(() => {
         if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '23.0', requestType: 'PATH_INFO', requestFix: '-' });
         const path = url.pathname.replace('/api.php/v2', '');
         calls.push(req.method + ' ' + path);
-        if (req.method === 'POST' && path === '/files' && url.searchParams.has('uid')) {
+        if (req.method === 'POST' && path === '/files') {
             uploadUid = url.searchParams.get('uid');
-            return Response.json({ data: { id: '71', url: '/preview.png' } });
+            if (url.searchParams.get('extra') === 'editor') return Response.json({ data: { id: '71', url: '/preview.png' } });
         }
         if (req.method === 'DELETE' && path === '/files/71') return Response.json({ status: 'success' });
         return receipt instanceof Response ? receipt.clone() : Response.json(receipt, { status });
@@ -56,6 +56,7 @@ test('file create rejects an HTTP 200 PHP fatal error', async () => {
     receipt = new Response(fatal, { headers: { 'Content-Type': 'text/html' } });
     const { exit, out, err } = await run('json', 'file', 'create', '--file', join(directory, 'image.png'),
         '--object-type=bug', '--object-id=115', '--extra=');
+    expect(uploadUid).toBeTruthy();
     expect(exit).toBe(1);
     expect(out).toBe('');
     expect(JSON.parse(err)).toMatchObject({ ok: false, error: {

@@ -19,7 +19,7 @@ export function cliActionContract(mod: ModuleDefinition, action: ModuleAction, d
         const requestBody = structuredClone(action.requestBody!);
         const { extra } = requestBody.schema.properties as { extra: ModuleActionParam };
         extra.defaultValue = defaultFileExtra;
-        extra.description = '附件标记，默认为空字符串（普通附件），编辑器图片用 editor。23.0 / biz14.0 / max9.0 / ipd6.0 起支持';
+        extra.description = '附件标记，默认为空字符串（普通附件）。指定所属对象并省略 --uid 时，SDK 自动隔离每个附件。编辑器图片用 editor。需 23.0 / biz14.0 / max9.0 / ipd6.0 或更新版本';
         action = { ...action, requestBody };
     }
     return actionContract(mod, action, definitions);

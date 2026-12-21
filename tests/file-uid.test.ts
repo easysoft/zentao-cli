@@ -15,26 +15,41 @@ async function run(url: URL, args: string[], token = 'test-token') {
     return { code, stdout, stderr };
 }
 
-test('CLI file create defaults to ordinary attachments and respects explicit extra values', async () => {
-    const extras: Array<FormDataEntryValue | null> = [];
+test('CLI isolates ordinary attachments and preserves explicit batches, editor uploads and older servers', async () => {
+    let version = '23.0';
+    const uploads: Array<{ uid: string | null; extra: string | null; formExtra: FormDataEntryValue | null }> = [];
     const server = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(req) {
         const url = new URL(req.url);
-        if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '23.0' });
+        if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version });
         const form = await req.formData();
-        extras.push(url.searchParams.has('uid') ? url.searchParams.get('extra') : form.get('extra'));
+        expect(form.has('uid')).toBe(false);
+        expect(req.headers.get('token')).toBe('test-token');
+        uploads.push({ uid: url.searchParams.get('uid'), extra: url.searchParams.get('extra'), formExtra: form.get('extra') });
         return Response.json({ id: 32 });
     } });
     const directory = mkdtempSync(join(tmpdir(), 'zentao-cli-extra-'));
     try {
         const file = join(directory, 'attachment.txt');
         writeFileSync(file, 'fixture');
-        for (const flags of [[], ['--extra='], ['--extra=editor'], ['--data={"extra":"editor"}']]) {
-            const result = await run(server.url, ['file', 'create', '--file', file, '--object-type=bug', '--object-id=115', ...flags]);
+        const attach = ['file', 'create', '--file', file, '--object-type=bug', '--object-id=115'];
+        for (const flags of [[], ['--extra='], ['--extra=editor'], ['--data={"extra":"editor"}'], ['--uid=manual']]) {
+            const result = await run(server.url, [...attach, ...flags]);
             expect(result.code, result.stderr).toBe(0);
         }
         const batch = await run(server.url, ['file', 'create', '--file', file, '--uid=ordinary']);
         expect(batch.code, batch.stderr).toBe(0);
-        expect(extras).toEqual(['', '', 'editor', 'editor', '']);
+        version = '22.7';
+        const legacy = await run(server.url, attach);
+        expect(legacy.code, legacy.stderr).toBe(0);
+        const isolated = { uid: expect.stringMatching(/^[A-Za-z0-9_-]+$/), extra: '', formExtra: null };
+        const editor = { uid: null, extra: null, formExtra: 'editor' };
+        expect(uploads).toEqual([
+            isolated, isolated, editor, editor,
+            { uid: 'manual', extra: '', formExtra: null },
+            { uid: 'ordinary', extra: '', formExtra: null },
+            { uid: null, extra: null, formExtra: '' },
+        ]);
+        expect(uploads[0].uid).not.toBe(uploads[1].uid);
         const help = JSON.parse((await run(server.url, ['help', 'file', 'create'])).stdout).data;
         expect(help.parameters).toContainEqual(expect.objectContaining({ name: 'extra', defaultValue: '' }));
         expect(help.requestBody.schema.properties.extra.defaultValue).toBe('');
