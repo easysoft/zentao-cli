@@ -10,13 +10,12 @@
   min-width: 0;
   padding-bottom: 38px;
   /* Scroll the first request and the panorama into view together. */
-  scroll-margin-bottom: min(20vw, 276px);
+  scroll-margin-bottom: calc(min(20vw, 276px) - var(--lake-overlap));
 }
-/* Reserve the desktop column, leaving room for the boat on short screens. */
+/* Reserve the desktop column until the conversation opens. */
 .hero-demo[inert] {
   visibility: hidden;
   overflow: clip;
-  max-height: calc(100svh - var(--header-height) - 56px - min(18.42vw, 266px));
 }
 [data-sky="night"] .hero-demo {
   --bubble: #b4edff;
@@ -257,7 +256,7 @@
 }
 .restart {
   position: absolute;
-  right: 0;
+  left: 0;
   bottom: 0;
   display: flex;
   align-items: center;
@@ -403,6 +402,7 @@
   .exchange { min-height: 226px; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
+  .hero { --lake-overlap: 0px; }
   .hero-demo[inert] { display: none; }
   .hero-content:has(.hero-demo[inert]) {
     grid-template-columns: minmax(0, 1fr);

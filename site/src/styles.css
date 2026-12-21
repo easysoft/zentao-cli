@@ -258,19 +258,41 @@ pre {
   --content-width: 1152px;
 }
 .hero {
+  --lake-height: min(18.42vw, 266px);
+  /* Leave room for the turbine blades below the hero buttons. */
+  --lake-overlap: calc(var(--lake-height) / 3 - 34px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   isolation: isolate;
   background: var(--horizon);
 }
 .hero-content {
+  --hero-top: clamp(44px, min(4vw, 7vh), 60px);
   grid-area: 1 / 1;
   z-index: 2;
   display: grid;
   grid-template-columns: 42% 53%;
   align-items: center;
   justify-content: space-between;
-  padding-block: clamp(44px, min(4vw, 7vh), 60px) 10px;
+  padding-block: var(--hero-top) 10px;
+  margin-bottom: calc(-1 * var(--lake-overlap));
+  /* Let clicks through to the scenery between and below the controls. */
+  pointer-events: none;
+}
+.hero-copy,
+.hero-demo > * {
+  pointer-events: auto;
+}
+/* On short screens, trim the space above the 356px demo and its 10px
+   bottom padding so the buttons stay clear of the turbine. */
+@media (min-width: 768px) {
+  .hero-content:has(.hero-demo[inert]) {
+    padding-top: clamp(
+      16px,
+      100svh - var(--header-height) - 366px - var(--lake-height) + var(--lake-overlap),
+      var(--hero-top)
+    );
+  }
 }
 .hero-copy h1 {
   font-size: clamp(40px, 4.4vw, 56px);
