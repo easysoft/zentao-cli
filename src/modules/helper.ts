@@ -59,13 +59,16 @@ const TESTCASE_STEP_DESCRIPTIONS: Record<string, string> = {
     stepType: '用例步骤类型（字符串数组，元素为 step 或 group），例如 ["group", "step"]',
 };
 
+export function testcaseStepDescription(moduleName: string, actionName: string, paramName: string): string | undefined {
+    if (moduleName !== 'testcase' || (actionName !== 'create' && actionName !== 'update')) return undefined;
+    return TESTCASE_STEP_DESCRIPTIONS[paramName];
+}
+
 export const getModuleActionParams: typeof sdkGetModuleActionParams = (moduleName, actionName, options) => {
     const params = sdkGetModuleActionParams(moduleName, actionName, options);
-    if (moduleName === 'testcase' && (actionName === 'create' || actionName === 'update')) {
-        for (const param of params) {
-            const description = TESTCASE_STEP_DESCRIPTIONS[param.name];
-            if (description) param.description = description;
-        }
+    for (const param of params) {
+        const description = testcaseStepDescription(moduleName, actionName, param.name);
+        if (description) param.description = description;
     }
     // The SDK consumes an explicit upload uid even though object schemas omit it.
     if (params.some(param => param.role === 'body' && param.textType === 'html') && !params.some(param => param.name === 'uid')) {

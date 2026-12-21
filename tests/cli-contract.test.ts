@@ -78,6 +78,17 @@ test('CLI refreshes old profile versions and can still use the saved version off
     expect(offline.stdout).toContain('创建');
     expect(offline.stdout).not.toContain('get-grades');
 });
+test('testcase step help uses string-array examples for create and update', async () => {
+    for (const action of ['create', 'update']) {
+        const result = await run(['testcase', action, '--help']);
+        expect(result.exitCode, result.stderr).toBe(0);
+        const help = result.stdout.replace(/\s+/g, ' ');
+        expect(help).toContain('用例步骤（字符串数组），例如 ["步骤1", "步骤1.1"]');
+        expect(help).toContain('用例步骤期望（字符串数组），例如 ["期望1", "期望1.1"]');
+        expect(help).toContain('用例步骤类型（字符串数组，元素为 step 或 group），例如 ["group", "step"]');
+        expect(help).not.toContain('嵌套');
+    }
+});
 test('typed flags preserve string values and accept space/equal syntax', async () => {
     const result = await run(['product', 'create', '--name', '007', '--desc=true', '--format=json']);
     expect(result.exitCode, result.stderr).toBe(0);

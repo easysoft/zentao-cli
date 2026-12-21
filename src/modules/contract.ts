@@ -1,4 +1,4 @@
-import { getModuleActionParams } from './helper.js';
+import { getModuleActionParams, testcaseStepDescription } from './helper.js';
 import type { ModuleAction, ModuleActionParam, ModuleDefinition } from '../types/index.js';
 import { supportsBatch } from './targets.js';
 import { supportsFileUrl } from './file-url.js';
@@ -21,12 +21,17 @@ export function pathIdType(mod: ModuleDefinition, action: ModuleAction, name: st
 
 function actionParameters(mod: ModuleDefinition, action: ModuleAction, definitions = getModuleActionParams(mod.name, action.name)) {
     const body = action.requestBody?.schema.properties as Record<string, ValueSchema> | undefined;
-    return definitions.map(param => ({
-        ...param,
-        ...(param.role === 'body' ? body?.[param.name] : {}),
-        type: (param.role === 'body' ? body?.[param.name]?.type : undefined) ?? param.type
-            ?? (param.role === 'path' ? pathIdType(mod, action, param.name) : undefined) ?? 'string',
-    }));
+    return definitions.map(param => {
+        const merged = {
+            ...param,
+            ...(param.role === 'body' ? body?.[param.name] : {}),
+            type: (param.role === 'body' ? body?.[param.name]?.type : undefined) ?? param.type
+                ?? (param.role === 'path' ? pathIdType(mod, action, param.name) : undefined) ?? 'string',
+        };
+        // The SDK request body schema repeats the stale nested-object example; keep the CLI's array description.
+        const description = testcaseStepDescription(mod.name, action.name, param.name);
+        return description ? { ...merged, description } : merged;
+    });
 }
 
 export function paginationFields(mod: ModuleDefinition, action: ModuleAction, parameters?: ReturnType<typeof actionParameters>) {
