@@ -219,7 +219,7 @@ zentao link parse 'https://zentao.example.com/bug-view-329.html' --format=json
 
 ### API 覆盖与版本兼容
 
-CLI 使用 `zentao-api 0.9.8` 的注册表，提供 43 个模块、370 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
+CLI 使用 `zentao-api 0.9.9` 的注册表，提供 43 个模块、370 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
 
 | 场景 | CLI 示例 | 使用条件 |
 | --- | --- | --- |
@@ -236,6 +236,8 @@ MCP 对应使用 `zentao_story` 的 `submitReview`、`review`，`zentao_testtask
 从 SDK 0.9.0 升级后，脚本中的 `zentao my info` 改为 `zentao my profile`，MCP 工具 `zentao_my` 的 `action` 改为 `profile`。`zentao file get` 查询附件元数据，`zentao file read` 读取附件内容。各操作支持的禅道版本可通过 `--help` 查看。
 
 CLI 和 stdio MCP 保存富文本时可以上传本机图片。图片上传失败但正文保存成功时，CLI 的 JSON 结果在 `meta.fileWarnings` 中返回警告，批量结果将警告列在对应对象下。终端和 raw 模式将警告写入 stderr。MCP 返回 `structuredContent.fileWarnings`。如果服务端未确认保存结果，请先按错误中的 `uid` 和 `fileIDs` 核对附件归属，再决定是否重试。
+
+按 GID 查询时，可用 `zentao file get <已编码的GID> --object-type doc --object-id 21` 优先匹配指定文档。禅道可能回退到全局查询，使用返回的附件前应核对 `objectType`、`objectID` 和 `gid`。
 
 `zentao file read 42 --output ./attachment.pdf` 将附件流式写入文件，下载成功后替换目标文件。普通终端和 JSON 输出使用 Base64。`--format=raw` 可将原始字节重定向到管道，显式指定 `--stream=1` 时输出服务端返回的 Base64 文本。MCP 的 `file/read` 在 `data` 中返回 `{encoding:"base64",content:"…"}`。大附件优先使用 CLI 的 `--output`。
 

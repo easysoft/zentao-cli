@@ -100,7 +100,7 @@ MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST
 
 ## 覆盖范围
 
-开发版本 CLI **0.6.0** / SDK **0.9.8**，15 个内置一级命令、43 个模块、370 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
+开发版本 CLI **0.6.0** / SDK **0.9.9**，15 个内置一级命令、43 个模块、370 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
 
 <a id="global-options"></a>
 
@@ -8255,15 +8255,17 @@ Usage: zentao file get [options] [target]
 获取附件信息（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
 
 Arguments:
-  target              单个附件标识或当前站点的附件 URL，--file-id 可单独指定标识
+  target                 单个附件标识或当前站点的附件 URL，--file-id 可单独指定标识
 
 Options:
-  --file-id <value>   附件 ID 或 Base64 编码 gid
-  --ids <ids>         批量目标 ID，逗号分隔并去重
-  --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
-  --html-to-markdown  显式将富文本字段转换为 Markdown
-  -h, --help          显示命令帮助
+  --file-id <value>      附件 ID 或 Base64 编码 gid
+  --object-type <value>  按 GID 查询时优先匹配的所属对象类型
+  --object-id <value>    按 GID 查询时优先匹配的所属对象 ID，仍需核对返回的文件归属
+  --ids <ids>            批量目标 ID，逗号分隔并去重
+  --batch-fail-fast      失败后跳过剩余目标
+  --fields <fields>      返回字段，逗号分隔
+  --html-to-markdown     显式将富文本字段转换为 Markdown
+  -h, --help             显示命令帮助
 ```
 
 最低版本：22.5 / biz13.5 / max8.5 / ipd5.5。
@@ -8275,6 +8277,8 @@ Options:
 | 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
 | --- | --- | --- | --- | --- | --- | --- |
 | --file-id | fileID | path | integer 或 string | 是 | — | 附件 ID 或 Base64 编码 gid<br>{} |
+| --object-type | objectType | query | string | 否 | — | 按 GID 查询时优先匹配的所属对象类型<br>{} |
+| --object-id | objectID | query | number | 否 | — | 按 GID 查询时优先匹配的所属对象 ID，仍需核对返回的文件归属<br>{} |
 
 <a id="action-file-read"></a>
 

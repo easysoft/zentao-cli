@@ -23,7 +23,7 @@ test('CLI sends literal gids from both input forms, including number-like Base64
     const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch(req) {
         const url = new URL(req.url);
         if (url.searchParams.has('mode')) return Response.json({ version: '22.5' });
-        paths.push(url.pathname);
+        paths.push(url.pathname + url.search);
         return Response.json({ file: { id: 7 } });
     } });
     try {
@@ -35,6 +35,9 @@ test('CLI sends literal gids from both input forms, including number-like Base64
             expect(JSON.parse(stdout).data).toEqual({ id: 7 });
             expect(paths.splice(0)).toEqual([`/api.php/v2/files/${encodeURIComponent(identifier)}`]);
         }
+        const scoped = await runFile(server.url, ['get', '1e03', '--object-type=doc', '--object-id=21']);
+        expect(scoped.code, scoped.stderr).toBe(0);
+        expect(paths).toEqual(['/api.php/v2/files/1e03?objectType=doc&objectID=21']);
     } finally { server.stop(true); }
 });
 
@@ -150,6 +153,8 @@ test('MCP exposes both file/get identifier types and preserves gids for SDK rout
     try {
         const help = await mcp.client.callTool({ name: 'zentao_action_help', arguments: { module: 'file', action: 'get' } });
         expect(toolData(help).parameters).toContainEqual(expect.objectContaining({ name: 'fileID', type: ['integer', 'string'] }));
+        expect(toolData(help).parameters).toContainEqual(expect.objectContaining({ name: 'objectID' }));
+        expect(toolData(help).parameters).toContainEqual(expect.objectContaining({ name: 'objectType' }));
         for (const fileID of [gid, 'aGk', '1e03', '+123', 7, '7']) {
             const result = await mcp.client.callTool({ name: 'zentao_file', arguments: { action: 'get', params: { fileID } } });
             expect(toolData(result)).toEqual({ id: 7 });
