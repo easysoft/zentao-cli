@@ -219,7 +219,7 @@ zentao link parse 'https://zentao.example.com/bug-view-329.html' --format=json
 
 ### API 覆盖与版本兼容
 
-CLI 使用 `zentao-api 0.9.9` 的注册表，提供 43 个模块、370 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
+CLI 使用 `zentao-api 0.9.10` 的注册表，提供 43 个模块、370 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
 
 | 场景 | CLI 示例 | 使用条件 |
 | --- | --- | --- |
@@ -402,7 +402,8 @@ zentao profile list
 zentao profile use 'admin@https://zentao.example.com'
 zentao auth status --verify --format=json
 zentao --profile 'admin@https://zentao.example.com' product list --page-size 20
-zentao bug create --product 12 --title '登录失败' --opened-build trunk
+zentao story create --product 12 --title '支持验证码登录' --plan 10
+zentao bug create --product 12 --title '登录失败' --opened-build trunk --data-deadline 2027-01-02
 cat query.json | zentao db query --data @- --format=json
 zentao knowledge search --keywords 登录 --keywords 超时 --lib-ids 12 --page 2
 zentao bug resolve --ids 123,124 --resolution fixed --format=json

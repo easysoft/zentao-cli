@@ -100,7 +100,7 @@ MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST
 
 ## 覆盖范围
 
-开发版本 CLI **0.6.0** / SDK **0.9.9**，15 个内置一级命令、43 个模块、370 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
+开发版本 CLI **0.6.0** / SDK **0.9.10**，15 个内置一级命令、43 个模块、370 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
 
 <a id="global-options"></a>
 
@@ -3083,6 +3083,7 @@ Options:
   --reviewer <value>      评审人员，如果无需评审则不传
   --project <value>       所属项目
   --execution <value>     所属执行
+  --plan <value>          所属计划
   --grade <value>         需求层级，可用的需求层级可以通过 story-getGrades 操作获取
   --uid <value>           预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
                           biz14.0 / max9.0 / ipd6.0 或更新版本。
@@ -3114,6 +3115,7 @@ Options:
 | --reviewer | reviewer | body | array | 否 | — | 评审人员，如果无需评审则不传<br>{"items":{"type":"string"}} |
 | --project | project | body | integer | 否 | — | 所属项目<br>{"format":"int32"} |
 | --execution | execution | body | integer | 否 | — | 所属执行<br>{"format":"int32"} |
+| --plan | plan | body | integer | 否 | — | 所属计划<br>{"format":"int32"} |
 | --grade | grade | body | integer | 否 | — | 需求层级，可用的需求层级可以通过 story-getGrades 操作获取<br>{} |
 | --uid | uid | body | string | 否 | — | 预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 / biz14.0 / max9.0 / ipd6.0 或更新版本。<br>{} |
 
@@ -4385,26 +4387,27 @@ Usage: zentao bug create [options]
 创建Bug（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
 
 Options:
-  --product-id <value>    所属产品（必填）
-  --title <value>         Bug标题（必填）
-  --opened-build <value>  影响版本,主干是trunk，其他版本使用版本ID（必填）
-  --project <value>       所属项目
-  --execution <value>     所属执行
-  --severity <value>      严重程度，默认是3
-  --pri <value>           优先级，默认是3
-  --type <value>          Bug类型(codeerror 代码错误 | config 配置相关 | install 安装部署 |
-                          security 安全相关 | performance 性能问题 | standard 标准规范 |
-                          automation 测试脚本 | designdefect 设计缺陷 | others 其他)
-  --steps <value>         重现步骤 (HTML)
-  --story <value>         相关需求
-  --assigned-to <value>   指派给
-  --uid <value>           预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
-                          biz14.0 / max9.0 / ipd6.0 或更新版本。
-  --product <id>          productID 或 scope/scopeID 别名
-  --data <json|@file|@->  JSON 对象、文件或显式标准输入
-  --markdown [fields]     将 Markdown 转为 HTML。可选 steps，多个字段用逗号分隔，省略时转换本次提供的全部
-                          HTML 字段
-  -h, --help              显示命令帮助
+  --product-id <value>     所属产品（必填）
+  --title <value>          Bug标题（必填）
+  --opened-build <value>   影响版本,主干是trunk，其他版本使用版本ID（必填）
+  --project <value>        所属项目
+  --execution <value>      所属执行
+  --severity <value>       严重程度，默认是3
+  --pri <value>            优先级，默认是3
+  --type <value>           Bug类型(codeerror 代码错误 | config 配置相关 | install 安装部署 |
+                           security 安全相关 | performance 性能问题 | standard 标准规范 |
+                           automation 测试脚本 | designdefect 设计缺陷 | others 其他)
+  --steps <value>          重现步骤 (HTML)
+  --story <value>          相关需求
+  --assigned-to <value>    指派给
+  --data-deadline <value>  截止日期
+  --uid <value>            预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 /
+                           biz14.0 / max9.0 / ipd6.0 或更新版本。
+  --product <id>           productID 或 scope/scopeID 别名
+  --data <json|@file|@->   JSON 对象、文件或显式标准输入
+  --markdown [fields]      将 Markdown 转为 HTML。可选 steps，多个字段用逗号分隔，省略时转换本次提供的全部
+                           HTML 字段
+  -h, --help               显示命令帮助
 ```
 
 最低版本：22.0 / biz13.0 / max8.0 / ipd5.0。
@@ -4424,6 +4427,7 @@ Options:
 | --steps | steps | body | string | 否 | — | 重现步骤 (HTML)<br>{} |
 | --story | story | body | integer | 否 | — | 相关需求<br>{"format":"int32"} |
 | --assigned-to | assignedTo | body | string | 否 | — | 指派给<br>{} |
+| --data-deadline | deadline | body | string | 否 | — | 截止日期<br>{} |
 | --uid | uid | body | string | 否 | — | 预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 / biz14.0 / max9.0 / ipd6.0 或更新版本。<br>{} |
 
 <a id="action-bug-get"></a>
