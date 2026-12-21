@@ -1,5 +1,31 @@
 # Changes
 
+## 0.6.1
+
+> **从 0.5.3 升级** 使用 `zentao file create` 预上传编辑器图片时，请加上 `--extra=editor`。从 0.6.0 起，默认上传普通附件。
+
+### ✨ 新特性 (Feat)
+
+- 创建需求可用 `story create --plan 10` 指定所属计划，创建 Bug 可用 `bug create --data-deadline 2027-01-02` 设置截止日期。通过 JSON 或 MCP 传参时，字段名为 `plan` 和 `deadline`。
+- 按 GID 查询附件时，`file get` 可用 `--object-type doc --object-id 21` 优先匹配指定文档。服务端可能回退到全局查询，使用前请核对附件归属。
+
+### 🐛 修复 (Fix)
+
+- 修复禅道 22.3 等版本创建需求时已传入产品 ID 仍提示缺少 `productID` 的问题。
+- 下载图片时，若服务端返回登录页或 JSON 错误信息，CLI 会报告失败并保留已有文件。
+
+### 🚀 优化与重构 (Refactor)
+
+- 升级至 `zentao-api 0.9.10`，CLI 和 MCP 复用 SDK 解析附件链接，读取协同文档图片时核对文档 ID 和 GID。
+
+### ✅ 测试 (Test)
+
+- 新增图片下载异常、附件归属校验和离线指南示例的回归测试。
+
+### 📝 文档 (Docs)
+
+- 更新命令参考和文件读写指南，补充创建需求和 Bug 的示例。
+
 ## 0.6.0
 
 > **升级提示** `zentao file create` 默认上传普通附件。原来用它预上传编辑器图片的脚本需要显式加上 `--extra=editor`，即使指定了 `--uid` 也一样。
