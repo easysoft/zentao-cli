@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 let dir: string;
@@ -23,7 +23,7 @@ beforeEach(() => {
 afterEach(() => { server.stop(true); rmSync(dir, { recursive: true, force: true }); });
 async function run(args: string[], stdin = '', env: Record<string, string> = {}) {
     const child = Bun.spawn([process.execPath, '--no-env-file', 'src/index.ts', '--config', join(dir, 'config.json'), ...args], {
-        env: { ...process.env, ZENTAO_URL: '', ZENTAO_ACCOUNT: '', ZENTAO_TOKEN: '', ZENTAO_PASSWORD: '', ...env },
+        env: { ...process.env, XDG_CACHE_HOME: dir, ZENTAO_URL: '', ZENTAO_ACCOUNT: '', ZENTAO_TOKEN: '', ZENTAO_PASSWORD: '', ...env },
         stdin: 'pipe', stdout: 'pipe', stderr: 'pipe',
     });
     child.stdin.write(stdin);
@@ -64,19 +64,102 @@ test('CLI help and shell completion use the selected site and omit empty modules
     expect((await run(['--profile=old', 'story', '--help'], '', env)).stdout).not.toContain('get-grades');
     expect(calls).toEqual([{ path: '/', query: { mode: 'getconfig' } }]);
 });
-test('CLI refreshes old profile versions and can still use the saved version offline', async () => {
+test('help and completion share a refreshed version without rewriting the profile', async () => {
     const url = server.url.origin;
-    writeFileSync(join(dir, 'config.json'), JSON.stringify({ currentProfile: `test@${url}`, profiles: [{
+    const config = join(dir, 'config.json');
+    const original = JSON.stringify({ currentProfile: `test@${url}`, profiles: [{
         server: url, account: 'test', token: 'test-token', loginTime: '2000-01-01T00:00:00Z', serverConfig: { version: '22.0' },
-    }] }));
+    }] });
+    writeFileSync(config, original);
     const connected = await run(['story', '--help']);
     expect(connected.stdout).toContain('get-grades');
+    expect((await run(['completion', 'candidates', '--', 'story', 'get-g'])).stdout.trim()).toBe('get-grades');
     expect(calls).toEqual([{ path: '/', query: { mode: 'getconfig' } }]);
+    expect(readFileSync(config, 'utf8')).toBe(original);
     server.stop(true);
     const offline = await run(['story', '--help']);
     expect(offline.exitCode, offline.stderr).toBe(0);
-    expect(offline.stdout).toContain('创建');
-    expect(offline.stdout).not.toContain('get-grades');
+    expect(offline.stdout).toContain('get-grades');
+});
+test('offline discovery uses a stale profile or the full tree when no version is known', async () => {
+    const url = server.url.origin;
+    writeFileSync(join(dir, 'config.json'), JSON.stringify({ currentProfile: `test@${url}`, profiles: [{
+        server: url, account: 'test', token: 'test-token', serverConfig: { version: '22.0' },
+    }] }));
+    server.stop(true);
+    const saved = await run(['story', '--help']);
+    expect(saved.exitCode, saved.stderr).toBe(0);
+    expect(saved.stdout).toContain('创建');
+    expect(saved.stdout).not.toContain('get-grades');
+    const env = { ZENTAO_URL: url + '/other' };
+    const help = await run(['help', 'file', 'read', '--format=json'], '', env);
+    expect(help.exitCode, help.stderr).toBe(0);
+    expect(JSON.parse(help.stdout).data.command).toBe('file read');
+    expect(help.stderr).toBe('');
+    const tab = await run(['completion', 'candidates', '--', 'file', 're'], '', env);
+    expect(tab).toEqual({ exitCode: 0, stdout: 'read\n', stderr: '' });
+});
+test('URL-only discovery caches by installation and never bypasses business version checks', async () => {
+    const env = { ZENTAO_URL: server.url.origin };
+    const tab = await run(['completion', 'candidates', '--', 'file', 're'], '', env);
+    expect(tab).toEqual({ exitCode: 0, stdout: '', stderr: '' });
+    const same = await run(['help', 'file', '--format=json'], '', { ZENTAO_URL: env.ZENTAO_URL + '/' });
+    expect(JSON.parse(same.stdout).data.commands.map((cmd: { name: string }) => cmd.name)).not.toContain('read');
+    expect(calls).toHaveLength(1);
+    await run(['--help'], '', { ZENTAO_URL: env.ZENTAO_URL + '/other' });
+    expect(calls.map(call => call.path)).toEqual(['/', '/other/']);
+    const business = await run(['file', 'read', '1', '--format=json'], '', { ...env, ZENTAO_ACCOUNT: 'test', ZENTAO_TOKEN: 'test-token' });
+    expect(JSON.parse(business.stderr).error.code).toBe('2010');
+    expect(calls.map(call => call.path)).toEqual(['/', '/other/', '/']);
+});
+test('a timed-out refresh preserves the last version and respects command cancellation', async () => {
+    const env = { ZENTAO_URL: server.url.origin, ZENTAO_ACCOUNT: 'tester', ZENTAO_TOKEN: 'private-token' };
+    const args = ['completion', 'candidates', '--', 'story', 'get-g'];
+    expect((await run(args, '', env)).stdout.trim()).toBe('get-grades');
+    const cacheDir = join(dir, 'zentao', 'versions');
+    const cache = join(cacheDir, readdirSync(cacheDir)[0]);
+    expect(JSON.parse(readFileSync(cache, 'utf8'))).toEqual({ version: '22.7', fetchedAt: expect.any(Number) });
+    const stale = JSON.stringify({ version: '22.0', fetchedAt: Date.now() - 25 * 60 * 60 * 1000 });
+    writeFileSync(cache, stale);
+    server.reload({ async fetch() {
+        await Bun.sleep(200);
+        return Response.json({ version: '22.7' });
+    } });
+    expect(await run(['--timeout=40', ...args], '', env)).toEqual({ exitCode: 0, stdout: '', stderr: '' });
+    expect(readFileSync(cache, 'utf8')).toBe(stale);
+    const cancelled = await run(['--deadline=40', 'help', 'story', '--format=json'], '', env);
+    expect(cancelled.exitCode).toBe(1);
+    expect(JSON.parse(cancelled.stderr).error.code).toBe('5001');
+    expect((await run(['--timeout=1000', ...args], '', env)).stdout.trim()).toBe('get-grades');
+});
+test('consecutive completions avoid repeated timeouts and explicit help can retry immediately', async () => {
+    const env = { ZENTAO_URL: server.url.origin };
+    const args = ['completion', 'candidates', '--', 'file', 're'];
+    let requests = 0;
+    server.reload({ async fetch() {
+        if (++requests === 1) await Bun.sleep(900);
+        return Response.json({ version: '22.7' });
+    } });
+    for (let i = 0; i < 3; i++) {
+        expect(await run(args, '', env)).toEqual({ exitCode: 0, stdout: 'read\n', stderr: '' });
+    }
+    expect(requests).toBe(1);
+    const online = await run(['file', '--help'], '', env);
+    expect(online.exitCode, online.stderr).toBe(0);
+    expect(await run(args, '', env)).toEqual({ exitCode: 0, stdout: '', stderr: '' });
+    expect(requests).toBe(2);
+});
+test('unwritable or malformed version caches do not break discovery', async () => {
+    const env = { ZENTAO_URL: server.url.origin };
+    const args = ['help', 'file', '--format=json'];
+    const noCache = await run(args, '', { ...env, XDG_CACHE_HOME: join(dir, 'config.json') });
+    expect(noCache.exitCode, noCache.stderr).toBe(0);
+    expect((await run(args, '', env)).stdout).toBe(noCache.stdout);
+    const cacheDir = join(dir, 'zentao', 'versions');
+    const cache = join(cacheDir, readdirSync(cacheDir)[0]);
+    writeFileSync(cache, JSON.stringify({ version: 'invalid', fetchedAt: Date.now() }));
+    expect((await run(args, '', env)).stdout).toBe(noCache.stdout);
+    expect(calls).toHaveLength(3);
 });
 test('typed flags preserve string values and accept space/equal syntax', async () => {
     const result = await run(['product', 'create', '--name', '007', '--desc=true', '--format=json']);
