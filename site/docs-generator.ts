@@ -7,13 +7,14 @@ import sanitizeHtml from "sanitize-html";
 import type { Plugin } from "vite";
 import {
   commandCoverage,
+  commandSummary,
   linkRepositoryReport,
   readCommandReference,
   renderCommandExplorer,
 } from "./command-explorer.js";
 import { loadBrand } from "../scripts/brand-config.js";
 import { agentGuides } from "./src/agent-guides.js";
-import type { SearchEntry } from "./src/search.js";
+import type { SearchEntry, SearchKind } from "./src/search.js";
 
 const siteRoot = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = process.env.CLI_DOCUMENT_ROOT || resolve(siteRoot, "..");
@@ -105,6 +106,19 @@ const preferredDocuments: DocumentationSource[] = [
   },
   { sourcePath: "CHANGES.md", fileName: "changelog.html", title: "更新日志" },
 ];
+
+/** Notes for contributors, kept below everything a user is likely to need. */
+const projectDocuments = new Set([
+  "development.html",
+  "implementation.html",
+  "roadmap.html",
+  "changelog.html",
+]);
+function searchKind(fileName: string): SearchKind {
+  if (fileName === "command-reference.html") return "command";
+  if (fileName === "errors.html") return "error";
+  return projectDocuments.has(fileName) ? "project" : "guide";
+}
 
 const rawHtmlTags = new Set(["a", "br", "details", "summary"]);
 
@@ -326,6 +340,22 @@ export function renderMarkdownDocumentation(
       );
     }
   });
+  // Give each CLI error code a stable address, for search results and CLI output.
+  const errorRows = new Map<Token, { code: string; cause: string }>();
+  if (document.sourcePath === "docs/errors.md")
+    for (const [index, token] of tokens.entries()) {
+      const cell = tokens[index + 2];
+      if (token.type !== "tr_open" || !/^\d{4}$/.test(cell?.content ?? ""))
+        continue;
+      const code = cell!.content;
+      token.attrSet("id", `e${code}`);
+      token.attrSet("class", "doc-error");
+      errorRows.set(token, {
+        code: `E${code}`,
+        cause: inlineText(tokens[index + 5]?.children ?? null),
+      });
+      cell!.children = md.parseInline(`[${code}](#e${code})`, {})[0].children;
+    }
   let introAnchor = "";
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index];
@@ -397,11 +427,15 @@ export function renderMarkdownDocumentation(
     disallowedTagsMode: "escape",
   });
   const search: SearchEntry[] = [];
-  let currentHeading = "概览";
+  const kind = searchKind(document.fileName);
+  // One result per release, instead of one for each of its change types.
+  const deepest = document.fileName === "changelog.html" ? 2 : 6;
+  let currentHeading = document.title;
   let currentAnchor = introAnchor;
   let textParts: string[] = [];
   const addSearchEntry = () => {
     search.push({
+      kind,
       title: document.title,
       heading: currentHeading,
       url: `./${document.fileName}${currentAnchor ? `#${currentAnchor}` : ""}`,
@@ -412,13 +446,28 @@ export function renderMarkdownDocumentation(
     });
     textParts = [];
   };
+  let errorRow = false;
   for (const token of tokens) {
     const heading = headingMetadata.get(token);
+    const error = errorRows.get(token);
+    if (error) {
+      search.push({
+        kind,
+        title: document.title,
+        heading: error.code,
+        url: `./${document.fileName}#${error.code.toLowerCase()}`,
+        summary: error.cause,
+        text: "",
+      });
+      errorRow = true;
+    }
+    if (token.type === "tr_close") errorRow = false;
+    if (errorRow) continue;
     if (
       token.type === "heading_open" &&
       heading &&
       heading.level >= 2 &&
-      heading.level <= 6
+      heading.level <= deepest
     ) {
       addSearchEntry();
       currentHeading = heading.title;
@@ -468,22 +517,45 @@ export function buildSearchIndex(
   pages: DocumentationPage[],
   reference: string,
 ): SearchEntry[] {
-  const commandIds = new Map(
-    readCommandReference(reference).entries.map(({ title, id }) => [title, id]),
+  const commands = new Map(
+    readCommandReference(reference).entries.map((entry) => [
+      entry.title,
+      entry,
+    ]),
   );
   const guideHeadings = new Set(
     pages
       .find((page) => page.fileName === "command-guide.html")
       ?.search.map((entry) => entry.heading),
   );
-  const guides = agentGuides.map((guide) => ({
+  const guides: SearchEntry[] = agentGuides.map((guide) => ({
+    kind: "guide",
     title: "接入指南",
     heading: guide.name,
     url: `../index.html?agent=${guide.id}#agents`,
-    text: guide.connector
+    summary: guide.connector
       ? guide.summary
       : `${guide.summary} ${guide.skill ? "安装 Skill 或" : ""}接入本地 MCP。`,
+    text: "",
   }));
+  guides.push(
+    {
+      kind: "guide",
+      title: "快速开始",
+      heading: "安装 CLI",
+      url: "../index.html#start",
+      summary: "用 npm、Bun 或离线版安装，登录后运行第一条查询。",
+      text: "",
+    },
+    {
+      kind: "guide",
+      title: "快速开始",
+      heading: "部署 MCP",
+      url: "../index.html#deploy",
+      summary: "管理员安装并启动服务，再把接入页发给团队。",
+      text: "",
+    },
+  );
   const documents = pages.flatMap((page) => {
     // The standalone handout duplicates the administrator guide.
     if (page.fileName === standaloneDeployment) return [];
@@ -491,12 +563,16 @@ export function buildSearchIndex(
     return page.search
       .filter(({ heading }) => !guideHeadings.has(heading))
       .map((entry) => {
-        const id = commandIds.get(entry.heading);
-        return id
+        const command = commands.get(entry.heading);
+        return command
           ? {
               ...entry,
               title: "命令查询",
-              url: `./command-explorer.html#${id}`,
+              url: `./command-explorer.html#${command.id}`,
+              summary:
+                command.type === "overview"
+                  ? `浏览${command.title.split(" · ")[0]}模块的全部操作`
+                  : commandSummary(command),
             }
           : entry;
       });
@@ -628,7 +704,7 @@ export function documentationPlugin(): Plugin {
             input: {
               main: resolve(siteRoot, "index.html"),
               documentation: templatePath,
-              theme: resolve(siteRoot, "src/theme.ts"),
+              explorer: resolve(siteRoot, "src/explorer.ts"),
             },
           },
         },
@@ -703,8 +779,12 @@ export function documentationPlugin(): Plugin {
             response.end(
               renderCommandExplorer(
                 readFileSync(explorerPath, "utf8"),
+                readFileSync(templatePath, "utf8").replaceAll(
+                  "%BASE_URL%",
+                  server.config.base,
+                ),
                 `<link rel="stylesheet" href="${server.config.base}src/styles.css">
-                 <script type="module" src="${server.config.base}src/theme.ts"></script>`,
+                 <script type="module" src="${server.config.base}src/explorer.ts"></script>`,
                 selectedBrand?.repository,
               ),
             );
@@ -794,19 +874,20 @@ export function documentationPlugin(): Plugin {
         if (!stylesheetLinks?.length) {
           throw new Error("Vite did not emit the shared site stylesheet.");
         }
-        const theme = Object.values(bundle).find(
+        const explorer = Object.values(bundle).find(
           (item) =>
-            item.type === "chunk" && item.isEntry && item.name === "theme",
+            item.type === "chunk" && item.isEntry && item.name === "explorer",
         );
-        if (!theme) throw new Error("Vite did not emit the theme entry.");
+        if (!explorer) throw new Error("Vite did not emit the explorer entry.");
         this.emitFile({
           type: "asset",
           fileName: "docs/command-explorer.html",
           source: renderCommandExplorer(
             readFileSync(explorerPath, "utf8"),
+            template,
             templateForDocsDirectory(
               `${stylesheetLinks.join("\n")}
-               <script type="module" src="${configuredBase}${theme.fileName}"></script>`,
+               <script type="module" src="${configuredBase}${explorer.fileName}"></script>`,
               configuredBase,
             ),
             selectedBrand?.repository,

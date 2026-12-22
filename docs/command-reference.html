@@ -27,12 +27,13 @@
     body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
     button, input, select { font: inherit; color: inherit; }
     button, select { cursor: pointer; }
-    button, input, select { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
-    button { padding: 6px 12px; white-space: nowrap; }
-    button:hover { background: var(--muted-surface); }
-    button:active { background: var(--accent-bg); }
+    /* Only the reader's own controls. The website adds its shared header around them. */
+    :where(.topbar, .layout) :is(button, input, select) { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+    :where(.topbar, .layout) button { padding: 6px 12px; white-space: nowrap; }
+    :where(.topbar, .layout) button:hover { background: var(--muted-surface); }
+    :where(.topbar, .layout) button:active { background: var(--accent-bg); }
     :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-    a { color: var(--accent); text-underline-offset: 3px; }
+    :where(.layout) a { color: var(--accent); text-underline-offset: 3px; }
     code, pre, .mono { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
     code { font-size: .92em; }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

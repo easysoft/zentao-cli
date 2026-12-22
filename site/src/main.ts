@@ -1,4 +1,5 @@
 import { copyCommand } from "./ui.js";
+import "./palette.js";
 import { setupLake } from "./lake.js";
 import { setupSkyVisitors } from "./sky-visitors.js";
 import { setupTaskDemo, type Topic } from "./task-demo.js";

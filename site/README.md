@@ -58,13 +58,15 @@ bun run preview
 主导航中“文档”打开 `docs/index.html`，“命令查询”打开 `docs/command-explorer.html`。英文概览为 `docs/overview.en.html`，更新日志为 `docs/changelog.html`。其他 Markdown 文档保持源文件名并改用 `.html` 后缀。
 
 - `docs-generator.ts` 直接读取根目录 `README.md`、`README.en.md`、`CHANGES.md` 和 `docs/` 内全部 Markdown，在开发与生产构建时生成页面。正文只在原 Markdown 中维护，新增 `docs/*.md` 会自动加入目录。
-- `docs-template.html` 定义阅读布局，`src/docs.css` 与 `src/docs.ts` 提供文档目录、页内目录、搜索和代码复制。首页、文档和命令查询共用 `src/theme.ts` 的主题按钮。图标、移动导航和复制反馈在 `src/ui.ts`，首页交互由 `src/main.ts` 处理。
+- `docs-template.html` 定义阅读布局和三类页面共用的页头，`src/docs.css` 与 `src/docs.ts` 提供文档目录、页内目录和代码复制。首页、文档和命令查询共用 `src/theme.ts` 的主题按钮和 `src/palette.ts` 的搜索面板。图标、移动导航和复制反馈在 `src/ui.ts`，首页交互由 `src/main.ts` 处理。
 - 文档相对链接及本仓库 GitHub 文档链接映射为站内页面，保留原有章节锚点、表格、折叠内容和代码原文。GitHub 仓库、Issue、Release 与外部项目文档仍保留外链。
-- 文档首次搜索时才加载 `docs/search-index.json`。搜索按章节建立索引，`src/search.ts` 负责匹配和排序。搜索客户端名称会显示接入指南，加入 MCP 关键词可直达对应配置。命令标题匹配时直接打开交互式命令查询。
-- `command-explorer.ts` 从 `docs/command-reference.html` 适配站内命令查询。保留原有的模块、操作类型、参数和必填筛选。中文用途、字段约束和完整命令帮助取自同一份数据。原始 Markdown 生成的 `docs/command-reference.html` 仍可直接打开、打印和分享。
+- 搜索入口在页头，`⌘K`（Windows 和 Linux 为 `Ctrl K`）在任意页面打开，首页和文档还可以按 `/`。命令查询的 `/` 留给左侧列表的筛选框。首次打开时才加载 `docs/search-index.json`。
+- 索引按章节建立，分为命令、指南、错误码、开发与版本四组。命令标题直接打开命令查询，每个错误码单独成条，更新日志每个版本一条。`src/search.ts` 负责分词、同义词和排序，日常说法（新建、提、改）与命令名称互相匹配，新增说法时补充其中的 `concepts`。没有完全匹配的内容时列出包含部分关键词的结果。搜索客户端名称会显示接入指南，加入 MCP 关键词可直达对应配置。
+- `docs/errors.md` 表格中的错误码在生成时获得固定锚点，例如 `docs/errors.html#e1006`。
+- `command-explorer.ts` 从 `docs/command-reference.html` 适配站内命令查询。页头换成站内共用的页头，保留原有的模块、操作类型、参数和必填筛选。中文用途、字段约束和完整命令帮助取自同一份数据。原始 Markdown 生成的 `docs/command-reference.html` 仍可直接打开、打印和分享。
 - Markdown 解析与 HTML 清理仅在开发服务器和构建时运行，不进入浏览器脚本。输出的所有文档页可在普通静态服务器直接打开、刷新和分享，无需 SPA 回退配置。
 
-从仓库根目录运行 `bun test tests/site.test.ts tests/skill-contract.test.ts` 检查选项和面板、复制目标、命令示例、参数帮助和搜索排序。用 `bun run build:site` 构建网站，`bun run scripts/verify-site-build.ts` 检查自定义品牌构建。页面验收步骤见 [DESIGN.md](./DESIGN.md#验收)。
+从仓库根目录运行 `bun test tests/site.test.ts tests/skill-contract.test.ts` 检查选项和面板、复制目标、命令示例、参数帮助，以及搜索的排序、分组和结果链接。用 `bun run build:site` 构建网站，`bun run scripts/verify-site-build.ts` 检查自定义品牌构建。页面验收步骤见 [DESIGN.md](./DESIGN.md#验收)。
 
 ## 部署
 

@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs';
 import workbuddy from '../connectors/workbuddy/connector-meta.json';
 import workbuddyForm from '../connectors/workbuddy/token-schema.json';
 import { readCommandReference, renderCommandExplorer } from '../site/command-explorer.js';
+import { buildSearchIndex, loadDocumentation, renderDocumentationPage } from '../site/docs-generator.js';
 import { renderAgentGuides } from '../site/guide-renderer.js';
 import { agentGuides } from '../site/src/agent-guides.js';
 import { BoatMotion, rippleOrigin, TurbineMotion } from '../site/src/lake.js';
 import { columnProgress, lakeDensity, LakeEffects, lakeHeight, lakeWidth } from '../site/src/lake-effects.js';
 import { paletteDelay, twilightDuration } from '../site/src/shore.js';
-import { createDocumentSearch, searchExcerpt } from '../site/src/search.js';
+import { createDocumentSearch, groupMatches, searchExcerpt, type SearchEntry } from '../site/src/search.js';
 import { pickVisitor, startVisits } from '../site/src/sky-visitors.js';
 import { Conversation, startFirstSendCountdown, town } from '../site/src/task-demo.js';
 import { ALL_MAINSTREAM_TARGETS, archiveName, CHECKSUMS } from '../scripts/standalone-assets.js';
@@ -16,6 +17,10 @@ import { brandDocument } from '../scripts/brand-config.js';
 
 const home = renderAgentGuides(readFileSync('site/index.html', 'utf8'));
 const reference = readFileSync('docs/command-reference.html', 'utf8');
+const docsTemplate = readFileSync('site/docs-template.html', 'utf8');
+const explorerPage = renderCommandExplorer(reference, docsTemplate, '');
+const documents = loadDocumentation();
+const searchSite = createDocumentSearch(buildSearchIndex(documents, reference));
 
 test('both shores, construction layers and moving sprites match the lake pixel grid', async () => {
     const check = async (name: string, width: number, height: number) => {
@@ -723,10 +728,10 @@ test('the server guide starts MCP without running personal CLI setup', () => {
     }
 });
 
-test('site headers share one theme button and link to both setup guides', () => {
-    const docs = readFileSync('site/docs-template.html', 'utf8');
-    const explorer = renderCommandExplorer(reference, '');
-    for (const page of [home, docs]) {
+test('site headers share the search, one theme button and links to both setup guides', () => {
+    const docs = docsTemplate;
+    const explorer = explorerPage;
+    for (const page of [home, docs, explorer]) {
         const nav = page.match(/<nav id="navigation"[^>]*>([\s\S]*?)<\/nav>/)![1];
         expect([...nav.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map(match => match[1]))
             .toEqual(['接入指南', '部署 MCP', '文档', '命令查询']);
@@ -734,8 +739,16 @@ test('site headers share one theme button and link to both setup guides', () => 
     }
     for (const page of [home, docs, explorer]) {
         expect(page.match(/<button\b[^>]*\btheme-toggle\b/g)).toHaveLength(1);
+        expect(page.match(/<button\b[^>]*\bsearch-trigger\b/g)).toHaveLength(1);
+        expect(page.match(/\bid="copy-status"/g)).toHaveLength(1);
         expect(page).toContain('zentao-site-theme');
     }
+    expect(docs).toContain('<a href="./index.html" aria-current="page">文档</a>');
+    expect(explorer).toContain('<a href="./command-explorer.html" aria-current="page">命令查询</a>');
+    expect(explorer.match(/<nav id="navigation"[\s\S]*?<\/nav>/)![0].match(/aria-current/g)).toHaveLength(1);
+    // The command filter stays inside the reader, next to the list it narrows.
+    expect(explorer.match(/id="search"/g)).toHaveLength(1);
+    expect(explorer.indexOf('id="search"')).toBeGreaterThan(explorer.indexOf('class="results-tools"'));
     expect(explorer).not.toContain('id="theme"');
     expect(explorer).not.toContain("$('theme')");
     expect(explorer).not.toContain('zentao-reference-theme');
@@ -840,7 +853,7 @@ test('WorkBuddy documents the native sign-in form separately from the local CLI 
 
 test('all homepage command links target existing entries and parameter tables precede unabridged CLI help', () => {
     const original = readCommandReference(reference);
-    const explorer = readCommandReference(renderCommandExplorer(reference, ''));
+    const explorer = readCommandReference(explorerPage);
     const entries = new Map(explorer.entries.map(entry => [entry.id, entry]));
     expect(entries.size).toBe(original.entries.length);
     for (const match of home.matchAll(/command-explorer\.html#([\w-]+)/g)) {
@@ -865,22 +878,72 @@ test('documentation search prioritizes client names and exact commands over inci
         { heading: 'zentao bug list', title: '命令查询', text: '获取 Bug 列表', url: './command-explorer.html#action-bug-list' },
         { heading: 'Codex', title: '接入指南', text: '安装 Skill 或接入本地 MCP。', url: '../index.html?agent=codex#agents' },
     ]);
-    expect(find(' Codex   MCP ')[0].entry.heading).toBe('Codex');
-    expect(find('bug LIST')[0].entry.heading).toBe('zentao bug list');
+    expect(find(' Codex   MCP ')[0]!.entry.heading).toBe('Codex');
+    expect(find('bug LIST')[0]!.entry.heading).toBe('zentao bug list');
     expect(find('获取 列表')).toHaveLength(1);
     expect(find(' ')).toEqual([]);
-    expect(find('unknown token')).toEqual([]);
+    expect(find('unknown phrase')).toEqual([]);
+});
+
+test('everyday wording finds the command, guide or error code people are after', () => {
+    const expected = {
+        登录: 'zentao login', 新建bug: 'zentao bug create', '提 bug': 'zentao bug create', 创建Bug: 'zentao bug create',
+        怎么修改任务: 'zentao task update', 关闭需求: 'zentao story close', 上传附件: 'zentao file create',
+        'bug list': 'zentao bug list', 我的任务: 'zentao my tasks',
+        部署mcp: '部署 MCP', codex: 'Codex', 安装cli: '安装 CLI', 1006: 'E1006', e5001: 'E5001',
+    };
+    for (const [query, heading] of Object.entries(expected))
+        expect(searchSite(query)[0]?.entry.heading, query).toBe(heading as string);
+    expect(searchSite('超时').map(({ entry }) => entry.heading).slice(0, 2)).toContain('E5001');
+});
+
+test('search groups contributor notes last unless they are what was asked for, one result per release', () => {
+    const groups = (query: string) => groupMatches(searchSite(query)).map(({ kind }) => kind);
+    expect(groups('登录')[0]).toBe('command');
+    expect(groups('登录').at(-1)).toBe('project');
+    expect(groups('1006')[0]).toBe('error');
+    expect(groups('更新日志')[0]).toBe('project');
+    const releases = documents.find(page => page.fileName === 'changelog.html')!;
+    expect(releases.search).toHaveLength(1 + releases.headings.filter(heading => heading.level === 2).length);
+    expect(releases.search.every(entry => entry.kind === 'project')).toBe(true);
+});
+
+test('a query with no complete match offers partial ones and says so', () => {
+    const results = searchSite('bug 蓝色火星');
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.every(({ partial }) => partial)).toBe(true);
+    expect(searchSite('bug list').some(({ partial }) => partial)).toBe(false);
+    expect(searchSite('xyzzy')).toEqual([]);
+});
+
+test('every search result points at an existing page and anchor', () => {
+    const template = docsTemplate;
+    const pages = new Map(documents.map(page => [page.fileName, renderDocumentationPage(template, page, documents)]));
+    pages.set('command-explorer.html', '');
+    const commands = new Set(readCommandReference(reference).entries.map(({ id }) => id));
+    for (const { url } of buildSearchIndex(documents, reference)) {
+        const [path, anchor] = url.split('#') as [string, string | undefined];
+        if (path.startsWith('../index.html')) {
+            expect(home, url).toContain(`id="${anchor}"`);
+            continue;
+        }
+        const page = pages.get(path.slice(2));
+        expect(page, url).toBeDefined();
+        if (path === './command-explorer.html') expect(commands.has(anchor!), url).toBe(true);
+        else if (anchor) expect(page!.includes(`id="${anchor}"`), url).toBe(true);
+    }
 });
 
 test('search excerpts show the command purpose or the matching parameter without repeating the heading', () => {
-    const entry = {
-        heading: 'zentao product get', title: '命令查询', url: './command-explorer.html#action-product-get',
+    const entry: SearchEntry = {
+        kind: 'command', heading: 'zentao product get', title: '命令查询', url: './command-explorer.html#action-product-get',
+        summary: '获取产品详情',
         text: 'zentao product get Usage: zentao product get [options] [target] 获取产品详情（最低版本：22.0） Arguments: target 产品编号 Options: --product-id <value> 产品编号',
     };
     expect(searchExcerpt(entry, ['product', 'get'])).toBe('获取产品详情');
     expect(searchExcerpt(entry, ['product', '--product-id'])).toBe('--product-id <value> 产品编号');
     const list = { ...entry, text: 'Options: --filters <value> 搜索条件 --filter <expr> 本地过滤 --search <keywords> 本地搜索' };
     expect(searchExcerpt(list, ['--filter'])).toBe('--filter <expr> 本地过滤');
-    expect(searchExcerpt({ ...entry, text: 'zentao product get 获取产品详情' }, ['get'])).toBe('获取产品详情');
-    expect(searchExcerpt({ ...entry, text: '获取产品详情' }, ['get'])).toBe('获取产品详情');
+    const guide: SearchEntry = { heading: '超时', title: '错误排查', url: './errors.html#超时', text: '超时 请检查网络连接' };
+    expect(searchExcerpt(guide, ['超时'])).toBe('请检查网络连接');
 });

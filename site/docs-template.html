@@ -60,6 +60,18 @@
           <a href="./command-explorer.html">命令查询</a>
         </nav>
         <div class="header-actions">
+          <button
+            class="search-trigger"
+            type="button"
+            data-docs="./"
+            aria-label="搜索文档和命令"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Meta+K Control+K"
+            hidden
+          >
+            <span data-icon="search"></span><span>搜索</span
+            ><kbd aria-hidden="true"></kbd>
+          </button>
           <a
             class="github-link"
             href="https://github.com/easysoft/zentao-cli"
@@ -88,34 +100,6 @@
     </header>
     <div class="docs-shell">
       <aside class="docs-sidebar">
-        <div class="docs-search">
-          <div class="docs-search-field">
-            <span data-icon="search"></span>
-            <input
-              id="docs-search"
-              type="search"
-              placeholder="搜索文档和命令"
-              aria-label="搜索文档和命令"
-              aria-keyshortcuts="/"
-              autocomplete="off"
-              spellcheck="false"
-              aria-controls="docs-search-results"
-            />
-            <kbd aria-hidden="true">/</kbd>
-            <button
-              type="button"
-              id="docs-search-close"
-              aria-label="清空搜索"
-              hidden
-            >
-              <span data-icon="x"></span>
-            </button>
-          </div>
-          <div class="docs-search-panel" id="docs-search-panel" hidden>
-            <p id="docs-search-status" role="status" aria-live="polite"></p>
-            <ul id="docs-search-results" aria-label="搜索结果"></ul>
-          </div>
-        </div>
         <details id="docs-navigation" class="docs-navigation" open>
           <summary>文档目录 <span data-icon="list"></span></summary>
           <nav aria-label="文档目录"><!-- docs-sidebar --></nav>

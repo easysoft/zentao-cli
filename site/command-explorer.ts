@@ -142,8 +142,22 @@ function renderConstraint(original: string, encoded: string) {
   }
 }
 
-// The generated reader repeats the command as its description. The first
-// paragraph of the CLI help carries the actual summary, in the same release.
+const commandHelp =
+  /^<pre><code class="language-text">Usage: [^\n]+\n\n([^\n]+)[\s\S]*?<\/code><\/pre>/;
+
+/** The generated reader repeats the command as its description. The first
+ * paragraph of the CLI help carries the actual summary, in the same release. */
+export function commandSummary({
+  title,
+  description,
+  type,
+  html,
+}: CommandEntry) {
+  if (description !== title) return description;
+  const help = type === "overview" ? undefined : html.match(commandHelp);
+  return help ? plainText(help[1]!).replace(/（最低版本：.*?）$/, "") : "";
+}
+
 function adaptEntry(entry: CommandEntry) {
   let html = rewriteDocumentationLinks(entry.html);
   if (html.includes("<th>参数</th><th>JSON 字段</th>")) {
@@ -151,23 +165,29 @@ function adaptEntry(entry: CommandEntry) {
       .replace("<table>", '<table class="action-parameters">')
       .replace(/<br>(\{[^<]*\})(?=<\/td>)/g, renderConstraint);
   }
-  const help = html.match(
-    /^<pre><code class="language-text">Usage: [^\n]+\n\n([^\n]+)[\s\S]*?<\/code><\/pre>/,
-  );
-  if (entry.description === entry.title) {
-    entry.description =
-      help && entry.type !== "overview"
-        ? plainText(help[1]).replace(/（最低版本：.*?）$/, "")
-        : "";
-  }
+  const help = html.match(commandHelp);
+  entry.description = commandSummary(entry);
   if (!help || !/<table\b/.test(html)) return html;
   // Put the filterable parameter table first, keeping full --help copyable.
   return `${html.slice(help[0].length)}<details class="full-help"><summary>完整命令帮助</summary>${help[0]}</details>`;
 }
 
+/** Every page carries the same header, with its own section marked. */
+function explorerHeader(template: string) {
+  const header = template.match(/<header class="header">[\s\S]*?<\/header>/)?.[0];
+  if (!header) throw new Error("Missing documentation header");
+  return header
+    .replace(' aria-current="page"', "")
+    .replace(
+      '<a href="./command-explorer.html"',
+      '<a href="./command-explorer.html" aria-current="page"',
+    );
+}
+
 /** Adapt the self-contained reference reader without replacing its search UI. */
 export function renderCommandExplorer(
   source: string,
+  template: string,
   headAssets: string,
   repository?: string | null,
 ): string {
@@ -180,15 +200,19 @@ export function renderCommandExplorer(
     return `${opening}${JSON.stringify(data).replace(/</g, "\\u003c")}${closing}`;
   });
 
-  html = rewriteDocumentationLinks(html).replace(
-    /(<input id="search"[^>]*placeholder=")[^"]*"/,
-    '$1搜索命令、参数或说明"',
-  );
-  // The site owns both the theme control and its event handlers.
-  html = html.replace(
-    /<div class="appearance">[\s\S]*?<\/div>/,
-    `<div class="appearance"><button class="icon-button theme-toggle" type="button" aria-label="切换深色模式" hidden></button></div>`,
-  );
+  // The shared header holds the site search. The reader's own field narrows the
+  // list below it, so it moves to that column.
+  const filter = html.match(/<div class="search-box">[\s\S]*?<\/div>/)?.[0];
+  if (!filter) throw new Error("Missing command filter");
+  html = rewriteDocumentationLinks(html)
+    .replace(/<header class="topbar">[\s\S]*?<\/header>/, () =>
+      explorerHeader(template),
+    )
+    .replace(
+      '<div class="filter-row">',
+      () =>
+        `${filter.replace(/(<input id="search"[^>]*placeholder=")[^"]*"/, '$1筛选命令、参数或说明"')}<div class="filter-row">`,
+    );
   html = html.replace(
     /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/gi,
     (match, opening, script, closing) => {
@@ -212,10 +236,6 @@ export function renderCommandExplorer(
     },
   );
 
-  html = html.replace(
-    /<div class="brand">[\s\S]*?<\/div>/,
-    `<a class="wordmark" href="../index.html" aria-label="ZenTao CLI 首页"><img class="brand-light" src="../brand/pixel-tao-terminal-blue.svg" alt="" width="36" height="36"><img class="brand-dark" src="../brand/pixel-tao-reverse.svg" alt="" width="36" height="36"><span>ZenTao CLI</span></a><nav class="site-links" aria-label="网站导航"><a href="./index.html">文档</a><a href="./command-reference.html"><span>完整</span>命令参考</a></nav>`,
-  );
   // Keep the reference reader's layout and behavior, with the site as token owner.
   html = html.replace(/<style>([\s\S]*?)<\/style>/, (_match, css: string) => {
     const layout = css.replace(
@@ -239,7 +259,7 @@ export function renderCommandExplorer(
   );
   html = html.replace(
     /<noscript>[\s\S]*?<\/noscript>/,
-    '<p class="reader-fallback">交互筛选需要 JavaScript。<a href="./command-reference.html">查看完整命令参考</a></p>',
+    '<p class="reader-fallback">交互筛选需要 JavaScript。<a href="./command-reference.html">查看完整命令参考</a></p><div id="copy-status" class="copy-status" role="status" aria-live="polite" aria-atomic="true"></div>',
   );
 
   return html;

@@ -17,7 +17,7 @@
 :root[data-theme] .reader-fallback,
 :root:not([data-theme])
   .explorer-page
-  :is(.layout, .search-box, .appearance, .skip-link) {
+  :is(.layout, .skip-link) {
   display: none;
 }
 .explorer-page :is(code, pre, .mono, .shortcut) {
@@ -26,26 +26,11 @@
 .explorer-page .skip-link {
   z-index: 40;
 }
-.explorer-page .topbar {
-  background: var(--page);
-  padding: 7px 24px;
+/* The reader fills the window, so its header spans the same width. */
+.explorer-page .header .container {
+  width: calc(100% - 2 * clamp(14px, 2vw, 24px));
 }
-.explorer-page .site-links {
-  display: flex;
-  gap: 18px;
-  font-weight: 600;
-}
-.explorer-page .site-links a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-  color: var(--ink);
-}
-.explorer-page .site-links a:hover {
-  color: var(--accent);
-  text-decoration: underline;
-}
-.explorer-page :is(button, input, select, .scope-button) {
+.explorer-page .layout :is(button, input, select, .scope-button) {
   border-radius: var(--radius-small);
 }
 .explorer-page :is(.code-block, .table-scroll, .parameter-empty, .copy-notice) {
@@ -56,6 +41,7 @@
 }
 .explorer-page .search-box {
   position: relative;
+  margin-bottom: 10px;
 }
 .explorer-page .search-box input {
   background: var(--surface);
@@ -72,13 +58,6 @@
 .explorer-page .search-box input:not(:placeholder-shown) + .shortcut,
 .explorer-page .search-box input:focus + .shortcut {
   display: none;
-}
-/* Undo the standalone reader's generic button chrome. */
-:where(.explorer-page) .theme-toggle {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  outline-offset: 4px;
 }
 .explorer-page .scope-button {
   min-height: 36px;
@@ -224,55 +203,7 @@
     padding: 24px 24px 72px;
   }
 }
-@media (min-width: 701px) {
-  .explorer-page .topbar {
-    grid-template-columns: clamp(156px, 15vw, 168px) minmax(200px, 1fr) auto auto;
-    min-height: var(--header-height);
-    column-gap: clamp(16px, 2vw, 24px);
-  }
-  .explorer-page .site-links {
-    grid-column: 3;
-    grid-row: 1;
-    gap: 24px;
-  }
-  .explorer-page .search-box {
-    max-width: 680px;
-  }
-  .explorer-page .appearance {
-    gap: 16px;
-  }
-  .explorer-page .appearance::before {
-    content: "";
-    height: 20px;
-    border-left: 1px solid var(--strong-border);
-  }
-}
 @media (max-width: 700px) {
-  .explorer-page .topbar {
-    grid-template-columns: 1fr auto auto;
-    padding: 8px var(--gutter) 14px;
-    gap: 8px;
-  }
-  .explorer-page .appearance {
-    grid-column: 3;
-    margin-right: -6px;
-  }
-  .explorer-page .site-links {
-    gap: clamp(10px, 3.2vw, 16px);
-    font-size: 13px;
-  }
-  .explorer-page .site-links span {
-    display: none;
-  }
-  .explorer-page .wordmark {
-    display: flex;
-    min-height: 40px;
-    gap: 6px;
-    font-size: clamp(15px, 4.4vw, 17px);
-  }
-  .explorer-page .wordmark img {
-    width: 30px;
-  }
   .explorer-page .search-box input {
     height: 44px;
   }
