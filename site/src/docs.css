@@ -96,10 +96,14 @@
 .docs-breadcrumb {
   display: flex;
   gap: 10px;
+  align-items: center;
   color: var(--subtle);
   font-size: var(--text-small);
   margin-bottom: 16px;
   line-height: 1.7;
+}
+.docs-copy-page {
+  margin-left: auto;
 }
 .docs-shortcuts {
   display: flex;
@@ -119,7 +123,7 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.docs-breadcrumb > span:last-child {
+.docs-breadcrumb > span:not([aria-hidden]) {
   color: var(--muted);
 }
 .doc-prose {
@@ -558,6 +562,15 @@
     padding: 12px 0;
   }
   .docs-breadcrumb {
+    display: none;
+  }
+  .docs-breadcrumb:has([data-copy-page]:not([hidden])) {
+    display: flex;
+    justify-content: flex-end;
+    margin: 12px 0 0;
+  }
+  .docs-breadcrumb:has([data-copy-page]:not([hidden])) a,
+  .docs-breadcrumb:has([data-copy-page]:not([hidden])) span {
     display: none;
   }
   .doc-prose p {

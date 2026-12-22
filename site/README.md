@@ -63,6 +63,7 @@ bun run preview
 - 搜索入口在页头，`⌘K`（Windows 和 Linux 为 `Ctrl K`）在任意页面打开，首页和文档还可以按 `/`。命令查询的 `/` 留给左侧列表的筛选框。首次打开时才加载 `docs/search-index.json`。
 - 索引按章节建立，分为命令、指南、错误码、开发与版本四组。命令标题直接打开命令查询，每个错误码单独成条，更新日志每个版本一条。`src/search.ts` 负责分词、同义词和排序，日常说法（新建、提、改）与命令名称互相匹配，新增说法时补充其中的 `concepts`。没有完全匹配的内容时列出包含部分关键词的结果。搜索客户端名称会显示接入指南，加入 MCP 关键词可直达对应配置。
 - `docs/errors.md` 表格中的错误码在生成时获得固定锚点，例如 `docs/errors.html#e1006`。
+- 构建同时输出 `llms.txt` 和各页对应的 Markdown。文档页可以复制本页 Markdown，首页除外。
 - `command-explorer.ts` 从 `docs/command-reference.html` 适配站内命令查询。页头换成站内共用的页头，打开后先列出常用命令。业务操作带上动作契约，`scripts/command-composer.js` 据此拼出命令行、MCP 调用和对 Agent 说的话。完整命令帮助仍可展开。原始 Markdown 生成的 `docs/command-reference.md` 保留参数表，供打印和离线查阅。
 - Markdown 解析与 HTML 清理仅在开发服务器和构建时运行，不进入浏览器脚本。输出的所有文档页可在普通静态服务器直接打开、刷新和分享，无需 SPA 回退配置。
 

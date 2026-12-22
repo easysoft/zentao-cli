@@ -555,6 +555,40 @@ function documentationHome(): DocumentationPage {
   };
 }
 
+export function documentationMarkdown(page: DocumentationPage) {
+  if (page.fileName === "index.html") return;
+  return {
+    fileName: page.fileName.replace(/\.html$/, ".md"),
+    source: readFileSync(resolve(repositoryRoot, page.sourcePath), "utf8"),
+  };
+}
+
+export function renderLlmsTxt(pages: DocumentationPage[]) {
+  const name = selectedBrand?.displayName ?? "ZenTao CLI";
+  const lines = [
+    `# ${name}`,
+    "",
+    "> 在 Agent 和终端里查询禅道的任务、需求、Bug 和命令。",
+    "",
+    "## 文档",
+    "",
+  ];
+  for (const page of pages) {
+    if (page.fileName === "index.html" || page.fileName === standaloneDeployment)
+      continue;
+    const markdown = page.fileName.replace(/\.html$/, ".md");
+    lines.push(`- [${page.title}](./docs/${markdown}): ${page.description || page.title}`);
+  }
+  lines.push(
+    "",
+    "## 命令",
+    "",
+    "- [命令查询](./docs/command-explorer.html): 按模块拼出命令行、MCP 调用或给 Agent 的说明。",
+    "",
+  );
+  return lines.join("\n");
+}
+
 export function loadDocumentation(): DocumentationPage[] {
   const sources = getDocumentationSources();
   return [
@@ -830,6 +864,28 @@ export function documentationPlugin(): Plugin {
           response.end();
           return;
         }
+        if (pathname === "/llms.txt") {
+          response.setHeader("Content-Type", "text/plain; charset=utf-8");
+          response.end(renderLlmsTxt(loadDocumentation()));
+          return;
+        }
+        const markdown = pathname.match(/^\/docs\/([^/]+\.md)$/)?.[1];
+        if (markdown) {
+          const page = loadDocumentation().find(
+            (item) => item.fileName === markdown.replace(/\.md$/, ".html"),
+          );
+          const file = page && documentationMarkdown(page);
+          if (!file) {
+            response.writeHead(404, {
+              "Content-Type": "text/plain; charset=utf-8",
+            });
+            response.end("文档不存在");
+            return;
+          }
+          response.setHeader("Content-Type", "text/markdown; charset=utf-8");
+          response.end(file.source);
+          return;
+        }
         if (!/^\/docs\/[^/]+\.(?:html|json)$/.test(pathname)) return next();
         try {
           if (pathname === "/docs/command-explorer.html") {
@@ -909,7 +965,19 @@ export function documentationPlugin(): Plugin {
             fileName: `docs/${page.fileName}`,
             source: renderDocumentationPage(template, page, pages),
           });
+          const markdown = documentationMarkdown(page);
+          if (markdown)
+            this.emitFile({
+              type: "asset",
+              fileName: `docs/${markdown.fileName}`,
+              source: markdown.source,
+            });
         }
+        this.emitFile({
+          type: "asset",
+          fileName: "llms.txt",
+          source: renderLlmsTxt(pages),
+        });
         this.emitFile({
           type: "asset",
           fileName: "docs/search-index.json",

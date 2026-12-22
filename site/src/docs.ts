@@ -1,6 +1,25 @@
 import { copyCommand } from "./ui.js";
 import "./palette.js";
 
+const copyPage = document.querySelector<HTMLButtonElement>("[data-copy-page]");
+if (copyPage && !location.pathname.endsWith("/docs/index.html") && !location.pathname.endsWith("/docs/") && !location.pathname.endsWith("/docs")) {
+  copyPage.hidden = false;
+  copyPage.addEventListener("click", () => {
+    const markdown = location.pathname.replace(/\.html$/, ".md").replace(/\/docs\/?$/, "/docs/overview.md");
+    void fetch(markdown)
+      .then((response) => {
+        if (!response.ok) throw new Error("missing");
+        return response.text();
+      })
+      .then((text) =>
+        copyCommand(text, copyPage, { multiline: true, message: "本页 Markdown 已复制" }),
+      )
+      .catch(() => {
+        copyPage.textContent = "无法复制";
+      });
+  });
+}
+
 document
   .querySelectorAll<HTMLButtonElement>("[data-doc-copy]")
   .forEach((button) => {

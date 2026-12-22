@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import workbuddy from '../connectors/workbuddy/connector-meta.json';
 import workbuddyForm from '../connectors/workbuddy/token-schema.json';
 import { readCommandReference, renderCommandExplorer } from '../site/command-explorer.js';
-import { buildSearchIndex, loadDocumentation, renderDocumentationPage } from '../site/docs-generator.js';
+import { buildSearchIndex, loadDocumentation, renderDocumentationPage, renderLlmsTxt } from '../site/docs-generator.js';
 import { renderAgentGuides } from '../site/guide-renderer.js';
 import { agentGuides } from '../site/src/agent-guides.js';
 import { BoatMotion, rippleOrigin, TurbineMotion } from '../site/src/lake.js';
@@ -888,6 +888,16 @@ test('the documentation home offers three starting paths and keeps the overview 
     const usage = documents.find(page => page.fileName === 'cli-usage.html')!;
     expect(usage.content).toContain('href="overview.html"');
     expect(usage.content).not.toContain('href="index.html"');
+});
+
+test('agent readers can fetch each documentation page as Markdown', () => {
+    const llms = renderLlmsTxt(documents);
+    expect(llms).toContain('[项目概览](./docs/overview.md)');
+    expect(llms).toContain('[错误排查](./docs/errors.md)');
+    expect(llms).toContain('[命令格式与示例](./docs/command-guide.md):');
+    expect(llms).not.toContain('index.md');
+    expect(llms).not.toMatch(/: $/m);
+    expect(renderDocumentationPage(docsTemplate, documents.find(page => page.fileName === 'errors.html')!, documents)).toContain('data-copy-page');
 });
 
 test('documentation search prioritizes client names and exact commands over incidental mentions', () => {
