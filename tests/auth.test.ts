@@ -38,6 +38,15 @@ function makeClient(server: { url: URL }, token = 'test-token') {
     return createClient(server.url.toString(), token);
 }
 
+function runAuthLogin(server: { url: URL }, config: string, credential: string) {
+    const child = Bun.spawn([process.execPath, '--no-env-file', 'src/index.ts', '--config', config, '--format=json',
+        'auth', 'login', '--server', server.url.href, '--user', 'dev', credential], {
+        env: { ...process.env, ZENTAO_URL: '', ZENTAO_ACCOUNT: '', ZENTAO_PASSWORD: '', ZENTAO_TOKEN: '' },
+        stdin: 'ignore', stdout: 'pipe', stderr: 'pipe',
+    });
+    return Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+}
+
 describe('verifyToken', () => {
     test('uses the token owner endpoint with its own credentials and shares the cached configuration', async () => {
         const user = { account: 'dev', realname: 'Dev' };
@@ -69,7 +78,9 @@ describe('verifyToken', () => {
         const server = createMockServer({
             serverConfig: () => Response.json({ version: '23.0' }),
             users: () => { directoryReads++; return Response.json({ users: [{ account: 'admin' }] }); },
-            fallback: () => response.clone(),
+            fallback: (_req, url) => url.pathname.endsWith('/users/login')
+                ? Response.json({ status: 'success', token: 'test-token' })
+                : response.clone(),
         });
         try {
             const client = makeClient(server);
@@ -81,6 +92,7 @@ describe('verifyToken', () => {
             ] as const) {
                 response = result;
                 await expect(verifyToken(client, 'admin')).rejects.toMatchObject({ code });
+                await expect(login(server.url.href, 'admin', 'fixture')).rejects.toMatchObject({ code });
             }
             expect(directoryReads).toBe(0);
         } finally { server.stop(true); }
@@ -100,19 +112,11 @@ describe('verifyToken', () => {
                     : Response.json({ status: 'success', user: { account: actual, realname: 'Developer' } });
             },
         });
-        const run = async (credential: string) => {
-            const child = Bun.spawn([process.execPath, '--no-env-file', 'src/index.ts', '--config', config, '--format=json',
-                'auth', 'login', '--server', server.url.href, '--user', 'dev', credential], {
-                env: { ...process.env, ZENTAO_URL: '', ZENTAO_ACCOUNT: '', ZENTAO_PASSWORD: '', ZENTAO_TOKEN: '' },
-                stdin: 'ignore', stdout: 'pipe', stderr: 'pipe',
-            });
-            return Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
-        };
         try {
             for (const credential of ['--token=my-token', '--password=fixture']) {
                 writeFileSync(config, '{}');
                 actual = 'other';
-                const [status, output, error] = await run(credential);
+                const [status, output, error] = await runAuthLogin(server, config, credential);
                 expect(status).toBe(1);
                 expect(output).toBe('');
                 expect(JSON.parse(error).error).toMatchObject({ code: '1013', message: expect.stringContaining('other') });
@@ -120,7 +124,7 @@ describe('verifyToken', () => {
                 const requests = [...(credential.startsWith('--password') ? ['/api.php/v2/users/login'] : []), 'config', '/api.php/v2/my/profile'];
                 expect(paths.splice(0)).toEqual(requests);
                 actual = 'dev';
-                const [ok, , stderr] = await run(credential);
+                const [ok, , stderr] = await runAuthLogin(server, config, credential);
                 expect(ok, stderr).toBe(0);
                 expect(JSON.parse(readFileSync(config, 'utf8')).profiles).toMatchObject([{ account: 'dev', user: { account: 'dev', realname: 'Developer' } }]);
                 expect(paths.splice(0)).toEqual(requests);
@@ -128,20 +132,53 @@ describe('verifyToken', () => {
         } finally { server.stop(true); rmSync(directory, { recursive: true, force: true }); }
     });
 
-    test('password login keeps config when user lookup fails and reuses it for subsequent requests', async () => {
+    test.each([
+        ['HTTP 401', () => new Response('Unauthorized', { status: 401 })],
+        ['an HTTP 200 login page', () => new Response('<!DOCTYPE html><html><body><form id="loginForm"></form></body></html>', {
+            headers: { 'Content-Type': 'text/html' },
+        })],
+    ] as const)('password login preserves the saved token when legacy /users returns %s', async (_, response) => {
+        const directory = mkdtempSync(join(tmpdir(), 'zentao-login-'));
+        const config = join(directory, 'config.json');
+        const tokens: Array<string | null> = [];
+        const server = createMockServer({
+            serverConfig: () => Response.json({ version: '22.6' }),
+            users: req => { tokens.push(req.headers.get('Token')); return response(); },
+            fallback: (_req, url) => url.pathname.endsWith('/users/login')
+                ? Response.json({ status: 'success', token: 'invalid-token' })
+                : new Response(null, { status: 404 }),
+        });
+        try {
+            const original = JSON.stringify({ profiles: [{ server: server.url.origin, account: 'dev', token: 'saved-token' }] });
+            writeFileSync(config, original);
+            const [status, output, error] = await runAuthLogin(server, config, '--password=fixture');
+            expect(tokens).toEqual(['invalid-token']);
+            expect(status).toBe(1);
+            expect(output).toBe('');
+            expect(JSON.parse(error).error.code).toBe('1004');
+            expect(readFileSync(config, 'utf8')).toBe(original);
+        } finally { server.stop(true); rmSync(directory, { recursive: true, force: true }); }
+    });
+
+    test.each([
+        ['forbidden', () => new Response('Forbidden', { status: 403 })],
+        ['empty', () => Response.json({ status: 'success', users: [] })],
+        ['under maintenance', () => new Response('<html><body>Service unavailable</body></html>', { headers: { 'Content-Type': 'text/html' } })],
+    ] as const)('password login keeps the token and cached config when the legacy directory is %s', async (_, users) => {
         let configRequests = 0;
         const server = createMockServer({
             serverConfig: () => {
                 configRequests++;
                 return Response.json({ version: '22.5' });
             },
-            users: () => new Response('Forbidden', { status: 403 }),
+            users,
             fallback: (_req, url) => url.pathname.endsWith('/users/login')
                 ? Response.json({ status: 'success', token: 'test-login-token' })
                 : Response.json({ status: 'success', products: [] }),
         });
         try {
             const result = await login(server.url.toString(), 'admin', 'test-password');
+            expect(result.token).toBe('test-login-token');
             expect(result.serverConfig?.version).toBe('22.5');
             expect(result.user).toBeUndefined();
             await executeModuleCommand(result.client, getModule('product')!, 'list', {}, {}, DEFAULT_CONFIG);

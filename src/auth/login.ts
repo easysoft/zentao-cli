@@ -48,8 +48,11 @@ export async function login(
     try {
         ({ user } = await findCurrentUser(attempt, account));
     } catch (error) {
-        // Legacy deployments may restrict directory access even after a successful login.
-        if (supportsCurrentUserProfile(serverConfig.version)) throw mapSdkError(error);
+        // Legacy directory access is optional, but a rejected token must never be saved.
+        const mapped = mapSdkError(error);
+        if (supportsCurrentUserProfile(serverConfig.version) || (mapped instanceof ZentaoError && mapped.code === '1004')) {
+            throw mapped;
+        }
     }
 
     if (options?.signal?.aborted) throw new ZentaoError('E5003');

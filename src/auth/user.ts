@@ -28,7 +28,12 @@ export async function findCurrentUser(client: ZentaoClient, account?: string, as
             browseType: 'inside', orderBy: 'id_asc', recPerPage: 100, pageID,
             filters: [{ field: 'account', operator: '=', value: account }],
         }, { client, throwOnFail: true, actionAssistant: assistant });
-        const users = Array.isArray(response.data) ? response.data as Record<string, unknown>[] : [];
+        // Some legacy servers return a login page with HTTP 200, which the SDK passes through as text.
+        const data: unknown = response.data;
+        if (typeof data === 'string' && data.trimStart().startsWith('<') && /login|password|sign in|登录/i.test(data)) {
+            throw new ZentaoError('E1004');
+        }
+        const users: Record<string, unknown>[] = Array.isArray(data) ? data : [];
         hadUsers ||= users.length > 0;
         user = users.find(item => item.account === account);
         if (user || !users.length) break;
