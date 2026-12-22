@@ -1,5 +1,6 @@
 import { brandText, brandMetadata } from '../brand.js';
 import {
+    extendModuleAction,
     getModule as sdkGetModule,
     getModuleAction as sdkGetModuleAction,
     getModuleNames as sdkGetModuleNames,
@@ -7,6 +8,10 @@ import {
     getModuleActionParams as sdkGetModuleActionParams,
 } from 'zentao-api';
 import type { ModuleDefinition, ModuleAction } from '../types/index.js';
+
+// Older servers can reassign a previous upload on a later write with the same token (#25).
+const FILE_BINDING_MINIMUMS = ['23.0', 'biz14.0', 'max9.0', 'ipd6.0'];
+extendModuleAction('file', 'create', { minVersion: FILE_BINDING_MINIMUMS });
 
 /** 按名称（大小写不敏感）查找模块定义；未注册时返回 undefined */
 export function getModule(name: string, version?: string): ModuleDefinition | undefined {
@@ -64,7 +69,7 @@ export const getModuleActionParams: typeof sdkGetModuleActionParams = (moduleNam
         if ((method === 'POST' || method === 'PUT') && (action.requestBody?.mediaType ?? 'application/json') === 'application/json') {
             params.push({
                 name: 'uid', role: 'body', type: 'string', required: false,
-                description: '预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 23.0 / biz14.0 / max9.0 / ipd6.0 或更新版本。',
+                description: `预上传图片的批次标识。使用上传时的 Token 和 uid 保存单个对象以绑定图片。需 ${FILE_BINDING_MINIMUMS.join(' / ')} 或更新版本。`,
             });
         }
     }

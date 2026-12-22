@@ -343,7 +343,9 @@ zentao doc create-my-doc --help
 
 首个位置参数是首个路径目标的简写，其他路径参数使用各自的 kebab-case 选项。`doc`、`my` 等没有默认 `list` 的模块，在省略操作时会显示帮助。命名的列表、详情、创建、更新和删除操作遵循各自的类型，删除操作仍需确认或显式 `--yes`。
 
-给已有对象上传普通附件时，指定 `--object-type` 和 `--object-id`，省略 `--uid`。CLI 默认发送 `extra: ""`，stdio MCP 默认使用 `editor`，上传普通附件时需显式传入 `params.extra: ""`。在支持批次绑定的禅道版本上，SDK 为每个普通附件生成独立批次，避免后续保存其他对象时改变附件归属。旧版本沿用原上传格式。
+`zentao file create` 和 stdio MCP 的 `file/create` 需要禅道 23.0 / biz14.0 / max9.0 / ipd6.0 或更新版本。旧版禅道上，用同一 Token 保存其他对象可能会改变已上传附件的归属。CLI 和 stdio MCP 会在上传前返回 `E2010`。查看和下载已有附件仍按各自的版本要求执行。
+
+给已有对象上传普通附件时，指定 `--object-type` 和 `--object-id`，省略 `--uid`，SDK 会为每个附件分配独立批次。CLI 默认发送 `extra: ""`，stdio MCP 默认使用 `editor`，上传普通附件时需显式传入 `params.extra: ""`。
 
 ### 在协同文档和富文本中插入本地图片
 

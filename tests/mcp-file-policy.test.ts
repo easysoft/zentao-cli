@@ -9,6 +9,28 @@ import { DEFAULT_CONFIG } from '../src/config/defaults.js';
 import { createMcpServer } from '../src/mcp/server.js';
 import { createMcpTestClient, toolData } from './mcp-helpers.js';
 
+test('stdio MCP hides file/create on older sites and rejects stale upload calls before dispatch', async () => {
+    const requests: string[] = [];
+    const mcp = await createMcpTestClient(req => {
+        const url = new URL(req.url);
+        if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '22.7' });
+        requests.push(req.method + ' ' + url.pathname);
+        return Response.json({ id: 42 });
+    }, ['--modules', 'file']);
+    try {
+        const { tools } = await mcp.client.listTools();
+        const tool = tools.find(item => item.name === 'zentao_file')!;
+        const actions = (tool.inputSchema.properties!.action as { enum: string[] }).enum;
+        expect(actions).not.toContain('create');
+        expect(actions).toContain('read');
+        const help = toolData(await mcp.client.callTool({ name: 'zentao_action_help', arguments: { module: 'file', action: 'create' } }));
+        expect(help).toMatchObject({ available: false, serverVersion: '22.7', minVersion: ['23.0', 'biz14.0', 'max9.0', 'ipd6.0'] });
+        const result = await mcp.client.callTool({ name: 'zentao_file', arguments: { action: 'create', params: { file: 'missing.png' } } });
+        expect(result).toMatchObject({ isError: true, structuredContent: { error: { code: 'E2010', writeOutcome: 'not-sent' } } });
+        expect(requests).toEqual([]);
+    } finally { await mcp.close(); }
+});
+
 test('remote MCP blocks server file uploads before authentication while stdio preserves local uploads', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'zentao-mcp-file-policy-'));
     const file = join(dir, 'harmless-fixture.txt');

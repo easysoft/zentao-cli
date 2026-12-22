@@ -10,6 +10,7 @@ const customMarker = 'AI <codex 0.164.0, model: gpt-6.1-sol>';
 let directory: string;
 let configFile: string;
 let server: ReturnType<typeof Bun.serve>;
+let serverVersion: string;
 let calls: Array<{ path: string; method: string; assistant: string | null; query: Record<string, string>; body?: unknown }>;
 let revoked: boolean;
 
@@ -18,13 +19,14 @@ beforeEach(() => {
     configFile = join(directory, 'config.json');
     calls = [];
     revoked = false;
+    serverVersion = '22.7';
     server = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(req) {
         const url = new URL(req.url);
         const body = req.headers.get('content-type')?.includes('multipart/form-data')
             ? Object.fromEntries(await req.formData()) : req.method === 'GET' ? undefined : await req.json();
         calls.push({ path: url.pathname, method: req.method, assistant: req.headers.get('ZenTao-Action-Assistant'),
             query: Object.fromEntries(url.searchParams), body });
-        if (url.searchParams.has('mode')) return Response.json({ version: '22.7' });
+        if (url.searchParams.has('mode')) return Response.json({ version: serverVersion });
         if (url.pathname.endsWith('/users/login')) return Response.json({ status: 'success', token: 'fixture-token' });
         if (url.pathname.endsWith('/users/logout')) { revoked = true; return Response.json({ status: 'success' }); }
         if (url.pathname.endsWith('/v1/user')) return revoked ? new Response('', { status: 401 }) : Response.json({ profile: { account: 'test' } });
@@ -143,6 +145,7 @@ test('batch updates, automatic prefetch, pagination and multipart uploads inheri
     expectMarkers(null, 2);
     expect(calls).toHaveLength(3);
     calls.length = 0;
+    serverVersion = '23.0';
     const file = join(directory, 'attachment.txt');
     writeFileSync(file, 'fixture attachment');
     await run(['--assistant', customMarker, 'file', 'create', '--file', file, '--object-type', 'bug', '--object-id', '1']);

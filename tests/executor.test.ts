@@ -97,7 +97,7 @@ describe('module executor (zentao-api request pipeline)', () => {
         const dir = mkdtempSync(join(tmpdir(), 'zentao-cli-upload-'));
         const file = join(dir, 'attachment.txt');
         writeFileSync(file, 'attachment content');
-        const { client, requests } = mockClient(() => ({ status: 'success', id: 8 }));
+        const { client, requests } = mockClient(() => ({ status: 'success', id: 8 }), '23.0');
         try {
             await executeModuleCommand(client, getModule('file')!, 'create', { file, objectType: 'bug', objectID: 1 }, {}, DEFAULT_CONFIG);
             expect(requests[0].path).toBe('/files');

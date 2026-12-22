@@ -62,7 +62,7 @@ zentao bug create --product-id=<产品ID> --title="<Bug 标题>" --severity=<1-4
 zentao file create --file=<本地截图路径> --object-type=bug --object-id=<BugID> --extra=''
 ```
 
-上传前核对文件与目标，成功后引用实际返回的附件信息，不把附件上传当作 Bug 已解决。
+上传前核对文件与目标。若返回 `E2010`，说明当前禅道版本不支持上传，提示用户在禅道页面添加附件。成功后引用实际返回的附件信息，不把附件上传当作 Bug 已解决。
 
 ## 解决与回归是两个动作
 
