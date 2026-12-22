@@ -31,7 +31,6 @@
 @media (min-width: 1440px), (min-width: 720px) and (min-resolution: 2dppx) {
   .panorama,
   .rotor,
-  .sky-visitors image,
   .window-glow {
     image-rendering: pixelated;
   }

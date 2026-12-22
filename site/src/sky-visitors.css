@@ -11,7 +11,7 @@
   pointer-events: none;
   --rise: -44px;
   --turn: 58px;
-  --drift: 15px;
+  --drift: 9px;
 }
 .sky-visitors[inert] {
   opacity: 0;
@@ -19,10 +19,11 @@
 }
 .sky-visitors button {
   position: absolute;
-  /* Two artwork pixels per scene unit, matching the lake below. */
+  /* Keep the full hit area while the artwork recedes into the sky. */
   width: calc(var(--size) * var(--scene-pixel) / 2);
   min-height: 44px;
   border-radius: 15%;
+  --intensity: 0.6;
   --duration: 1.6s;
 }
 .sky-visitors:not([inert]) button {
@@ -33,6 +34,13 @@
   width: 100%;
   overflow: visible;
   shape-rendering: crispEdges;
+  scale: 0.65;
+  opacity: var(--intensity);
+}
+/* Darken the artwork at night so stars don't show through it. */
+[data-sky="night"] .sky-visitors svg {
+  opacity: 1;
+  filter: brightness(var(--intensity));
 }
 /* Keep the animated accents outside the crop of the two stacked frames. */
 .sky-visitors image {
@@ -43,14 +51,25 @@
   translate: 0 -50%;
   clip-path: inset(50% 0 0) fill-box;
 }
-.sky-visitors button:is(:hover, :focus-visible) svg {
-  filter: brightness(1.08) drop-shadow(0 3px 0 #15456826);
+/* Keep the one-pixel rigging intact when shrinking the sprites. */
+@media (min-width: 1120px) and (min-resolution: 2dppx) {
+  .sky-visitors image {
+    image-rendering: pixelated;
+  }
+}
+.sky-visitors button:is(:focus-visible, .playing) {
+  --intensity: 0.84;
+}
+@media (hover: hover) {
+  .sky-visitors button:hover {
+    --intensity: 0.84;
+  }
 }
 .sky-visitors .balloon {
   --size: 88;
   --action: balloon-rise;
   --duration: 2.5s;
-  margin-right: 24%;
+  margin-right: 16%;
 }
 .distant-balloon {
   opacity: 0.72;
@@ -58,8 +77,8 @@
 .sky-visitors .kite {
   --size: 136;
   --action: kite-loop;
-  margin-left: 10%;
-  margin-bottom: 9%;
+  margin-left: 7%;
+  margin-bottom: 6%;
 }
 .kite-tails {
   transform-origin: 61px 73px;
@@ -91,12 +110,9 @@
 }
 
 /* Use the same palette switch as the foreground during a sunset. */
-[data-sky="night"] .balloon-burner {
-  filter: drop-shadow(0 0 5px #ff9e4277);
-}
 [data-sky="night"] :is(.flame, .kite-lights, .wing-lights) {
   opacity: 1;
-  filter: drop-shadow(0 0 1.5px #ffcc69);
+  filter: drop-shadow(0 0 1px #ffcc6999);
 }
 [data-sky="night"] .kite {
   --ribbon: #57bfdd;
@@ -109,7 +125,7 @@
 }
 [data-sky="night"] .saucer-lights {
   stroke: #a4fbff;
-  filter: drop-shadow(0 0 2px #43dbff);
+  filter: drop-shadow(0 0 1px #43dbff99);
 }
 
 /* Size the mobile stage from the actual title, leaving the rightmost
@@ -135,6 +151,9 @@
   }
   .sky-visitors button {
     width: clamp(44px, 82cqw, 80px);
+  }
+  .sky-visitors svg {
+    scale: 0.8;
   }
   .sky-visitors .balloon {
     width: clamp(44px, min(12vw, 82cqw), 50px);
@@ -173,8 +192,11 @@
     transition: opacity 200ms, visibility 200ms;
   }
   .sky-visitors button {
-    animation: sky-float 6s ease-in-out infinite alternate;
+    animation: sky-float 10s ease-in-out infinite alternate;
     transition: opacity 600ms;
+  }
+  .sky-visitors svg {
+    transition: opacity 200ms, filter 200ms;
   }
   @starting-style {
     .sky-visitors button {
@@ -182,7 +204,7 @@
     }
   }
   .sky-visitors .whale {
-    animation-duration: 10s;
+    animation-duration: 15s;
   }
   .distant-balloon {
     --drift: 3px;
@@ -195,16 +217,16 @@
     animation-direction: alternate-reverse;
   }
   .sky-visitors .saucer {
-    animation-duration: 3s;
+    animation-duration: 7s;
   }
   .kite-tails {
-    animation: tail-sway 2.5s ease-in-out infinite alternate;
+    animation: tail-sway 4s ease-in-out infinite alternate;
   }
   .saucer-lights {
-    animation: glimmer 1.4s ease-in-out infinite alternate;
+    animation: glimmer 2.4s ease-in-out infinite alternate;
   }
   [data-sky="night"] .saucer-lights {
-    animation: running-lights 1.2s steps(15) infinite;
+    animation: running-lights 2s steps(15) infinite;
   }
   @media (hover: hover) {
     .sky-visitors button:hover {
@@ -249,8 +271,8 @@
   from { filter: brightness(1.25) drop-shadow(0 0 4px #ffcc69); }
 }
 @keyframes sky-float {
-  from { translate: var(--drift) -5%; }
-  to { translate: calc(-1 * var(--drift)) 6%; }
+  from { translate: var(--drift) -3%; }
+  to { translate: calc(-1 * var(--drift)) 4%; }
 }
 @keyframes running-lights {
   to { stroke-dashoffset: -15; }
@@ -272,8 +294,8 @@
   to { rotate: 7deg; }
 }
 @keyframes kite-sway {
-  from { transform: translate(var(--drift), -5%) rotate(5deg); }
-  to { transform: translate(calc(-1 * var(--drift)), 6%) rotate(-6deg); }
+  from { transform: translate(var(--drift), -3%) rotate(3deg); }
+  to { transform: translate(calc(-1 * var(--drift)), 4%) rotate(-3deg); }
 }
 @keyframes kite-loop {
   40% { transform: translateY(var(--rise)); }
@@ -306,9 +328,9 @@
 }
 @keyframes saucer-pass {
   44% { transform: rotate(9deg); }
-  60% { transform: translate(400%, -65%); opacity: 1; }
+  60% { transform: translate(600%, -65%); opacity: 1; }
   61% { opacity: 0; }
-  62% { transform: translate(-400%, 30%); opacity: 0; }
+  62% { transform: translate(-600%, 30%); opacity: 0; }
   63% { opacity: 1; }
   84% { transform: translate(10%, -7%); }
 }
