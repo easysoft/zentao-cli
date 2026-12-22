@@ -271,6 +271,37 @@ test.each([['--color', 'auto'], ['--color=always'], ['--color', 'never']].map(ar
         expect(calls).toEqual([]);
     },
 );
+test('CLI --all checks the last page before limiting or printing any records', async () => {
+    const pages: number[] = [];
+    let incomplete = true;
+    server.reload({ fetch(req) {
+        const query = new URL(req.url).searchParams;
+        if (query.has('mode')) return Response.json({ version: '22.7' });
+        const pageID = Number(query.get('pageID'));
+        pages.push(pageID);
+        const ids = pageID === 1 ? [1, 2] : incomplete ? [3] : [3, 4];
+        return Response.json({
+            products: ids.map(id => ({ id, desc: `<p>Product ${id}</p>` })),
+            pager: { pageID, recPerPage: Number(query.get('recPerPage')), recTotal: 4 },
+        });
+    } });
+    const args = ['product', 'list', '--all', '--page-size=2', '--max-items=1', '--sort=id:desc',
+        '--search=Product', '--search-fields=desc', '--html-to-markdown', '--fields=desc', '--format=json'];
+    const failed = await run(args);
+    expect(failed.exitCode).toBe(1);
+    expect(failed.stdout).toBe('');
+    expect(JSON.parse(failed.stderr)).toMatchObject({ ok: false, error: { code: '2008' } });
+    expect(pages.splice(0)).toEqual([1, 2]);
+
+    incomplete = false;
+    const result = await run(args);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+        ok: true, data: [{ desc: 'Product 4' }],
+        meta: { processingScope: 'all', fetched: 4, returned: 1, total: 4, truncated: true, hasMore: false },
+    });
+    expect(pages).toEqual([1, 2]);
+});
 test('only the parsed output color option enables ANSI for a Markdown detail', async () => {
     const args = ['product', 'get', '1', '--format=markdown'];
     const plain = await run(['--assistant', '--output-color=always', ...args]);
@@ -285,6 +316,7 @@ for (const args of [
     ['db', 'query', '--sql=select 1', '--count', '--no-count'],
     ['db', 'query', '--data={"sql":"select 1","page":-1}'],
     ['db', 'query', '--all', '--data={"sql":"select 1","page":2}'],
+    ['product', 'list', '--all', '--page=1'], ['product', 'list', '--all', '--format=raw'],
     ['product', 'get', '--ids=1,2', '--format=raw'], ['product', 'list', '--page=-2'],
     ['product', 'list', '--params=[]'], ['product', 'create', '{"name":"old positional JSON"}'], ['product', 'create', '--name=x', '--data={broken'],
     ['product', 'create', '--name=x', '--data={"name":"y"}'],

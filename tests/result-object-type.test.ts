@@ -20,18 +20,18 @@ test('discovery preserves static, dynamic and mixed result declarations', () => 
 test('paginated lists keep only a common result type and leave non-record rows intact', async () => {
     const first = { id: 1, name: 'First' };
     const cases = [
-        { pages: [[first], []], type: 'product', data: [first] },
-        { pages: [[first], null], type: undefined, data: [first] },
-        { pages: [[first], [2, 'three', null]], type: undefined, data: [first, 2, 'three', null] },
+        { type: 'product', data: [first, { id: 2 }] },
+        { type: undefined, data: [first, null] },
+        { type: undefined, data: [first, 2, 'three', null] },
     ];
-    for (const { pages, type, data } of cases) {
+    for (const { type, data } of cases) {
         let count = 0;
         const client = { getZentaoConfig: async () => ({ version: '23.0' }), request: async () => {
-            const products = pages[count++];
-            return { products, pager: { pageID: count, recPerPage: 1, recTotal: 2 } };
+            const products = [data[count++]];
+            return { products, pager: { pageID: count, recPerPage: 1, recTotal: data.length } };
         } } as unknown as ZentaoClient;
         const result = await executeModuleCommand(client, getModule('product')!, 'list', {}, { all: true, recPerPage: '1', format: 'table' }, DEFAULT_CONFIG);
-        expect(count).toBe(2);
+        expect(count).toBe(data.length);
         expect(result.data).toEqual(data);
         expect(result.resultObjectType).toBe(type);
         if (!type) expect(result.fields).toBeUndefined();

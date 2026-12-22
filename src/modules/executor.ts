@@ -1,4 +1,5 @@
-import { request, processData, type FileWarning, type RequestOptions, type ResponseData, type WriteOutcome } from 'zentao-api';
+import { isDeepStrictEqual } from 'node:util';
+import { iteratePages, request, processData, type FileWarning, type ListPage, type RequestOptions, type ResponseData, type WriteOutcome } from 'zentao-api';
 import type { ZentaoClient } from '../api/index.js';
 import { fileRecoveryDetails, mapSdkError, ZentaoError } from '../errors.js';
 import type {
@@ -12,7 +13,7 @@ import type {
 import { convertHtmlFields, convertHtmlFieldsInArray } from '../utils/html.js';
 import { getAction } from './helper.js';
 import { canAutoFill, defaultTableFields, paginationFields } from './contract.js';
-import { validateValue } from './validation.js';
+import { validateAllPages, validateValue } from './validation.js';
 import { localUploadsBlocked } from './file-policy.js';
 import { setHtmlImageInputs } from './html-images.js';
 import { DocumentImage } from './file-url.js';
@@ -43,6 +44,33 @@ function parseFields(fields?: string): string[] | undefined {
 
 function getResultData(data: unknown) {
     return data instanceof ArrayBuffer ? Buffer.from(data).toString('base64') : data ?? {};
+}
+
+async function collectPages(name: string, params: Record<string, unknown>, options: RequestOptions) {
+    const incomplete = (serverResponse: string) => new ZentaoError('E2008', { url: '', status: '', serverResponse });
+    const rows: unknown[] = [];
+    let previous: ListPage<unknown> | undefined;
+    let resultObjectType: string | undefined;
+    // The SDK checks each page in isolation. Check consistency across pages before local processing.
+    for await (const page of iteratePages<unknown>(name, params, options)) {
+        const { total, recPerPage, page: pageID } = page.pager;
+        if (previous && (total !== previous.pager.total || recPerPage !== previous.pager.recPerPage)) {
+            throw incomplete(`服务端第 ${pageID} 页的总数或每页条数发生变化，无法保证全量结果`);
+        }
+        const expected = Math.min(recPerPage, total - rows.length);
+        if (page.data.length !== expected) {
+            throw incomplete(`服务端第 ${pageID} 页应返回 ${expected} 条记录，实际返回 ${page.data.length} 条`);
+        }
+        if (previous && isDeepStrictEqual(previous.data, page.data)) {
+            throw incomplete(`服务端第 ${pageID} 页与上一页重复，无法保证全量结果`);
+        }
+        if (!previous) resultObjectType = page.resultObjectType;
+        else if (resultObjectType !== page.resultObjectType) resultObjectType = undefined;
+        for (const row of page.data) rows.push(row);
+        previous = page;
+    }
+    if (!previous) throw incomplete('服务端未返回分页信息，无法保证全量结果');
+    return { response: previous, collected: rows, resultObjectType };
 }
 
 /**
@@ -89,7 +117,7 @@ export async function executeModuleCommand(
         throw new ZentaoError('E2009', { option: 'raw', reason: '原始响应不能与本地处理或自动翻页组合' });
     }
     const pagination = paginationFields(module, action);
-    if (options.all && !pagination) throw new ZentaoError('E2009', { option: 'all', reason: '此操作不支持分页' });
+    if (options.all) validateAllPages(pagination?.page.name, params, options.page);
     const body = (params.data ?? {}) as Record<string, unknown>;
     const getParam = (name: string) => body[name] ?? params[name];
     const setParam = (name: string, value: unknown) => {
@@ -120,18 +148,10 @@ export async function executeModuleCommand(
         recPerPage: pagination ? String(getParam(pagination.size.name)) : undefined,
         timeout: options.timeout,
         insecure: options.insecure,
-        convert: processList && convertHtml
-            ? convertHtmlFieldsInArray
-            : undefined,
         convertSingle: processSingle && convertHtml
             ? convertHtmlFields
             : undefined,
-        filter: processList ? options.filter : undefined,
-        search: processList ? options.search : undefined,
-        searchFields: processList ? parseFields(options.searchFields) : undefined,
-        sort: processList ? options.sort : undefined,
-        limit: processList ? options.maxItems : undefined,
-        pick: processList || processSingle ? fields : undefined,
+        pick: processSingle ? fields : undefined,
     };
 
     let response: ResponseData;
@@ -180,32 +200,25 @@ export async function executeModuleCommand(
                 ...(rawFileWarnings.length ? { fileWarnings: rawFileWarnings } : {}),
             };
         }
-        let previousPage: string | undefined;
-        for (;;) {
-            response = await request(requestName, params, { ...requestOptions, raw: false,
-                convert: undefined, filter: undefined, search: undefined, sort: undefined, limit: undefined, pick: processList ? undefined : requestOptions.pick });
-            if (previousPage === undefined) resultObjectType = response.resultObjectType;
-            else if (response.resultObjectType !== resultObjectType) resultObjectType = undefined;
-            if (!processList) break;
-            const rows = Array.isArray(response.data) ? response.data : [];
-            fetched += rows.length;
-            for (const row of rows) collected.push(row);
-            if (!options.all) break;
-            const pager = response.pager;
-            if (!pager) throw new ZentaoError('E2008', { url: '', status: '', serverResponse: '服务端未返回分页信息，无法保证全量结果' });
-            const fingerprint = JSON.stringify(rows);
-            if (pager.page !== Number(getParam(pagination!.page.name)) || (previousPage !== undefined && fingerprint === previousPage)) {
-                throw new ZentaoError('E2008', { url: '', status: '', serverResponse: '服务端分页未向前推进' });
-            }
-            if (pager.page * pager.recPerPage >= pager.total) break;
-            if (!rows.length) throw new ZentaoError('E2008', { url: '', status: '', serverResponse: '服务端返回空页但报告仍有数据' });
-            previousPage = fingerprint;
-            setParam(pagination!.page.name, pager.page + 1);
+        if (options.all) {
+            ({ response, collected, resultObjectType } = await collectPages(requestName, params, requestOptions));
+        } else {
+            response = await request(requestName, params, { ...requestOptions, raw: false });
+            resultObjectType = response.resultObjectType;
+            if (processList && Array.isArray(response.data)) collected = response.data;
         }
         if (processList) {
+            fetched = collected.length;
             // Object transforms would spread scalar entries into empty or numeric-keyed records.
             if (collected.every((row): row is Record<string, unknown> => row !== null && typeof row === 'object' && !Array.isArray(row))) {
-                collected = processData(collected, { ...requestOptions, limit: undefined });
+                collected = processData(collected, {
+                    convert: convertHtml ? convertHtmlFieldsInArray : undefined,
+                    filter: options.filter,
+                    search: options.search,
+                    searchFields: parseFields(options.searchFields),
+                    sort: options.sort,
+                    pick: fields,
+                });
             } else {
                 resultObjectType = undefined;
             }

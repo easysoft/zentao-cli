@@ -20,7 +20,7 @@ export const outputSchema = z.object({ data: z.unknown(), resultObjectType: z.st
 const listOutputSchema = outputSchema.extend({
     pager: z.object({ pageID: z.number(), recPerPage: z.number(), recTotal: z.number() }).optional(),
     meta: z.object({
-        processingScope: z.literal('page'),
+        processingScope: z.enum(['page', 'all']),
         returnedCount: z.number().int().nonnegative(),
         totalScope: z.literal('serverBeforeLocalProcessing').optional(),
     }).optional(),
@@ -44,7 +44,7 @@ export function moduleOutputSchema(hasList: boolean, hasHtmlBody: boolean) {
 
 export function toolResult(data: unknown, extra?: {
     pager?: ListPagerInfo;
-    meta?: { processingScope: 'page'; returnedCount: number; totalScope?: 'serverBeforeLocalProcessing' };
+    meta?: z.infer<typeof listOutputSchema>['meta'];
     fileWarnings?: FileWarning[];
     resultObjectType?: string;
 }): CallToolResult {

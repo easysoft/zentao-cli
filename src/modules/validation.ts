@@ -66,6 +66,14 @@ export function validateValue(name: string, value: unknown, schema: ValueSchema)
     }
 }
 
+export function validateAllPages(pageName: string | undefined, params: Record<string, unknown>, page?: string | number): void {
+    if (!pageName) throw new ZentaoError('E2009', { option: 'all', reason: '此操作不支持分页' });
+    const body = params.data as Record<string, unknown> | undefined;
+    if (page !== undefined || params[pageName] !== undefined || body?.[pageName] !== undefined) {
+        throw new ZentaoError('E2009', { option: 'all/page', reason: '自动翻页时不能指定页码' });
+    }
+}
+
 /** Validate the SDK's declared contract before authentication or any HTTP call. */
 export function validateActionParams(mod: ModuleDefinition, action: ModuleAction, params: Record<string, unknown>, definitions: readonly ModuleActionParam[]): void {
     if (params.data !== undefined && (!params.data || typeof params.data !== 'object' || Array.isArray(params.data))) {

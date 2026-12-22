@@ -201,7 +201,9 @@ MCP 发送请求前按动作定义检查必填字段、JSON 类型、明确枚�
 
 SDK 能确定结果对象类型时，CLI 在 JSON 的 `meta.resultObjectType` 中、MCP 在 `structuredContent.resultObjectType` 中返回类型。终端列表据此选择默认列，例如 `zentao my bugs` 显示 Bug 严重程度。可用 `--fields` 指定需要的列。
 
-`filter`、`search`、`sort` 仅处理当前页。列表的 `meta.processingScope="page"`、`meta.returnedCount` 表示实际返回条数；`pager.recTotal` 是远端总数，`meta.totalScope="serverBeforeLocalProcessing"` 表明总数未经过本地筛选。跨页筛选需使用操作支持的 `params.filters` 等服务端参数，并逐页请求。
+列表默认只处理当前页。支持分页的操作可传 `all: true`，取回全部页面后统一过滤、搜索、排序和摘取字段。例如向 `zentao_product` 传入 `{"action":"list","all":true,"recPerPage":50,"sort":"id:desc","pick":"id,name"}`。自动翻页时不能指定页码，包括 `params` 或请求体中的页码。
+
+`meta.processingScope` 为 `page` 或 `all`，`meta.returnedCount` 是实际返回条数。`pager` 保留最后一次请求的分页信息，`pager.recTotal` 是本地处理前的服务端总数（`meta.totalScope="serverBeforeLocalProcessing"`）。
 
 ## 禅道数据访问和操作
 
@@ -450,7 +452,9 @@ zentao self update --with-skills --yes  # 同时升级包管理器安装的 CLI 
 
 默认只取一页。支持分页的动作才有 `--page`、`--page-size` 和 `--all`；`--all` 与 `--page` 互斥。`--max-items` 限制最终结果数量，服务端原生 `limit` 不再用于本地截断。SQL 查询的 `--page-size` 映射到请求体 limit；向量搜索的 `--limit` 仍是服务器字段。
 
-`--filter`、`--search` 和 `--sort` 只处理已获取的范围：默认当前页，`--all` 时为全部页面。全量抓取后统一处理，再按 `--max-items` 截断。复杂处理也可通过 JSON 管道交给 jq。服务端遗漏分页信息、返回重复页或空页却宣称还有数据时，`--all` 报错，避免虚报完整结果。
+`--filter`、`--search` 和 `--sort` 默认只处理当前页。`--all` 取回全部页面后统一处理，再按 `--max-items` 截断。复杂处理也可通过 JSON 管道交给 jq。
+
+自动翻页时，如果服务端缺少分页信息、页码不连续、相邻页内容重复、总数或页大小变化，或实际条数与分页信息不符，CLI 和 MCP 都会报错（`E2008`），不返回部分结果。
 
 - `table`：默认终端精简列，长值以 `…` 标记截断；`--fields` 自定义字段。
 - `markdown`：文档表格或详情，保留完整文本。

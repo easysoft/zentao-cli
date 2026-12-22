@@ -10,7 +10,7 @@ zentao bug list --product 1 --all --fields id,title,status --format=json
 zentao product list --all --max-items 100 --sort id:desc --format=json
 ```
 
-只有具有服务端分页能力的动作才提供 page/page-size/all。默认当前页；all 获取全部页面后再过滤、排序和限制返回数量。max-items 不改变服务端原生 limit 的含义。
+支持分页的操作默认只取一页。CLI 用 `--all`，MCP 用 `all: true`，取回全部页面后再过滤、搜索和排序。自动翻页时可以指定每页条数，不能指定页码。分页信息缺失、前后不一致或条数不符时会报错（`E2008`）。CLI 的 `--max-items` 只限制最终返回数量，不改变服务端原生 `limit` 的含义。
 
 meta 的 returned 是实际返回数，fetched 是获取数，total 为服务器本地处理前总数；hasMore 表示服务器是否还有页，truncated 表示是否被 max-items 截断，processingScope 是 page 或 all。未知分页为 null，不宣称完整。空筛选结果可能仍有下一页。
 

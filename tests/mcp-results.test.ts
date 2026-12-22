@@ -5,6 +5,83 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createMcpTestClient, toolData } from './mcp-helpers.js';
 
+test('MCP all processes the entire list once and rejects incomplete or failed pages', async () => {
+    const pages: number[] = [];
+    let lastPage: 'complete' | 'empty' | 'denied' = 'complete';
+    const mcp = await createMcpTestClient(req => {
+        const url = new URL(req.url);
+        if (url.searchParams.has('mode')) return Response.json({ version: '23.0' });
+        const pageID = Number(url.searchParams.get('pageID'));
+        pages.push(pageID);
+        if (pageID === 2 && lastPage === 'denied') return Response.json({ error: 'Forbidden' }, { status: 403 });
+        const products = pageID === 1 ? [{ id: 1, status: 'active' }, { id: 2, status: 'closed' }]
+            : lastPage === 'empty' ? [] : [{ id: 3, status: 'active' }];
+        return Response.json({ products, pager: { pageID, recPerPage: Number(url.searchParams.get('recPerPage')), recTotal: 3 } });
+    }, ['--modules', 'product,db', '--split-tools']);
+    try {
+        const { tools } = await mcp.client.listTools();
+        const schema = (name: string) => tools.find(tool => tool.name === name)?.inputSchema.properties;
+        expect(schema('zentao_product_read')?.all).toMatchObject({ type: 'boolean' });
+        expect(schema('zentao_product_write')).not.toHaveProperty('all');
+        expect(schema('zentao_db_read')).not.toHaveProperty('all');
+        expect(schema('zentao_db_write')?.all).toMatchObject({ type: 'boolean' });
+        const call = () => mcp.client.callTool({ name: 'zentao_product_read', arguments: {
+            action: 'list', all: true, recPerPage: 2, filter: ['status=active'], sort: 'id:desc', pick: 'id',
+        } });
+        const result = await call();
+        expect(result.isError).not.toBe(true);
+        expect(pages.splice(0)).toEqual([1, 2]);
+        expect(result.structuredContent).toEqual({
+            data: [{ id: 3 }, { id: 1 }], resultObjectType: 'product', pager: { pageID: 2, recPerPage: 2, recTotal: 3 },
+            meta: { processingScope: 'all', returnedCount: 2, totalScope: 'serverBeforeLocalProcessing' },
+        });
+        expect(toolData(result)).toEqual(result.structuredContent);
+        for (const [scenario, code] of [['empty', 'E2008'], ['denied', 'E2006']] as const) {
+            lastPage = scenario;
+            expect(await call()).toMatchObject({ isError: true, structuredContent: { data: null, error: { code } } });
+            expect(pages.splice(0)).toEqual([1, 2]);
+        }
+    } finally { await mcp.close(); }
+});
+
+test('MCP all rejects explicit pages and unpaged actions before authentication', async () => {
+    const calls: string[] = [];
+    const mcp = await createMcpTestClient(req => {
+        calls.push(req.url);
+        return Response.json({ version: '23.0' });
+    }, ['--modules', 'product,db,knowledge']);
+    try {
+        for (const [name, args] of [
+            ['zentao_product', { action: 'list', page: 1 }],
+            ['zentao_product', { action: 'list', params: { pageID: 2 } }],
+            ['zentao_product', { action: 'get', id: 7 }],
+            ['zentao_product', { action: 'repos', id: 7 }],
+            ['zentao_db', { action: 'query', params: { data: { sql: 'select 1', page: 1 } } }],
+            ['zentao_knowledge', { action: 'search', params: { data: { keywords: ['test'], libIDs: [1], pageID: 2 } } }],
+        ] as const) {
+            const result = await mcp.client.callTool({ name, arguments: { ...args, all: true } });
+            expect(result).toMatchObject({ isError: true, structuredContent: { error: { code: 'E2009' } } });
+        }
+        expect(calls).toEqual([]);
+    } finally { await mcp.close(); }
+});
+
+test('MCP all advances the page in POST request bodies without changing the native limit', async () => {
+    const bodies: unknown[] = [];
+    const mcp = await createMcpTestClient(async req => {
+        if (new URL(req.url).searchParams.has('mode')) return Response.json({ version: '23.0' });
+        const body = await req.json() as { page: number; limit: number };
+        bodies.push(body);
+        return Response.json({ rows: [{ id: body.page }], page: body.page, limit: body.limit, total: 2 });
+    }, ['--modules', 'db']);
+    try {
+        const data = { sql: 'select 1', limit: 1 };
+        const result = await mcp.client.callTool({ name: 'zentao_db', arguments: { action: 'query', all: true, params: { data } } });
+        expect(result.structuredContent).toMatchObject({ data: [{ id: 1 }, { id: 2 }], meta: { processingScope: 'all' } });
+        expect(bodies).toEqual([{ ...data, page: 1 }, { ...data, page: 2 }]);
+    } finally { await mcp.close(); }
+});
+
 test('MCP returns stable structured data, contextual errors and explicit page processing metadata', async () => {
     let fail = false;
     const mcp = await createMcpTestClient(req => {

@@ -171,6 +171,13 @@ export function mapSdkError(error: unknown, keepRawReceipt = false): unknown {
             }
             return new ZentaoError('E1002', { url: '' }, details);
         }
+        case 'E_PAGINATION_INCOMPLETE':
+            return new ZentaoError('E2008', {
+                url: '',
+                status: '',
+                serverResponse: params.reason === 'missing pager' ? '服务端未返回分页信息，无法保证全量结果'
+                    : `服务端第 ${params.page} 页的分页信息或列表数据无效，无法保证全量结果`,
+            }, details);
         case 'E_API_FAILED':
             return new ZentaoError('E2008', {
                 url: '',

@@ -1,6 +1,7 @@
 import { brandText } from '../brand.js';
 import { findCurrentUser } from '../auth/user.js';
-import { actionContract, actionIsReadOnly } from '../modules/contract.js';
+import { actionContract, actionIsReadOnly, paginationFields } from '../modules/contract.js';
+import { validateAllPages } from '../modules/validation.js';
 import { z } from 'zod';
 import type { WriteOutcome } from 'zentao-api';
 import { LOCAL_FILE_UPLOAD_UNAVAILABLE, withoutLocalUploads } from '../modules/file-policy.js';
@@ -70,10 +71,13 @@ function buildToolSchemas(mod: ModuleDefinition) {
         shape.pick = z.string().optional().describe('返回字段，逗号分隔');
     }
     if (hasList) {
-        shape.filter = z.array(z.string()).optional().describe('当前页过滤，组内逗号为 AND、多组为 OR；远端筛选见 params.filters');
-        shape.sort = z.string().optional().describe('当前页排序，如 pri:asc');
-        shape.search = z.array(z.string()).optional().describe('当前页搜索，组内逗号为 AND、多组为 OR');
+        shape.filter = z.array(z.string()).optional().describe('本地过滤，组内逗号为 AND、多组为 OR；远端筛选见 params.filters');
+        shape.sort = z.string().optional().describe('本地排序，如 pri:asc');
+        shape.search = z.array(z.string()).optional().describe('本地搜索，组内逗号为 AND、多组为 OR');
         shape.searchFields = z.string().optional().describe('搜索字段，逗号分隔');
+    }
+    if (mod.actions.some(action => paginationFields(mod, action))) {
+        shape.all = z.boolean().optional().describe('仅用于分页列表，取回所有页后再做本地处理，不能同时指定页码');
     }
     if (names.has('pageID')) shape.page = z.number().int().positive().optional().describe('页码，从 1 开始');
     if (names.has('recPerPage')) shape.recPerPage = z.number().int().min(1).max(1000).optional().describe('每页 1–1000 条');
@@ -103,6 +107,7 @@ function actionExample(mod: ModuleDefinition, action: ModuleAction, splitTools?:
 interface ToolInput extends ActionParamsInput {
     assistant?: string;
     action: string;
+    all?: boolean;
     pick?: string;
     filter?: string[];
     sort?: string;
@@ -164,6 +169,7 @@ async function handleModuleTool(
         checkedSite = auth.getSiteUrl?.();
         if (checkedSite !== undefined) fileTargetAtSite(url, checkedSite);
     });
+    if (input.all) validateAllPages(paginationFields(mod, action)?.page.name, params);
     const { client, config } = await auth.getContext(signal);
     // Bind to the actual client even when the provider switched sites or exposes no offline site.
     if (absoluteUrl !== undefined && checkedSite !== client.siteUrl) {
@@ -172,6 +178,7 @@ async function handleModuleTool(
 
     const opts: ModuleActionOptions = {
         assistant,
+        all: input.all,
         pick: input.pick,
         filter: input.filter,
         sort: input.sort,
@@ -195,7 +202,7 @@ async function handleModuleTool(
             ...metadata,
             ...(execution.pager ? { pager: execution.pager } : {}),
             meta: {
-                processingScope: 'page',
+                processingScope: input.all ? 'all' : 'page',
                 returnedCount: Array.isArray(execution.data) ? execution.data.length : 0,
                 ...(execution.pager ? { totalScope: 'serverBeforeLocalProcessing' } : {}),
             },

@@ -6,7 +6,7 @@ import { getMarkdownRenderer } from '../utils/markdown.js';
 import { normalizeActionParams } from './params.js';
 import { actionContract, paginationFields } from './contract.js';
 import { batchTargets, targetId } from './targets.js';
-import { isFileGid, type ValueSchema } from './validation.js';
+import { isFileGid, validateAllPages, type ValueSchema } from './validation.js';
 import { supportsFileUrl } from './file-url.js';
 
 function invalid(option: string, reason: string): never { throw new ZentaoError('E2009', { option, reason }); }
@@ -170,7 +170,7 @@ export async function prepareCliParams(mod: ModuleDefinition, action: ModuleActi
         if (options.page !== undefined) assign(pagination.page.name, parseCliValue(options.page, pagination.page));
         if (options.recPerPage !== undefined) assign(pagination.size.name, parseCliValue(options.recPerPage, pagination.size));
     }
-    if (options.all && pagination && (params[pagination.page.name] !== undefined || (params.data as Record<string, unknown> | undefined)?.[pagination.page.name] !== undefined)) invalid('all/page', '--all 与 --page 不能同时使用');
+    if (options.all) validateAllPages(pagination?.page.name, params);
     if (options.maxItems !== undefined && (!/^\d+$/.test(options.maxItems) || !Number.isSafeInteger(Number(options.maxItems)) || Number(options.maxItems) < 1)) invalid('max-items', '必须为正安全整数');
     const ids = batchTargets(action, params, options.ids);
     const aliases: Record<string, number> = {};

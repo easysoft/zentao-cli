@@ -20,7 +20,7 @@ CLI 负责命令、认证、配置、渲染与 MCP。HTTP、模块注册表、�
 
 ## 执行、分页与输出
 
-`executor.ts` 调用 SDK request；根据动作能力设置页码和页大小。单页是默认行为；全量模式显式遍历、检测停滞和不完整分页，聚合后统一过滤、排序、字段摘取与截断。原生 limit 与最终 max-items 分开。
+`executor.ts` 默认调用 SDK 的 `request()` 获取一页。CLI 的 `--all` 和 MCP 的 `all: true` 共用 `iteratePages()`。SDK 校验单页数据和页码，执行层检查总数、页大小、实际条数和相邻重复页，聚合后再统一处理。服务端的 `limit` 与 CLI 的 `--max-items` 分开生效。
 
 CLI JSON 成功为 `{ok,data,meta}`，失败为 `{ok:false,error}`。JSON 默认保留 HTML；终端表格默认精简列并标记截断，Markdown 和 JSON 不截断。raw 保留服务器业务响应，拒绝批量与本地加工。结果写 stdout，诊断写 stderr；quiet 保留结果。
 

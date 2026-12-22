@@ -3,6 +3,57 @@ import { executeModuleCommand } from '../src/modules/executor.js';
 import { getModule } from '../src/modules/helper.js';
 import { DEFAULT_CONFIG } from '../src/config/defaults.js';
 import type { ZentaoClient } from '../src/api/index.js';
+
+function productPage(pageID: number, recPerPage: number, recTotal: unknown, ...ids: number[]) {
+    return { products: ids.map(id => ({ id })), pager: { pageID, recPerPage, recTotal } };
+}
+
+const first = productPage(1, 2, 4, 1, 2);
+test.each([
+    { reason: 'a short last page', pages: [first, productPage(2, 2, 4, 3)] },
+    { reason: 'an empty last page', pages: [first, productPage(2, 2, 4)] },
+    { reason: 'a missing list', pages: [{ products: null, pager: { pageID: 1, recPerPage: 2, recTotal: 0 } }] },
+    { reason: 'a short intermediate page', pages: [productPage(1, 2, 4, 1)] },
+    { reason: 'more records than reported', pages: [productPage(1, 2, 1, 1, 2)] },
+    { reason: 'a changed total', pages: [first, productPage(2, 2, 3, 3)] },
+    { reason: 'a changed page size', pages: [first, productPage(2, 3, 4, 3, 4)] },
+    { reason: 'a repeated page number', pages: [first, productPage(1, 2, 4, 3, 4)] },
+    { reason: 'a repeated page of records', pages: [first, productPage(2, 2, 4, 1, 2)] },
+    { reason: 'a missing second pager', pages: [first, { products: [{ id: 3 }, { id: 4 }] }] },
+    { reason: 'an invalid page size', pages: [productPage(1, 0, 0)] },
+    { reason: 'a negative total', pages: [productPage(1, 2, -1)] },
+    { reason: 'a fractional total', pages: [productPage(1, 2, 1.5, 1, 2)] },
+    { reason: 'a missing total', pages: [productPage(1, 2, null)] },
+])('all rejects $reason without fetching further pages', async ({ pages }) => {
+    let calls = 0;
+    const client = { getZentaoConfig: async () => ({ version: '22.7' }), request: async () => pages[calls++] } as unknown as ZentaoClient;
+    await expect(executeModuleCommand(client, getModule('product')!, 'list', {}, { all: true }, DEFAULT_CONFIG))
+        .rejects.toMatchObject({ code: '2008' });
+    expect(calls).toBe(pages.length);
+});
+
+test('all accepts an empty list with zero total and a server-selected page size', async () => {
+    let calls = 0;
+    const client = { getZentaoConfig: async () => ({ version: '22.7' }), request: async () => {
+        calls++;
+        return productPage(1, 10, '0');
+    } } as unknown as ZentaoClient;
+    const result = await executeModuleCommand(client, getModule('product')!, 'list', {}, { all: true }, DEFAULT_CONFIG);
+    expect(result.data).toEqual([]);
+    expect(result.meta).toMatchObject({ fetched: 0, total: 0, hasMore: false, processingScope: 'all' });
+    expect(calls).toBe(1);
+});
+
+test('all rejects an explicit starting page before contacting the server', async () => {
+    let calls = 0;
+    const client = { getZentaoConfig: async () => { calls++; return { version: '22.7' }; } } as unknown as ZentaoClient;
+    for (const [params, options] of [[{}, { page: '1' }], [{ pageID: 2 }, {}]] as const) {
+        await expect(executeModuleCommand(client, getModule('product')!, 'list', params, { all: true, ...options }, DEFAULT_CONFIG))
+            .rejects.toMatchObject({ code: '2009' });
+    }
+    expect(calls).toBe(0);
+});
+
 test('all pages are fetched once, processed together, then capped independently of page size', async () => {
     const pages: number[] = [];
     const client = { getZentaoConfig: async () => ({ version: '22.7' }), request: async (_path: string, options: { query: { pageID: string; recPerPage: string } }) => {
