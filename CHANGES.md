@@ -1,8 +1,34 @@
 # Changes
 
-## Unreleased
+## 0.8.0
 
 > **升级提示** 旧脚本中控制终端颜色的 `--color` 改为 `--output-color`，取值仍为 `auto`、`always` 或 `never`。`zentao testcase update 7 --color '#336699'` 设置用例标题颜色，误传旧值会在发送请求前报错。
+
+### ✨ 新特性 (Feat)
+
+- 升级 CLI 后，首次交互运行时会提醒更新已安装的技能。用 `zentao skill update --check` 检查，`zentao skill update` 更新。用包管理器安装的 CLI 可通过 `zentao self update --with-skills --yes` 同时升级 CLI 和技能，跳过本地已修改的技能。（#5）
+- CLI 和 MCP 支持在禅道开源版 22.5～22.7 读取附件和 Bug 内嵌截图。用 `zentao file read '/file-read-42.png' --output screenshot.png` 保存截图，当前账号需有下载权限。（#35）
+- 新增 `project get`、`system get`、`build get`、`testtask get` 和 `release get`，编辑时可自动查询详情并补齐未传入的字段。开源版 22.0～22.3 编辑应用仍需传入完整参数。
+
+### 🐛 修复 (Fix)
+
+- 升级至 `zentao-api 0.9.12`。局部编辑 Bug 时保留指派人、抄送人、截止日期和关联 Bug。编辑产品或执行时保留原访问权限，编辑用例时保留步骤分组和顺序。（#11）
+- 协同文档详情中的 Markdown 若来自快照预览，`doc update` 要求显式传入完整正文，避免预览覆盖原文。
+- 在支持附件批次绑定的版本上，为指定所属对象的普通附件分配独立批次，避免后续保存其他对象时改变附件归属。
+- 旧版禅道拒绝登录凭据或返回登录页时，CLI 不再保存失效的 Token。（PR #19）
+- 创建或编辑用例时，步骤参数中的嵌套 JSON 对象会在发送请求前报错。CLI 和 MCP 帮助改用字符串数组示例。（PR #36）
+
+### ✅ 测试 (Test)
+
+- 补充技能升级与本地修改保护、旧版登录和附件下载、Bug 局部编辑、用例步骤及颜色参数的回归测试。
+
+### 📝 文档 (Docs)
+
+- 更新命令参考、技能升级说明和文件读写指南，补充旧版禅道下载截图的用法和权限要求。
+
+### 🤸 技能更新（Skill）
+
+- **zentao-cli** 补充检查和更新已安装技能的命令。
 
 ## 0.7.0
 
