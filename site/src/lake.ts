@@ -130,7 +130,7 @@ export function setupLake(
   viewport: IntersectionObserverInit,
 ) {
   const turbine = scene.querySelector<HTMLButtonElement>(".wind-turbine")!;
-  const rotor = turbine.querySelector<SVGGElement>(".rotor")!;
+  const rotor = turbine.querySelector<HTMLElement>(".rotor")!;
   const breeze = scene.querySelector<SVGSVGElement>(".lake-breeze")!;
   const surface = scene.querySelector<HTMLButtonElement>(".lake-water")!;
   const position = scene.querySelector<HTMLElement>(".boat-position")!;
@@ -171,7 +171,7 @@ export function setupLake(
     if (!t) return;
     // The target follows the sail, including when the boat turns mid-gust.
     const x = (0.105 + (motion.x - 0.105) * t) * width;
-    const y = 43 + (133 - hull * 0.46) * smoothstep(t);
+    const y = 30 + (87 - hull * 0.45) * smoothstep(t);
     breeze.style.transform = `translate3d(${x * scale}px, ${y * scale}px, 0)`;
   }
 
@@ -179,8 +179,8 @@ export function setupLake(
     if (sailPower === motion.sailPower) return;
     sailPower = motion.sailPower;
     // Bend just the free edge. The mast, hull and printed mark stay fixed.
-    const bow = Math.round(sailPower * 22);
-    sail.setAttribute("d", `M113 20 C${43 - bow} 36 ${18 - bow} 80 3 131 H114`);
+    const bow = Math.round(sailPower * 5);
+    sail.setAttribute("d", `M22.5 4.5 C${9 - bow} 7 ${4 - bow} 16 0.5 26.5 H23`);
     sail.style.opacity = String(Math.min(1, sailPower * 4));
   }
 
@@ -206,29 +206,25 @@ export function setupLake(
   };
 
   const reflectBoat = (x: number, line: number, waves: number) => {
-    // Reflect the sails in short, independently displaced bands of water.
+    // Sample one row of the reflection at a time on the lake's pixel grid.
     water.save();
     water.translate(x, line);
-    water.scale(motion.direction, -1);
-    const depth = height - height / 4;
-    const strip = sprite.naturalHeight / (depth / 2);
-    for (let y = 0; y < depth; y += 2) {
-      // Mirror the rig separately and leave the aft 72 of 192 pixels
-      // clear for the operator, matching the clip on the main sprite.
-      if (y === depth / 4) water.scale(-1, 1);
-      const portion = y < depth / 4 ? 1 : 0.625;
-      const shift = Math.sin(y * 1.8 + waves * 3) * (1 + y / 8);
+    water.scale(-motion.direction, -1);
+    const depth = 16;
+    const strip = sprite.naturalHeight / depth;
+    for (let y = 0; y < depth; y++) {
+      const shift = Math.sin(y * 1.8 + waves * 3) * (0.6 + y / 8);
       water.globalAlpha = 0.48 * (1 - y / depth);
       water.drawImage(
         sprite,
         0,
-        sprite.naturalHeight - (y / 2 + 1) * strip,
-        sprite.naturalWidth * portion,
+        sprite.naturalHeight - (y + 1) * strip,
+        sprite.naturalWidth,
         strip,
-        shift - hull / 2,
-        -y - 2,
-        hull * portion,
-        2,
+        Math.round(shift - hull / 2),
+        -y - 1,
+        hull,
+        1,
       );
     }
     if (sailor.naturalWidth) {
@@ -236,28 +232,28 @@ export function setupLake(
       water.drawImage(
         sailor,
         hull * 0.125,
-        -depth * 0.625,
+        -10,
         hull * 0.375,
-        depth * 0.375,
+        7,
       );
     }
     // The mark stays upright on either tack, including in the reflection.
     if (emblem.naturalWidth) {
       water.scale(-motion.direction, 1);
       water.globalAlpha = 0.16;
-      const center = -motion.direction * emblemOffset + Math.sin(waves * 3) * 2;
+      const center = -motion.direction * emblemOffset + Math.sin(waves * 3);
       water.drawImage(
         emblem,
         center - emblemWidth / 2,
-        -depth * 0.7,
+        -11,
         emblemWidth,
-        depth * 0.4,
+        7,
       );
     }
     water.restore();
   };
 
-  // Only the bottom 32 rows of the scene are repainted.
+  // Only the bottom 21 rows of the scene are repainted.
   const paint = () => {
     const x = motion.x * width;
     const waves = reduced.matches ? 0 : time;
@@ -265,25 +261,25 @@ export function setupLake(
     water.clearRect(-bankWidth, 0, canvas.width, height);
     if (!boat.disabled) {
       trimSail();
-      position.style.transform = `translate3d(${(x - width / 2) * scale}px,${bob * scale}px,0)`;
+      position.style.transform = `translate3d(${Math.round((x - width / 2) * scale)}px,${Math.round(bob * scale)}px,0)`;
       boat.classList.toggle("facing-right", motion.direction > 0);
-      reflectBoat(x, height / 4 + bob, waves);
+      reflectBoat(Math.round(x), 5 + Math.round(bob), waves);
     }
 
     // Stagger the glints so the lake never flashes as a single surface.
     water.fillStyle = "#edffff";
-    const glints = Math.round((32 * canvas.width) / width);
+    const glints = Math.round((24 * canvas.width) / width);
     for (let i = 0; i < glints; i++) {
       const light =
         ((1 + Math.sin(waves * (1.4 + (i % 5) * 0.37) + i * 7)) / 2) ** 4;
       if (light < 0.08) continue;
       const cx = ((17 + i * 83) % canvas.width) - bankWidth;
-      const cy = 12 + ((i * 7) % 18);
-      const size = Math.round((3 + (i % 8)) * light);
+      const cy = 8 + ((i * 7) % 12);
+      const size = Math.round((2 + (i % 5)) * light);
       water.globalAlpha = light * 0.73;
-      water.fillRect(cx - size, cy, size * 2, Math.max(pixel, 1 + (i % 2)));
+      water.fillRect(cx - size, cy, size * 2, pixel);
       if (i % 4 === 0 && light > 0.8)
-        water.fillRect(cx - 1, cy - 2, pixel + 1, 5);
+        water.fillRect(cx, cy - 1, pixel, 2 + pixel);
     }
 
     // Clip the rings at the shoreline, just above the boat's waterline.
@@ -291,20 +287,20 @@ export function setupLake(
     if (!ripples.length) return;
     water.save();
     water.beginPath();
-    water.rect(-bankWidth, 6, canvas.width, height - 6);
+    water.rect(-bankWidth, 4, canvas.width, height - 4);
     water.clip();
-    water.lineWidth = Math.max(1.6, 1 / scale);
+    water.lineWidth = Math.max(1, 1 / scale);
     for (const { x, y, start, tap } of ripples) {
       const age = (time - start) / rippleLifetime;
       if (!tap) {
-        ring(x, y, 10 + age * 74, 1.5 + age * 10, 1 - age);
+        ring(x, y, 7 + age * 49, 1 + age * 7, 1 - age);
         continue;
       }
       // A tap sends out concentric crests from the same point.
       for (let i = 0; i < (reduced.matches ? 1 : 3); i++) {
         const t = age - i * 0.13;
         if (t < 0) break;
-        const radius = 5 + t * (2 - t) * (reduced.matches ? 22 : 92 - i * 18);
+        const radius = 3 + t * (2 - t) * (reduced.matches ? 15 : 61 - i * 12);
         ring(x, y, radius, 1 + radius * 0.15, (1 - age) * (1 - i * 0.16));
       }
     }
@@ -332,7 +328,7 @@ export function setupLake(
       );
       if (traveling || wind.travel) blowAcrossLake();
       if (arrived) motion.catchWind();
-      rotor.style.rotate = `${wind.angle}deg`;
+      rotor.style.setProperty("--gust", String(Math.round(wind.angle)));
     }
     lastTurn = now;
     const elapsed = now - previous;
@@ -352,7 +348,7 @@ export function setupLake(
         time - lastWake >= (sprint ? 0.26 : 0.38)
       ) {
         lastWake = time;
-        addRipple(motion.x * width - motion.direction * hull * 0.28, 10, false);
+        addRipple(motion.x * width - motion.direction * hull * 0.28, 7, false);
       }
       paint();
     }

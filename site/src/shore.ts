@@ -1,4 +1,4 @@
-import type { LakeEffects } from "./lake-effects.js";
+import { lakeHeight, lakeWidth, type LakeEffects } from "./lake-effects.js";
 
 export type ShoreStage = "morning" | "wind" | "halls" | "buildings" | "dusk";
 
@@ -11,32 +11,33 @@ export function paletteDelay(dark: boolean, progress: number) {
   return Math.max(0, distance * twilightDuration - 60);
 }
 
-// Building bounds and the parts of the 2172 × 400 panorama lit by each house.
+// Each window and its reflection share a mask on the 720 × 133 pixel grid.
 const homes = [
-  { bounds: [55, 205, 198, 132], lights: [76, 239, 174, 161] },
-  { bounds: [250, 160, 106, 92], lights: [256, 184, 86, 64] },
-  { bounds: [396, 267, 184, 64], lights: [418, 280, 144, 120] },
+  { bounds: [18, 67, 66, 45], lights: [23, 77, 59, 56] },
+  { bounds: [83, 52, 33, 32], lights: [92, 61, 22, 72] },
+  { bounds: [132, 89, 61, 22], lights: [136, 90, 60, 43] },
 ] as const;
 
 type Box = readonly [number, number, number, number];
 
 function place(element: HTMLElement, [x, y, w, h]: Box) {
-  element.style.left = `${(100 * x) / 2172}%`;
-  element.style.top = `${(100 * y) / 400}%`;
-  element.style.width = `${(100 * w) / 2172}%`;
-  element.style.height = `${(100 * h) / 400}%`;
+  element.style.left = `${(100 * x) / lakeWidth}%`;
+  element.style.top = `${(100 * y) / lakeHeight}%`;
+  element.style.width = `${(100 * w) / lakeWidth}%`;
+  element.style.height = `${(100 * h) / lakeHeight}%`;
 }
 
-// Build three small overlays once, on first use of the lights. Only the
-// golden pixels change, preserving the original railings, glass and waves.
-function unlitGlass(image: HTMLImageElement, box: Box) {
+// Keep the surrounding frame in the unlit patch. Otherwise downsampling
+// blends the bright glass underneath back into the edges of dark windows.
+function windowLayer(image: HTMLImageElement, box: Box, preview = false) {
   const [x, y, width, height] = box;
   const overlay = document.createElement("canvas");
-  place(overlay, box);
   overlay.width = width;
   overlay.height = height;
+  overlay.setAttribute("aria-hidden", "true");
+  place(overlay, box);
   const ctx = overlay.getContext("2d")!;
-  ctx.drawImage(image, -x, -y);
+  ctx.drawImage(image, x, y, width, height, 0, 0, width, height);
   const pixels = ctx.getImageData(0, 0, width, height);
   const data = pixels.data;
   for (let i = 0; i < data.length; i += 4) {
@@ -44,15 +45,18 @@ function unlitGlass(image: HTMLImageElement, box: Box) {
     const red = data[i]!;
     const blue = data[i + 2]!;
     const warm = red - blue * 0.7 - 12;
-    if (warm <= 0 || (row >= 332 && row < 355)) {
-      data[i + 3] = 0;
+    if (preview) {
+      data[i] = 255;
+      data[i + 1] = 242;
+      data[i + 2] = 155;
+      data[i + 3] = warm * 5;
       continue;
     }
-    const light = red * (row < 332 ? 1 : 0.74);
+    if (warm <= 0) continue;
+    const light = red * (row < 114 ? 1 : 0.74);
     data[i] = 3 + light * 0.025;
     data[i + 1] = 10 + light * 0.14;
     data[i + 2] = 16 + light * 0.23;
-    data[i + 3] = warm * 5;
   }
   ctx.putImageData(pixels, 0, 0);
   return overlay;
@@ -72,8 +76,6 @@ export function setupShore(
   const twilight = hero.querySelector<HTMLElement>(".twilight")!;
   const sun = scene.querySelector<HTMLElement>(".sunset")!;
   const disc = sun.querySelector<HTMLElement>(".sun-disc")!;
-  const reflection = document.createElement("span");
-  reflection.className = "hill-reflection";
   const houses = scene.querySelectorAll<HTMLButtonElement>("[data-house]");
   const birds = scene.querySelector<HTMLElement>(".roof-birds")!;
   const towers = scene.querySelector<HTMLButtonElement>(".twin-towers")!;
@@ -92,18 +94,12 @@ export function setupShore(
       image.src = new URL("./lake-night.webp", import.meta.url).href;
   }
 
-  // Reuse the window and reflection masks on both backgrounds. These
-  // temporary highlights never change the user's individual light switches.
+  // The brief highlights leave the individual light switches untouched.
   function prepareLights() {
-    shades.forEach((shade, index) => {
-      const glow = shade.cloneNode() as HTMLCanvasElement;
+    homes.forEach(({ lights }, index) => {
+      const glow = windowLayer(image, lights, true);
       glow.className = "window-glow";
       glow.style.setProperty("--delay", `${index * 190}ms`);
-      const ctx = glow.getContext("2d")!;
-      ctx.drawImage(shade, 0, 0);
-      ctx.globalCompositeOperation = "source-in";
-      ctx.fillStyle = "#fff29b";
-      ctx.fillRect(0, 0, glow.width, glow.height);
       scene.append(glow);
     });
   }
@@ -111,11 +107,8 @@ export function setupShore(
   function setLight(index: number) {
     const shade = shades[index];
     if (!shade) return;
-    // Only the hillside window has its own separate reflection.
-    for (const layer of index === 1 ? [shade, reflection] : [shade]) {
-      layer.getAnimations().forEach((animation) => animation.cancel());
-      layer.classList.toggle("unlit", !lit[index]);
-    }
+    shade.getAnimations().forEach((animation) => animation.cancel());
+    shade.classList.toggle("unlit", !lit[index]);
   }
 
   let crossing: Animation[] = [];
@@ -177,9 +170,6 @@ export function setupShore(
         const start = 0.56 + index * 0.09;
         const offset = [0, start, start + 0.2, 1];
         crossing.push(shade.animate({ opacity: [1, 1, 0, 0], offset }, timing));
-        if (index === 1) {
-          crossing.push(reflection.animate({ opacity: [0, 0, 1, 1], offset }, timing));
-        }
       });
     }
 
@@ -250,10 +240,10 @@ export function setupShore(
   day.addEventListener("load", syncTheme);
   image.alt = "";
   image.addEventListener("load", () => {
-    shades = homes.map(({ lights }) => unlitGlass(image, lights));
+    shades = homes.map(({ lights }) => windowLayer(image, lights));
     // Use the same construction masks on both sides of the crossfade.
     const work = scene.querySelector(".town-work")!.cloneNode(true);
-    night.append(image, ...shades, reflection, work);
+    night.append(image, ...shades, work);
     if (isNight()) shades.forEach((_, index) => setLight(index));
     syncTheme();
   });
@@ -270,7 +260,7 @@ export function setupShore(
         if (lit.every(Boolean)) effects.celebrate("lights");
       } else if (!birds.classList.contains("flying")) {
         const [x, , width] = bounds;
-        birds.style.left = `${(100 * (x + width / 2)) / 2172}%`;
+        birds.style.left = `${(100 * (x + width / 2)) / lakeWidth}%`;
         birds.style.top = house.style.top;
         birds.classList.add("flying");
       }

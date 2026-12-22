@@ -108,20 +108,22 @@
   position: absolute;
   inset: 0;
   clip-path: polygon(
-    0 0, 100% 0, 100% 68%, 44.7% 68%, 44.7% 66.5%, 43.8% 66.5%,
-    43.8% 65%, 42.6% 65%, 42.6% 63.5%, 42.1% 63.5%, 42.1% 62%,
-    41.5% 62%, 41.5% 63.5%, 40.8% 63.5%, 40.8% 65%, 0 65%
+    0 0, 100% 0, 100% 59.4%, 44.86% 59.4%, 44.86% 58.65%,
+    44.58% 58.65%, 44.58% 60.15%, 44.31% 60.15%, 44.31% 60.9%,
+    43.47% 60.9%, 43.47% 59.4%, 43.19% 59.4%, 43.19% 60.15%,
+    42.78% 60.15%, 42.78% 61.65%, 42.5% 61.65%, 42.5% 60.9%,
+    41.81% 60.9%, 41.81% 59.4%, 41.39% 59.4%, 41.39% 58.65%, 0 58.65%
   );
 }
 .sun-disc,
 .sunset::after {
   position: absolute;
-  left: 43%;
+  left: calc(310 / 720 * 100%);
   translate: -50% 0;
 }
 .sun-disc {
   top: 32%;
-  width: 4.6%;
+  width: calc(34 / 720 * 100%);
   aspect-ratio: 1;
   background: linear-gradient(#fffde0 20%, #ffea88 60%, #ff9752);
   clip-path: polygon(
@@ -161,19 +163,20 @@
   position: absolute;
 }
 .cloud {
-  width: clamp(180px, 20vw, 224px);
+  width: calc(144 * var(--scene-pixel));
   aspect-ratio: 4;
   background: url("./sky/cloud.svg") center / contain no-repeat;
   opacity: 0.78;
 }
 .cloud-west {
   left: max(-5%, -88px);
-  bottom: -44px;
+  bottom: -54px;
 }
 .cloud-east {
-  right: max(-6%, -110px);
-  width: clamp(250px, 28vw, 440px);
+  right: max(-3%, -56px);
+  width: calc(158 * var(--scene-pixel));
   top: 88%;
+  aspect-ratio: 158 / 40;
   background-image: url("./sky/cloud-bank.svg");
 }
 .wisp,
@@ -183,19 +186,19 @@
   opacity: 0.58;
 }
 .wisp {
-  top: 2%;
+  top: -8px;
   left: max(22%, 50% - 400px);
-  width: clamp(90px, 10vw, 148px);
+  width: calc(108 * var(--scene-pixel));
 }
 .cloud-low {
   top: calc(100% + min(1vw, 14px));
   left: max(9%, 50% - 590px);
-  width: min(18vw, 260px);
+  width: calc(108 * var(--scene-pixel));
 }
 .airplane {
   top: calc(100% + 14px);
   left: 35%;
-  width: clamp(36px, 3.3vw, 48px);
+  width: calc(32 * var(--scene-pixel));
   aspect-ratio: 32 / 14;
   background: url("./sky/airplane.svg") center / contain no-repeat;
   opacity: 0.88;
@@ -212,7 +215,7 @@
 .flock {
   top: calc(100% + clamp(22px, 2.3vw, 33px));
   left: 41%;
-  width: clamp(60px, 6.5vw, 108px);
+  width: calc(54 * var(--scene-pixel));
   aspect-ratio: 5 / 2;
   opacity: 0.8;
 }
@@ -248,22 +251,15 @@
   opacity: 0.07;
 }
 .moon {
+  --moon-pixel: var(--scene-pixel);
   left: max(37.5%, 50% - 154px);
   top: calc(100% + 34px);
-  width: clamp(36px, 3.8vw, 58px);
-  aspect-ratio: 1;
+  /* The first 29 columns are the trailing cloud. */
+  margin-left: calc(-29 * var(--moon-pixel));
+  width: calc(59 * var(--moon-pixel));
+  aspect-ratio: 59 / 32;
   background: url("./sky/moon.svg") center / contain no-repeat;
   filter: drop-shadow(0 0 16px #75d8ff60);
-}
-.moon::after {
-  content: "";
-  position: absolute;
-  width: 186%;
-  aspect-ratio: 6;
-  bottom: -3%;
-  right: 10%;
-  background: url("./sky/wisp.svg") center / contain no-repeat;
-  opacity: 0.34;
 }
 .stars {
   inset: 0 0 max(-5vw, -72px);
@@ -274,7 +270,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: url("./sky/stars.svg") 0 0 / clamp(480px, 50vw, 690px) auto;
+  background: url("./sky/stars.svg") 0 0 / max(512px, 512 * var(--scene-pixel)) auto;
   mask-image: radial-gradient(
       ellipse var(--reading-area),
       #0001 42%,
@@ -355,9 +351,9 @@
     width: 44px;
   }
   .moon {
+    --moon-pixel: 1.25px;
     left: 82%;
     top: calc(100% + 36px);
-    width: 38px;
   }
   .stars {
     inset: 0;

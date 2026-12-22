@@ -258,9 +258,10 @@ pre {
   --content-width: 1152px;
 }
 .hero {
-  --lake-height: min(18.42vw, 266px);
+  --scene-pixel: min(100vw / 720, 2px);
+  --lake-height: calc(133 * var(--scene-pixel));
   /* Leave room for the turbine blades below the hero buttons. */
-  --lake-overlap: calc(var(--lake-height) / 3 - 34px);
+  --lake-overlap: min(var(--lake-height) / 3 - 34px, 48px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   isolation: isolate;

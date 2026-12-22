@@ -1,9 +1,12 @@
-// Construction uses the original 2172 × 400 artwork coordinates. Fireworks
-// use the lake's half-resolution pixel grid, with the waterline at y = 172.
+// The construction paths, fireworks and water share the panorama's grid.
+export const lakeWidth = 720;
+export const lakeHeight = 133;
+
+const columnWidth = 3;
 const plans = [
-  { left: 1588, right: 1706, top: 258, base: 340, start: 0.32, duration: 0.94 },
-  { left: 1662, right: 1862, top: 158, base: 330, start: 0.91, duration: 1.32 },
-  { left: 1936, right: 2084, top: 238, base: 294, start: 1.79, duration: 0.96 },
+  { left: 527, right: 566, top: 86, base: 115, start: 0.32, duration: 0.94 },
+  { left: 551, right: 621, top: 53, base: 115, start: 0.91, duration: 1.32 },
+  { left: 642, right: 691, top: 79, base: 100, start: 1.79, duration: 0.96 },
 ];
 const roofSparkDuration = 0.53;
 const lastHall = plans[plans.length - 1]!;
@@ -16,7 +19,7 @@ export function columnProgress(age: number, index: number, column: number) {
   const stagger = 0.5 + 0.5 * Math.sin(column * 3.74 + index);
   return clamp(
     (1.3 * (age - plan.start)) / plan.duration -
-      (column * 10 * 0.17) / (plan.right - plan.left) -
+      (column * columnWidth * 0.17) / (plan.right - plan.left) -
       0.13 * stagger,
   );
 }
@@ -32,50 +35,50 @@ function drawHall(
   const { left, right, top, base, start, duration } = plans[index]!;
   const progress = clamp((age - start) / duration);
   const opacity = clamp(age * 6);
-  const center = index === 1 ? 1728 : (left + right) / 2;
+  const center = index === 1 ? 573 : Math.round((left + right) / 2);
   if (progress < 1) {
     ctx.save();
     ctx.globalAlpha = opacity;
     // Continue the distant hills and the near bank through the unbuilt
     // silhouette. Cut holes from the bottom up to reveal the actual façade.
     ctx.clip(outline);
-    ctx.drawImage(panorama, 1024, 150, 508, 194, 1584, 150, 508, 194);
-    ctx.fillStyle = night ? "#062538" : "#155774";
-    for (let x = left; x < right; x += 10) {
-      const edge = 301 - (x - 1588) * 0.12 + Math.sin(x / 23) * 6;
-      ctx.fillRect(x, edge, 10, 86);
+    ctx.drawImage(panorama, 340, 50, 168, 65, 525, 50, 168, 65);
+    ctx.fillStyle = night ? "#082849" : "#105977";
+    for (let x = left; x < right; x += columnWidth) {
+      const edge = Math.round(100 - (x - 527) * 0.12 + Math.sin(x / 8) * 2);
+      ctx.fillRect(x, edge, columnWidth, base - edge);
     }
     ctx.fillStyle = night ? "#12639566" : "#14638e6b";
     ctx.fillRect(left, top, right - left, base - top);
     ctx.fillStyle = "#b5f7ff73";
-    for (let x = left; x < right; x += 18) ctx.fillRect(x, top, 2, base - top);
-    for (let y = base; y > top; y -= 16) ctx.fillRect(left, y, right - left, 2);
+    for (let x = left; x < right; x += 6) ctx.fillRect(x, top, 1, base - top);
+    for (let y = base; y > top; y -= 5) ctx.fillRect(left, y, right - left, 1);
     ctx.strokeStyle = "#d4ffff";
-    ctx.lineWidth = 5;
-    ctx.setLineDash([10, 5]);
-    ctx.lineDashOffset = -age * 36;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([3, 2]);
+    ctx.lineDashOffset = -age * 12;
     ctx.stroke(outline);
-    for (let x = left, i = 0; x < right; x += 10, i++) {
+    for (let x = left, i = 0; x < right; x += columnWidth, i++) {
       const p = columnProgress(age, index, i);
       if (!p) continue;
-      const y = Math.floor((base + 6 - (base - top + 12) * p) / 6) * 6;
-      ctx.clearRect(x, y, 10, base + 10 - y);
+      const y = Math.floor((base + 2 - (base - top + 4) * p) / 2) * 2;
+      ctx.clearRect(x, y, columnWidth, base + 3 - y);
       ctx.fillStyle = i % 3 ? "#f5ffff" : "#65eaff";
-      ctx.fillRect(x, y - 4, 10, 8);
+      ctx.fillRect(x, y - 1, columnWidth, 2);
       ctx.fillStyle = "#00caff9c";
-      ctx.fillRect(x, y + 4, 10, 5);
+      ctx.fillRect(x, y + 1, columnWidth, 2);
     }
     ctx.restore();
     // Continue nearby ripples through the reflection. Broken edges keep
     // the transition from reading as a rectangular patch of water.
     for (let row = 0; row < 8; row++) {
-      const shift = Math.round(Math.sin(row * 17 + index) * 10);
-      const width = 92 + ((row * 19) % 26);
-      const y = 350 + row * 6;
+      const shift = Math.round(Math.sin(row * 17 + index) * 3);
+      const width = 30 + ((row * 6) % 10);
+      const y = 117 + row * 2;
       ctx.globalAlpha = opacity * (1 - progress) * (night ? 0.96 : 0.68);
       ctx.drawImage(
-        panorama, 2066 + shift, y, 96, 6,
-        center + shift - width / 2, y, width, 6,
+        panorama, 678 + shift, y, width, 2,
+        center + shift - width / 2, y, width, 2,
       );
     }
   }
@@ -83,21 +86,21 @@ function drawHall(
   if (settled < 0 || settled >= 1) return;
   ctx.globalAlpha = 1 - settled;
   for (let i = -3; i <= 3; i++) {
-    const x = center + i * (9 + 12 * settled);
-    const y = top - 5 - (32 + Math.cos(i * 5) * 14) * settled;
+    const x = Math.round(center + i * (3 + 4 * settled));
+    const y = Math.round(top - 2 - (11 + Math.cos(i * 5) * 5) * settled);
     ctx.fillStyle = i % 2 ? "#ffe58c" : night ? "#7bfaff" : "#008db7";
-    ctx.fillRect(x - 2, y - 6, 4, 12);
-    ctx.fillRect(x - 6, y - 2, 12, 4);
+    ctx.fillRect(x, y - 2, 1, 5);
+    ctx.fillRect(x - 2, y, 5, 1);
   }
 }
 
 const shells = [
-  { x: 346, y: 73, radius: 61, at: 0.56, dark: "#ce8aff", light: "#8248d4" },
-  { x: 735, y: 70, radius: 58, at: 0.69, dark: "#35ffd2", light: "#008c93" },
-  { x: 541, y: 65, radius: 67, at: 1.08, dark: "#ffce5a", light: "#ed701b" },
+  { x: 229, y: 49, radius: 40, at: 0.56, dark: "#ce8aff", light: "#8248d4" },
+  { x: 487, y: 47, radius: 38, at: 0.69, dark: "#35ffd2", light: "#008c93" },
+  { x: 359, y: 43, radius: 44, at: 1.08, dark: "#ffce5a", light: "#ed701b" },
 ];
 const houseShell = [
-  { x: 374, y: 82, radius: 43, at: 0.48, dark: "#ffcf62", light: "#ed701b" },
+  { x: 248, y: 55, radius: 29, at: 0.48, dark: "#ffcf62", light: "#ed701b" },
 ];
 
 function drawFireworks(
@@ -119,14 +122,14 @@ function drawFireworks(
       // Launch from the water. The head slows and the short trail burns out.
       for (let j = 9; j >= 0; j--) {
         const p = clamp(1 + t / 0.48 - j * 0.022);
-        const px = Math.round(x + (543 - x) * 0.18 * (1 - p));
-        const py = Math.round(171 - (171 - y) * p * (1.6 - 0.6 * p));
+        const px = Math.round(x + (lakeWidth / 2 - x) * 0.18 * (1 - p));
+        const py = Math.round(114 - (114 - y) * p * (1.6 - 0.6 * p));
         ctx.globalAlpha = (1 - j / 10) * clamp(8 * p);
         ctx.fillStyle = color;
-        ctx.fillRect(px - 1, py, 2 + pixel, 4);
+        ctx.fillRect(px - 1, py, 1 + pixel, 3);
         if (j === 0) {
           ctx.fillStyle = "#fff9ce";
-          ctx.fillRect(px, py, 2, 2);
+          ctx.fillRect(px, py, pixel, pixel);
         }
       }
       continue;
@@ -137,7 +140,7 @@ function drawFireworks(
     halo.addColorStop(1, color + "00");
     ctx.globalAlpha = light * (0.12 + 0.26 * Math.exp(-8 * t));
     ctx.fillStyle = halo;
-    ctx.fillRect(x - 80, y - 80, 160, 160);
+    ctx.fillRect(x - 56, y - 56, 112, 112);
 
     // Two staggered rings of embers. Drag slows the initial impulse,
     // then gravity bends both the heads and the tails towards the water.
@@ -160,32 +163,32 @@ function drawFireworks(
         const py = Math.round(y + vy * distance + radius * u * (0.56 * u - 0.1));
         ctx.globalAlpha = fade * (1 - j / (tail + 1)) ** 1.55;
         ctx.fillStyle = color;
-        const width = j ? Math.max(pixel, 2) : (inner ? 2 : 3) + pixel;
+        const width = j ? pixel : (inner ? 1 : 2) + pixel;
         if (!j && !inner && night) {
           ctx.globalAlpha = fade * 0.2;
-          ctx.fillRect(px - 3, py - 3, 7 + pixel, 7 + pixel);
+          ctx.fillRect(px - 2, py - 2, 4 + pixel, 4 + pixel);
           ctx.globalAlpha = fade;
         }
         ctx.fillRect(px - 1, py - 1, width, width);
         if (j) continue;
         if (!inner && i % 4 === 0 && u < 0.76) {
-          ctx.fillRect(px - 4, py, 10, 2);
-          ctx.fillRect(px, py - 4, 2, 10);
+          ctx.fillRect(px - 3, py, 7, 1);
+          ctx.fillRect(px, py - 3, 1, 7);
         }
         ctx.fillStyle = "#fffce1";
-        ctx.fillRect(px, py, inner ? 1 : 2, inner ? 1 : 2);
+        ctx.fillRect(px, py, pixel, pixel);
       }
     }
     // Cast broken streaks across the water, behind the boat and its wake.
     ctx.fillStyle = color;
-    for (let row = 0; row < 10; row++) {
+    for (let row = 0; row < 8; row++) {
       const offset = Math.sin(row * 43 + 2 * t);
       ctx.globalAlpha = light * (0.62 - 0.04 * row);
       ctx.fillRect(
-        Math.round(x - 12 + offset * 0.5 * radius),
-        176 + row * 2,
-        7 + ((row * 11) % 24),
-        1 + (row % 2),
+        Math.round(x - 8 + offset * 0.5 * radius),
+        117 + row * 2,
+        5 + ((row * 7) % 16),
+        1,
       );
     }
   }
@@ -250,15 +253,15 @@ export class LakeEffects {
   advance(seconds: number, pixel: number) {
     if (!this.ctx) {
       const layer = document.createElement("canvas");
-      layer.width = 1086;
-      layer.height = 200;
+      layer.width = lakeWidth;
+      layer.height = lakeHeight;
       layer.className = "lake-effects";
       layer.setAttribute("aria-hidden", "true");
       this.ctx = layer.getContext("2d")!;
       this.scene.insertBefore(layer, this.scene.querySelector(".lake-breeze"));
     }
     const ctx = this.ctx;
-    ctx.clearRect(0, 0, 1086, 200);
+    ctx.clearRect(0, 0, lakeWidth, lakeHeight);
     const night = this.scene.closest<HTMLElement>(".hero")!.dataset.shore === "night";
     const build = this.construction;
     if (build?.panorama.complete && !build.panorama.naturalWidth)
@@ -266,7 +269,6 @@ export class LakeEffects {
     if (build?.panorama.naturalWidth) {
       build.age += seconds;
       ctx.save();
-      ctx.scale(0.5, 0.5);
       build.paths.forEach((path, i) =>
         drawHall(ctx, build.panorama, path, i, build.age, night),
       );

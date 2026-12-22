@@ -12,19 +12,31 @@
   --night-banks: url("./lake-banks-night.webp");
   position: relative;
   isolation: isolate;
-  aspect-ratio: 2172 / 400;
+  aspect-ratio: 720 / 133;
 }
+.panorama-mask,
 .panorama {
   position: absolute;
   inset: 0;
-  background: url("./lake.webp") center bottom / 100% 100% no-repeat;
+}
+.panorama-mask {
   /* Give both panoramas a single edge over the sky, even at fractional
      row heights. The boat and its speech bubble stay outside the crop. */
   mask-image: linear-gradient(transparent 1px, #000 3px);
-  mask-clip: no-clip;
 }
-/* The original film has three matching strips in the 2172 × 400 panorama.
-   Keep the completed lake as the default, including when scripting is off. */
+.panorama {
+  background: url("./lake.webp") center bottom / 100% 100% no-repeat;
+}
+/* Avoid dropping whole window frames when reducing the image on a 1x phone. */
+@media (min-width: 720px), (min-resolution: 2dppx) {
+  .panorama,
+  .rotor,
+  .window-glow {
+    image-rendering: pixelated;
+  }
+}
+/* Each transparent layer has two frames on the panorama's grid. Keeping
+   the same origin avoids seams around foliage and changing reflections. */
 .town-work,
 .town-work i {
   position: absolute;
@@ -38,47 +50,20 @@
   display: block;
 }
 .town-work i {
-  background-size: 100% 100%;
+  background-size: 100% 200%;
+  background-repeat: no-repeat;
 }
 .town-work .meadow {
-  top: 60%;
-  left: 16.943%;
-  width: 14.733%;
-  background-image: url("./lake-meadow.webp");
-}
-.town-work :is(.hills, .pavilions) {
-  left: 69.245%;
-  width: 28.729%;
+  background-image: url("./lake-meadow.webp?no-inline");
 }
 .town-work .hills {
   background-image: url("./lake-hills.webp");
 }
 .town-work .pavilions {
-  background-image: url("./lake-halls.webp");
-}
-/* A manual theme change can happen before the evening in the script.
-   Tint the same clearings and let the lit roofs show below the tree line. */
-.night-shore .town-work {
-  mask-image: linear-gradient(
-    90deg, transparent 17%, black 18.5% 28%, transparent 31% 69%,
-    black 73% 95%, transparent 98%
-  );
+  background-image: url("./lake-halls.webp?no-inline");
 }
 .night-shore .town-work i {
-  background-color: #124460;
-  background-blend-mode: multiply;
-}
-.night-shore .town-work :is(.hills, .pavilions)::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(var(--night-horizon) 48%, transparent 65%);
-}
-.night-shore .pavilions {
-  clip-path: polygon(
-    42% 0, 82% 0, 82% 51%, 75% 57%, 75% 61%, 69% 65%, 72% 70%,
-    64% 73%, 58% 73%, 54% 69%, 46% 73%, 45% 66%, 42% 58%
-  );
+  background-position: bottom;
 }
 :is([data-stage="halls"], [data-stage="buildings"]) .hills,
 [data-stage="buildings"] :is(.meadow, .pavilions) {
@@ -165,22 +150,7 @@
 .hero[data-shore="night"] .night-shore {
   opacity: 1;
 }
-.hill-reflection {
-  position: absolute;
-  left: 13.3%;
-  top: 89.5%;
-  width: 2.1%;
-  height: 6.2%;
-  background:
-    linear-gradient(#ffd58766 0 0) 50% 0 / 29% 11%,
-    linear-gradient(#ffca6a52 0 0) 100% 19% / 38% 14%,
-    linear-gradient(#ffd58772 0 0) 36% 43% / 47% 12%,
-    linear-gradient(#ffca6a54 0 0) 13% 64% / 33% 16%,
-    linear-gradient(#ffd58733 0 0) 61% 100% / 60% 10%;
-  background-repeat: no-repeat;
-}
-.night-shore canvas,
-.hill-reflection.unlit {
+.night-shore canvas {
   opacity: 0;
 }
 .night-shore canvas.unlit {
@@ -226,12 +196,12 @@
   right: 4%;
   bottom: 0;
 }
-/* The orbit's viewBox uses the original panorama's coordinates. */
+/* The orbit and hall outlines use the same coordinates as the panorama. */
 .twin-towers {
-  left: 81.0313%;
-  top: 8%;
-  width: 11.7864%;
-  height: 67%;
+  left: calc(584 / 720 * 100%);
+  top: calc(10 / 133 * 100%);
+  width: calc(85 / 720 * 100%);
+  height: calc(90 / 133 * 100%);
   color: #427b95;
 }
 .twin-towers svg {
@@ -252,15 +222,16 @@
 }
 .window-glow {
   opacity: 0;
+  pointer-events: none;
   filter: drop-shadow(0 0 4px #ffb52c) drop-shadow(0 0 8px #ffbc45b3);
 }
 /* Keep the clickable strip at roof level, below the orbit of the towers.
    The spire extends above it in the original panorama. */
 .east-halls {
-  left: 72.928%;
-  width: 23.389%;
-  top: 58%;
-  height: 27.5%;
+  left: calc(525 / 720 * 100%);
+  width: calc(168 / 720 * 100%);
+  top: calc(77 / 133 * 100%);
+  height: calc(38 / 133 * 100%);
 }
 .east-halls svg {
   width: 100%;
@@ -275,7 +246,7 @@
   fill: #70f4ff;
   fill-opacity: 0.38;
   stroke: white;
-  stroke-width: 3;
+  stroke-width: 1;
   stroke-linejoin: round;
   stroke-dasharray: 1;
   pointer-events: visiblePainted;
@@ -284,7 +255,7 @@
   top: 0;
   left: 0;
   translate: -50% -50%;
-  width: max(42px, 6.6%);
+  width: max(42px, 48 / 720 * 100%);
   color: #33799f;
   filter: drop-shadow(0 1px #ffffffb3);
   opacity: 0;
@@ -299,15 +270,15 @@
 .mainsail path {
   opacity: 0;
 }
-/* Anchor the mast in the shrubs at (204, 196) in the 2172 × 400 panorama. */
+/* The hub is at (68, 30), with the mast behind the ridge at row 66. */
 .wind-turbine {
   position: absolute;
-  left: 5.16%;
+  left: calc(38 / 720 * 100%);
   top: 0;
-  width: 8.47%;
-  color: #2d6586;
-  --shade: #78b9d2;
-  --face: #f6fcff;
+  width: calc(60 / 720 * 100%);
+  color: #1e5374;
+  --shade: #78bacf;
+  --face: #fffdf1;
 }
 .wind-turbine svg {
   display: block;
@@ -321,16 +292,28 @@
   --face: #81bcd6;
 }
 .rotor {
-  transform: rotate(-18deg);
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 1;
+  pointer-events: none;
+  /* Three blades repeat after 120 one-degree frames, with frame 119 at 100%. */
+  --degree: calc(100% / 119);
+  --offset: calc(var(--gust, 0) * var(--degree));
+  background: url("./turbine.webp") center var(--offset) / 100% 12000% repeat-y;
+}
+[data-theme="dark"] .hero:not([data-shore]) .rotor,
+.hero[data-shore="night"] .rotor {
+  filter: brightness(0.73) saturate(1.4);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .night-shore :is(canvas, .hill-reflection) {
+  .night-shore canvas {
     transition: opacity 220ms ease-out;
   }
   .wind-turbine,
   .wind-turbine [fill] {
     transition: color 1.35s, fill 1.35s;
   }
+  .rotor,
   .sailboat-art,
   .sailor img {
     transition: filter 1.35s;
@@ -355,7 +338,7 @@
     animation-play-state: paused;
   }
   .rotor {
-    animation: turbine-turn 26s linear infinite;
+    animation: turbine-turn 26s steps(360) infinite;
     animation-play-state: paused;
   }
   .lake-scene.in-view .rotor {
@@ -407,7 +390,7 @@
 }
 @keyframes turbine-turn {
   to {
-    transform: rotate(342deg);
+    background-position-y: calc(var(--offset) + 360 * var(--degree));
   }
 }
 .lake-water {
@@ -415,7 +398,7 @@
   left: 0;
   bottom: 0;
   width: 100%;
-  height: 16%;
+  height: calc(21 / 133 * 100%);
 }
 .lake-water::before {
   content: "";
@@ -438,7 +421,7 @@
 .boat-position {
   position: absolute;
   left: 50%;
-  bottom: 12%;
+  bottom: calc(16 / 133 * 100%);
   translate: -50% 0;
 }
 .chat-invite {
@@ -446,7 +429,7 @@
   z-index: 1;
   bottom: calc(100% + 4px);
   left: calc(50% - 1em);
-  width: 6.65em;
+  width: 6.625em;
   height: 3.5em;
   padding-bottom: 1em;
   font-size: clamp(14px, 1.25vw, 16px);
@@ -465,7 +448,7 @@
   position: absolute;
   right: -0.35em;
   bottom: -0.5em;
-  width: 1.8em;
+  width: 2em;
 }
 .chat-invite:is(:hover, :focus-visible) {
   color: #007da2;
@@ -519,31 +502,24 @@
 }
 .sailboat-art {
   position: relative;
-  width: clamp(44px, 5.6vw, 81px);
+  width: max(44px, 40 * var(--scene-pixel));
+  image-rendering: pixelated;
   pointer-events: none;
+}
+.sailboat-art > img:first-child,
+.sailor img {
+  width: 100%;
 }
 .sailboat-emblem {
   position: absolute;
-  left: 39%;
+  left: 37.5%;
   top: 50%;
-  width: max(16px, 36%);
+  width: 40%;
   aspect-ratio: 1;
   object-fit: contain;
   translate: -50% -50%;
 }
-/* Keep the forward sail and replace the aft sail with the operator.
-   The original pennant and hull point in opposite directions. */
-.sailboat-art > img:first-child {
-  clip-path: inset(0 37.5% 24% 0);
-}
-.sailboat-art::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("./sailboat.webp") center / contain no-repeat;
-  clip-path: inset(75% 0 0);
-}
-.sailboat-art::after,
+/* Turn the boat as a unit, keeping the printed mark readable on both tacks. */
 .sailboat.facing-right :is(.sailboat-art, .sailboat-emblem) {
   scale: -1 1;
 }
@@ -553,7 +529,7 @@
 .sailor {
   position: absolute;
   right: 0;
-  bottom: 25%;
+  bottom: calc(7 / 36 * 100%);
   width: 37.5%;
 }
 .sailor svg {
@@ -596,13 +572,17 @@
     translate: none;
   }
 }
-/* Keep the interactive panorama centered. Reveal the two ends of one
-   continuous strip, overlapping its feathered edges with the original. */
+/* Extend the mask all the way across the banks, keeping the interactive
+   scene centered. Each end of the strip repeats 12 columns of the center. */
 @container (width > 1440px) {
-  .lake-scene {
+  .lake-scene,
+  .panorama {
     width: 1440px;
     margin-inline: auto;
     --overlap: 24px;
+  }
+  .panorama-mask {
+    inset-inline: calc(50% - 50cqw);
   }
   :is(.panorama, .night-shore:not(:empty))::before,
   :is(.panorama, .night-shore:not(:empty))::after {
@@ -650,9 +630,6 @@
   /* Keep the hand clear of the towers when the boat reaches the east pier. */
   .chat-invite {
     left: calc(50% - 3.5em);
-  }
-  #turbine-blade path:first-child {
-    stroke: currentColor;
   }
   .wind-turbine::before {
     inset: -9px -9px -2px;

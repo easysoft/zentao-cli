@@ -19,7 +19,8 @@
 }
 .sky-visitors button {
   position: absolute;
-  width: var(--size);
+  /* Each SVG unit covers one cell of the landscape below. */
+  width: calc(var(--size) * var(--scene-pixel));
   min-height: 44px;
   border-radius: 15%;
   --duration: 1.6s;
@@ -37,7 +38,7 @@
   filter: brightness(1.08) drop-shadow(0 3px 0 #15456826);
 }
 .sky-visitors .balloon {
-  --size: clamp(70px, 6.6vw, 106px);
+  --size: 44;
   --action: balloon-rise;
   --duration: 2.5s;
   margin-right: 24%;
@@ -52,7 +53,7 @@
   opacity: 0.72;
 }
 .sky-visitors .kite {
-  --size: clamp(105px, 10vw, 158px);
+  --size: 68;
   --action: kite-loop;
   margin-left: 10%;
   margin-bottom: 9%;
@@ -61,19 +62,19 @@
   transform-origin: 47% 63%;
 }
 .sky-visitors .whale {
-  --size: clamp(144px, 13.2vw, 210px);
+  --size: 78;
   --action: whale-dive;
 }
 .whale-spray {
   transform-origin: 24px 7px;
 }
 .sky-visitors .glider {
-  --size: clamp(120px, 11.5vw, 180px);
+  --size: 80;
   --action: glider-turn;
   --duration: 2.2s;
 }
 .sky-visitors .saucer {
-  --size: clamp(98px, 8.8vw, 142px);
+  --size: 66;
   --action: saucer-pass;
   --duration: 2.6s;
 }
