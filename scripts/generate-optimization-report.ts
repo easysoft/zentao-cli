@@ -33,7 +33,7 @@ const manual = [
     ['JSON 与 raw', 'JSON 包含 ok/data/meta 并保留 desc 中的 HTML；raw 为服务器响应结构。',
         [`${prefix} product get ${f.product} --format=json`, `${prefix} product get ${f.product} --format=raw`]],
     ['终端表格和 Markdown', '表格有精简列与明确截断标记，Markdown 保留完整文字；quiet 仍输出结果。',
-        [`${prefix} bug list --product ${f.product} --format=table --quiet`, `${prefix} bug list --product ${f.product} --format=markdown --color never`]],
+        [`${prefix} bug list --product ${f.product} --format=table --quiet`, `${prefix} bug list --product ${f.product} --format=markdown --output-color never`]],
     ['SQL 与点号列名', 'code 是字符串 007，flag 是字符串 true；a.b 显示为字面量列名，值为 1。',
         [`${prefix} db query --sql "SELECT '007' AS code, 'true' AS flag" --no-count --format=json`, `${prefix} db query --sql 'SELECT 1 AS \`a.b\`' --no-count --format=table`]],
     ['知识 POST 搜索', '使用实际 AI 知识库；支持重复关键词、数字数组和页大小，返回统一 JSON。',

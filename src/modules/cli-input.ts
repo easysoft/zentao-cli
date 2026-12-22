@@ -100,6 +100,9 @@ export async function prepareCliParams(mod: ModuleDefinition, action: ModuleActi
         if (name === 'deadline' && typeof value === 'string' && /^\d+$/.test(value.trim())) {
             invalid('--deadline', '截止日期请用 YYYY-MM-DD，设置整条命令的超时时间请用 --command-timeout <毫秒>');
         }
+        if (name === 'color' && typeof value === 'string' && /^(auto|always|never)$/i.test(value.trim())) {
+            invalid('--color', '设置终端输出颜色请用 --output-color，--color 用于设置用例标题颜色');
+        }
         const schema = definitions.find(param => param.name === name);
         // Do not let the array parser turn a nested step map into ordinary step
         // text. Only a value that parses as one complete JSON object (after

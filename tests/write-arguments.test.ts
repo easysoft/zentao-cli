@@ -31,7 +31,13 @@ describe('CLI write argument regressions', () => {
                     return Response.json({ id: 101, product: Number(productID), title: body.title });
                 }
                 if (/^\/bugs\/(329|330)$/.test(path)) {
-                    if (request.method === 'GET') return Response.json({ bug: { steps: '<b>**saved**</b>', title: 'Bug' } });
+                    if (request.method === 'GET') return Response.json({ bug: {
+                        steps: '<b>**saved**</b>', title: 'Bug', assignedTo: 'dev', mailto: 'qa,pm', deadline: '2027-01-02', relatedBug: '8,9',
+                    } });
+                    return Response.json({ status: 'success' });
+                }
+                if (path === '/testcases/7') {
+                    if (request.method === 'GET') return Response.json({ testcase: { title: 'Original', color: '#ff0000' } });
                     return Response.json({ status: 'success' });
                 }
                 if (path === '/weeklies/3') {
@@ -195,6 +201,24 @@ describe('CLI write argument regressions', () => {
         const result = await run(['task', 'update', '123', '--desc=ignored', `--data=${JSON.stringify({ desc, story: 1794, deadline: '2026-09-19' })}`]);
         expect(result.exitCode).toBe(2);
         expect(requests).toEqual([]);
+    });
+
+    test('testcase title color is independent of terminal output color', async () => {
+        const result = await run(['--output-color=never', 'testcase', 'update', '7', '--color', '#336699']);
+        expect(result.exitCode, result.stderr).toBe(0);
+        expect(requests.at(-1)).toMatchObject({ method: 'PUT', path: '/testcases/7', body: { title: 'Original', color: '#336699' } });
+    });
+
+    test('partial bug edits preserve recipients and related bugs unless explicitly cleared', async () => {
+        const edit = await run(['bug', 'update', '329', '--title=Updated']);
+        expect(edit.exitCode, edit.stderr).toBe(0);
+        expect(requests.map(request => request.method)).toEqual(['GET', 'PUT']);
+        expect(requests.at(-1)?.body).toMatchObject({
+            title: 'Updated', assignedTo: 'dev', mailto: ['qa', 'pm'], deadline: '2027-01-02', relatedBug: ['8', '9'],
+        });
+        const clear = await run(['bug', 'update', '329', '--data={"mailto":[],"deadline":""}']);
+        expect(clear.exitCode, clear.stderr).toBe(0);
+        expect(requests.at(-1)?.body).toMatchObject({ assignedTo: 'dev', mailto: [], deadline: '', relatedBug: ['8', '9'] });
     });
 
     describe('Markdown request fields', () => {

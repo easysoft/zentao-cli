@@ -13,7 +13,7 @@
         "parse5": "8.0.0",
         "toml-eslint-parser": "^0.12.0",
         "turndown": "^7.2.5",
-        "zentao-api": "0.9.11",
+        "zentao-api": "0.9.12",
         "zod": "^4.6.7",
       },
       "devDependencies": {
@@ -334,7 +334,7 @@
 
     "xdg-basedir": ["xdg-basedir@5.1.0", "", {}, "sha512-GCPAHLvrIH13+c0SuacwvRYj2SxJXQ4kaVTT5xgL3kPrz56XxkF21IGhjSE1+W0aw7gpBWRGXLCPnPby6lSpmQ=="],
 
-    "zentao-api": ["zentao-api@0.9.11", "", { "dependencies": { "parse5": "8.0.0" } }, "sha512-GbzTcFaU1kohtpHPvRGRi5Snl6ZGgMrCbx18hxNHzww3bUJEhVbXAzkSbJ/7OjYPE1BwkIbsdrOu9SZ9bocZnw=="],
+    "zentao-api": ["zentao-api@0.9.12", "", { "dependencies": { "parse5": "8.0.0" } }, "sha512-N9So5GU/K0JrhpHUyeu/pZG+31CW96AQdB9IvJsq1Lk86GiMMA6K2wL3Opj1HnoQUAHRWEq6ET3B8cyOvB1x/A=="],
 
     "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 

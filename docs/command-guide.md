@@ -100,7 +100,9 @@ zentao self update --with-skills --yes  # 同时升级包管理器安装的 CLI 
 
 stdout 用于结果和批量报告；stderr 用于进度、诊断和无法产生结果的错误。JSON 模式的参数错误也是 `{ok:false,error}`。退出码：0 成功、1 执行失败、2 用法错误、130 取消。
 
-`--no-input` 禁止浏览器和所有提示；`--yes` 只确认明确操作；`--quiet` 压制进度，保留结果和错误。`--color auto|always|never` 独立控制终端颜色。`--timeout` 限制单次 HTTP 请求，`--command-timeout` 限制整条命令，包括登录、预取与执行，单位均为毫秒。
+`--no-input` 禁止浏览器和所有提示；`--yes` 只确认明确操作；`--quiet` 压制进度，保留结果和错误。`--output-color auto|always|never` 控制终端颜色。`--timeout` 限制单次 HTTP 请求，`--command-timeout` 限制整条命令，包括登录、预取与执行，单位均为毫秒。
+
+旧脚本请将终端颜色选项 `--color` 改为 `--output-color`，取值不变。`zentao testcase update 7 --color '#336699'` 设置用例标题颜色，JSON 和 MCP 使用 `color` 字段。
 
 `login` / `logout` 保留根级入口，`login` 默认选中账号。`token` 保留纯文本和 JSON/raw 输出，`mcp` 直接启动服务，`mcp-server` 保留 HTTP 快捷入口；`mcp serve` / `mcp install` 同样可用。
 

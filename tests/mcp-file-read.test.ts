@@ -137,6 +137,25 @@ test('MCP file/read returns labelled Base64 for binary and empty files in either
     }
 });
 
+test('MCP reads an embedded Bug screenshot through the authenticated 22.7 download endpoint', async () => {
+    const calls: Array<{ path: string; token: string | null }> = [];
+    const mcp = await createMcpTestClient(req => {
+        const url = new URL(req.url);
+        if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '22.7' });
+        calls.push({ path: url.pathname + url.search, token: req.headers.get('Token') });
+        return new Response(Uint8Array.of(0, 255), { headers: { 'Content-Type': 'image/png' } });
+    }, ['--modules', 'file', '--read-only']);
+    try {
+        for (const stream of [0, 1]) {
+            const result = await mcp.client.callTool({
+                name: 'zentao_file', arguments: { action: 'read', url: mcp.siteUrl + 'file-read-42.png', params: { stream } },
+            });
+            expect(result.structuredContent).toEqual({ data: { encoding: 'base64', content: 'AP8=' } });
+            expect(calls.splice(0)).toEqual([{ path: '/api.php/v2/files/42/download', token: 'test-token' }]);
+        }
+    } finally { await mcp.close(); }
+});
+
 test('MCP binds a qualified URL to the client selected after a profile switch', async () => {
     const paths: string[] = [];
     const upstream = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch(req) {

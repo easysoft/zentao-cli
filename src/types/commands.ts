@@ -8,7 +8,7 @@ export interface GlobalOptions {
     preferPassword?: boolean;
     input?: boolean;
     quiet?: boolean;
-    color?: 'auto' | 'always' | 'never';
+    outputColor?: 'auto' | 'always' | 'never';
     commandTimeout?: number;
     signal?: AbortSignal;
     /** 默认输出格式，可被子命令 `--format` 覆盖 */

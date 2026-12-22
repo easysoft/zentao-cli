@@ -223,7 +223,7 @@ zentao link parse 'https://zentao.example.com/bug-view-329.html' --format=json
 
 ### API 覆盖与版本兼容
 
-CLI 使用 `zentao-api 0.9.11` 的注册表，提供 43 个模块、370 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
+CLI 使用 `zentao-api 0.9.12` 的注册表，提供 43 个模块、375 个操作，覆盖问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
 
 | 场景 | CLI 示例 | 使用条件 |
 | --- | --- | --- |
@@ -243,7 +243,9 @@ CLI 和 stdio MCP 保存富文本时可以上传本机图片。图片上传失�
 
 按 GID 查询时，可用 `zentao file get <已编码的GID> --object-type doc --object-id 21` 优先匹配指定文档。禅道可能回退到全局查询，使用返回的附件前应核对 `objectType`、`objectID` 和 `gid`。
 
-`zentao file read 42 --output ./attachment.pdf` 将附件流式写入文件，下载成功后替换目标文件。普通终端和 JSON 输出使用 Base64。`--format=raw` 可将原始字节重定向到管道，显式指定 `--stream=1` 时输出服务端返回的 Base64 文本。MCP 的 `file/read` 在 `data` 中返回 `{encoding:"base64",content:"…"}`。大附件优先使用 CLI 的 `--output`。
+`file read` 支持禅道开源版 22.5、企业版 14.0、旗舰版 9.0、IPD 6.0 及各系列更新版本。开源版 22.5～22.7 使用下载接口，23.0 起使用读取接口。读取 Bug 正文中的 `file-read` 截图链接也需要附件下载权限。
+
+`zentao file read 42 --output ./attachment.pdf` 将附件流式写入文件，下载成功后替换目标文件。普通终端和 JSON 输出使用 Base64。`--format=raw` 可将原始字节重定向到管道，显式指定 `--stream=1` 时输出 Base64 文本。MCP 的 `file/read` 在 `data` 中返回 `{encoding:"base64",content:"…"}`。大附件优先使用 CLI 的 `--output`。
 
 可以把图片地址或附件下载链接直接作为位置参数。相对链接使用当前站点，带域名的链接需要匹配所选站点的协议、主机、端口和安装目录。链接与 `--file-id`、`--ids` 互斥。带有 `&` 的链接请用引号包起来。
 
@@ -321,7 +323,7 @@ zentao doc create-my-doc --space-id 1 --lib-id 2 --title '登录说明' \
 zentao doc update 123 --content '![新版登录页面](<file:./登录 页面.png> "新版界面")'
 ```
 
-`doc update` 中的 `--content` 会替换整篇正文。只修改标题时，CLI 不会上传原正文里引用的本地文件。
+`doc update` 中的 `--content` 会替换整篇正文。如果详情中的 Markdown 是由协同文档快照生成的预览，更新时必须显式传入完整正文，省略 `--content` 会在发送更新请求前报错。
 
 HTML 字段可直接写 `<img>`，也可用 `--markdown` 转换 Markdown。以下示例在 Bug 重现步骤中插入截图。
 
@@ -468,7 +470,9 @@ zentao self update --with-skills --yes  # 同时升级包管理器安装的 CLI 
 
 stdout 用于结果和批量报告；stderr 用于进度、诊断和无法产生结果的错误。JSON 模式的参数错误也是 `{ok:false,error}`。退出码：0 成功、1 执行失败、2 用法错误、130 取消。
 
-`--no-input` 禁止浏览器和所有提示；`--yes` 只确认明确操作；`--quiet` 压制进度，保留结果和错误。`--color auto|always|never` 独立控制终端颜色。`--timeout` 限制单次 HTTP 请求，`--command-timeout` 限制整条命令，包括登录、预取与执行，单位均为毫秒。
+`--no-input` 禁止浏览器和所有提示；`--yes` 只确认明确操作；`--quiet` 压制进度，保留结果和错误。`--output-color auto|always|never` 控制终端颜色。`--timeout` 限制单次 HTTP 请求，`--command-timeout` 限制整条命令，包括登录、预取与执行，单位均为毫秒。
+
+旧脚本请将终端颜色选项 `--color` 改为 `--output-color`，取值不变。`zentao testcase update 7 --color '#336699'` 设置用例标题颜色，JSON 和 MCP 使用 `color` 字段。
 
 MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST 搜索可供只读工具使用；SQL 查询保守地留在写工具组。HTTP MCP 不发现或执行本地文件上传；stdio 可上传。取消涵盖认证和业务调用，取消一个并发调用不会终止其他调用。
 

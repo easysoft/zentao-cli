@@ -102,13 +102,13 @@ test('offline discovery uses a stale profile or the full tree when no version is
 test('URL-only discovery caches by installation and never bypasses business version checks', async () => {
     const env = { ZENTAO_URL: server.url.origin };
     const tab = await run(['completion', 'candidates', '--', 'file', 're'], '', env);
-    expect(tab).toEqual({ exitCode: 0, stdout: '', stderr: '' });
+    expect(tab).toEqual({ exitCode: 0, stdout: 'read\n', stderr: '' });
     const same = await run(['help', 'file', '--format=json'], '', { ZENTAO_URL: env.ZENTAO_URL + '/' });
-    expect(JSON.parse(same.stdout).data.commands.map((cmd: { name: string }) => cmd.name)).not.toContain('read');
+    expect(JSON.parse(same.stdout).data.commands.map((cmd: { name: string }) => cmd.name)).toContain('read');
     expect(calls).toHaveLength(1);
     await run(['--help'], '', { ZENTAO_URL: env.ZENTAO_URL + '/other' });
     expect(calls.map(call => call.path)).toEqual(['/', '/other/']);
-    const business = await run(['file', 'read', '1', '--format=json'], '', { ...env, ZENTAO_ACCOUNT: 'test', ZENTAO_TOKEN: 'test-token' });
+    const business = await run(['my', 'profile', '--format=json'], '', { ...env, ZENTAO_ACCOUNT: 'test', ZENTAO_TOKEN: 'test-token' });
     expect(JSON.parse(business.stderr).error.code).toBe('2010');
     expect(calls.map(call => call.path)).toEqual(['/', '/other/', '/']);
 });
@@ -138,7 +138,7 @@ test('consecutive completions avoid repeated timeouts and explicit help can retr
     let requests = 0;
     server.reload({ async fetch() {
         if (++requests === 1) await Bun.sleep(900);
-        return Response.json({ version: '22.7' });
+        return Response.json({ version: '22.4' });
     } });
     for (let i = 0; i < 3; i++) {
         expect(await run(args, '', env)).toEqual({ exitCode: 0, stdout: 'read\n', stderr: '' });
@@ -214,12 +214,20 @@ test('link-case sends paired case versions through the business flag', async () 
         body: { case: [42, 53], version: [2, 1] },
     });
 });
-test('only the parsed color option enables ANSI for a Markdown detail', async () => {
+test.each([['--color', 'auto'], ['--color=always'], ['--color', 'never']].map(args => ({ args })))(
+    'rejects the old terminal color mode before updating a testcase: %j', async ({ args }) => {
+        const result = await run(['testcase', 'update', '7', ...args, '--format=json']);
+        expect(result.exitCode).toBe(2);
+        expect(JSON.parse(result.stderr).error).toMatchObject({ code: '2009', message: expect.stringContaining('--output-color') });
+        expect(calls).toEqual([]);
+    },
+);
+test('only the parsed output color option enables ANSI for a Markdown detail', async () => {
     const args = ['product', 'get', '1', '--format=markdown'];
-    const plain = await run(['--assistant', '--color=always', ...args]);
+    const plain = await run(['--assistant', '--output-color=always', ...args]);
     expect(plain.exitCode, plain.stderr).toBe(0);
     expect(plain.stdout).toBe('* id: 1\n* name: Original\n');
-    const colored = await run(['--color=always', '--assistant', '--color=never', ...args]);
+    const colored = await run(['--output-color=always', '--assistant', '--output-color=never', ...args]);
     expect(colored.exitCode, colored.stderr).toBe(0);
     expect(colored.stdout).toBe(Bun.markdown.ansi(plain.stdout.trimEnd()) + '\n');
 });
@@ -291,6 +299,7 @@ for (const args of [['version'], ['profile', 'list'], ['profile', 'show'], ['con
 
 for (const args of [['unknown'], ['product', 'list', '--paeg=2'], ['product', 'create', '--name=x', '--name=y'],
     ['--command-timeout=0', 'version'], ['--deadline=30000', 'product', 'list'],
+    ['--color=always', 'product', 'list'], ['--output-color=red', 'product', 'list'],
     ['task', 'update', '123', '--data-deadline=2027-01-02'],
     ['db', 'query', '--sql=select 1', '--count', '--no-count'],
     ['db', 'query', '--data={"sql":"select 1","page":-1}'],

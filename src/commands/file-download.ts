@@ -30,12 +30,11 @@ export async function downloadFile(
 ) {
     const signal = options.signal ?? commandSignal();
     const transport = { signal, timeout: options.timeout, insecure: options.insecure };
-    // Numeric reads only need file/read. Avoid an extra metadata request for them.
-    if (!(target instanceof DocumentImage)) {
-        const { version } = await client.getZentaoConfig(transport);
-        if (!getModuleAction('file', 'read', { version })) {
-            throw new ZentaoError('E2010', { action: 'file/read', version, minVersion: action.minVersion.join(' / ') });
-        }
+    // Use the SDK's version-aware transport without a metadata lookup for numeric IDs.
+    const { version } = await client.getZentaoConfig(transport);
+    const read = getModuleAction('file', 'read', { version })?.request;
+    if (!read) {
+        throw new ZentaoError('E2010', { action: 'file/read', version, minVersion: action.minVersion.join(' / ') });
     }
     const fileError = (error: unknown): never => {
         throw new ZentaoError('E5005', { path, reason: error instanceof Error ? error.message : String(error) });
@@ -46,9 +45,17 @@ export async function downloadFile(
     try {
         const response = target instanceof DocumentImage
             ? await readDocumentImage(client, target, 'response', { ...options, signal })
-            : await client.request(action.path.replace('{fileID}', String(target)), {
-                ...transport, method: 'GET', query: { stream: 0 }, responseType: 'response', actionAssistant: options.assistant,
+            : await read({
+                request: {
+                    module: 'file', action, params: { fileID: target, stream: 0 },
+                    path: action.path.replace('{fileID}', String(target)), query: { stream: 0 },
+                },
+                client, version, ...transport, actionAssistant: options.assistant, responseType: 'response',
+                body: undefined, options: { client },
             });
+        if (!(response instanceof Response)) {
+            throw new ZentaoError('E2008', { url: client.siteUrl, status: '', serverResponse: '未收到附件下载响应' });
+        }
         const image = target instanceof DocumentImage || imageName.test(path)
             || (source && imageName.test(source.trim().split(/[?#]/, 1)[0]))
             || /^image\//i.test(response.headers.get('content-type') ?? '');

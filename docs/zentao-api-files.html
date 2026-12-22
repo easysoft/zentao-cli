@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="从 ZenTao CLI 迁移到 zentao-api 0.9.11，读写富文本中的文件、管理附件、读写协同文档，并在本地解析文件链接。">
+<meta name="description" content="从 ZenTao CLI 迁移到 zentao-api 0.9.12，读写富文本中的文件、管理附件、读写协同文档，并在本地解析文件链接。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>禅道文件读写指南 · ZenTao CLI × zentao-api</title>
 <script>
@@ -291,7 +291,7 @@ dialog::backdrop{background:#081f3690;backdrop-filter:blur(2px)}
 <section id="examples" aria-labelledby="main-title">
   <div class="intro">
     <div>
-      <div class="headline"><h1 id="main-title">禅道文件读写指南</h1><span class="version"><svg class="icon"><use href="#i-box"/></svg>zentao-api 0.9.11</span></div>
+      <div class="headline"><h1 id="main-title">禅道文件读写指南</h1><span class="version"><svg class="icon"><use href="#i-box"/></svg>zentao-api 0.9.12</span></div>
       <p>从 ZenTao CLI 命令到 JavaScript 实现，按文件所在的位置选择读写方式。</p>
     </div>
     <button class="outline setup"><svg class="icon"><use href="#i-terminal"/></svg>接入准备<svg class="icon"><use href="#i-go"/></svg></button>
@@ -415,8 +415,8 @@ dialog::backdrop{background:#081f3690;backdrop-filter:blur(2px)}
   <details>
     <summary>怎样区分富文本、协同文档和旧版 HTML 文档？</summary>
     <p><strong>对象富文本</strong>　SDK 识别请求体中标明 <code>textType: 'html'</code> 或描述以 <code>(HTML)</code> 结尾的顶层字段。例如 Bug 的 <code>steps</code>、任务的 <code>desc</code>。普通字符串字段不会自动处理图片。</p>
-    <p><strong>协同文档</strong>　<code>contentType: 'doc'</code> 接收原生 Markdown。服务器保存区块快照。<code>doc/get</code> 默认将可识别的快照转换为 <code>content</code>，保留原始 <code>rawContent</code>，并借助 <code>html</code> 补全图片地址。无法识别时保留原文。<code>raw: true</code> 可查看未归一化的服务端响应。</p>
-    <p>示例传入 <code>renderMarkdown: text =&gt; text</code>，让 SDK 0.9.11 将协同文档的 <code>content</code> 排除在 HTML 图片处理之外。这样即使代码块里写了 <code>&lt;img&gt;</code>，也不会因此上传本地文件。实际上传的图片由 <code>assets</code> 显式指定。</p>
+    <p><strong>协同文档</strong>　<code>contentType: 'doc'</code> 接收原生 Markdown。服务器保存区块快照。<code>doc/get</code> 默认将可识别的快照转换为 <code>content</code>，保留原始 <code>rawContent</code>，并借助 <code>html</code> 补全图片地址。无法识别时保留原文。更新协同文档时，<code>autoFill</code> 不会将快照生成的预览写回正文，请显式传入完整的 <code>content</code>。<code>raw: true</code> 可查看未归一化的服务端响应。</p>
+    <p>示例传入 <code>renderMarkdown: text =&gt; text</code>，让 SDK 0.9.12 将协同文档的 <code>content</code> 排除在 HTML 图片处理之外。这样即使代码块里写了 <code>&lt;img&gt;</code>，也不会因此上传本地文件。实际上传的图片由 <code>assets</code> 显式指定。</p>
     <p><strong>旧版文档</strong>　<code>contentType: 'html'</code> 直接保存 HTML。读取时示例从 <code>content</code> 查找图片和超链接。更新时沿用富文本做法，调用 <code>doc/update</code> 并显式提交 <code>docID</code>、<code>title</code>、<code>contentType: 'html'</code> 和完整的 <code>content</code>。</p>
   </details>
   <details>
@@ -428,7 +428,7 @@ dialog::backdrop{background:#081f3690;backdrop-filter:blur(2px)}
   <details>
     <summary>如何选择原始字节、Base64 和流式下载？</summary>
     <p><code>readFile(source, { client })</code> 先核对元数据，再返回 <code>fileID</code>、<code>filename</code>、<code>contentType</code> 和 <code>data</code>。默认按 <code>ArrayBuffer</code> 读取。按用途选择 <code>responseType</code>，可传 <code>'base64'</code>、<code>'blob'</code> 或 <code>'response'</code>。只读图片可用 <code>readImageFile</code>。</p>
-    <p>已有核对过的数字 ID 时，可直接调用 <code>file/read</code>，省去再次查询元数据。默认读取原始字节，传 <code>stream: 1</code> 得到 Base64 字符串。这两种方式都会把完整文件读入内存。</p>
+    <p>开源版 22.5～22.7 通过下载接口读取附件，23.0 起使用读取接口。读取 Bug 内嵌截图也需要下载权限。已有核对过的数字 ID 时，可直接调用 <code>file/read</code>，省去再次查询元数据。默认读取原始字节，传 <code>stream: 1</code> 得到 Base64 字符串。这两种方式都会把完整文件读入内存。</p>
     <p>CLI 的普通输出和 JSON 默认使用 Base64，<code>--format=raw</code> 可输出原始字节，<code>--output</code> 会流式写入磁盘。应用下载大文件可用 <code>readFile</code> 配合 <code>responseType: 'response'</code>。<button class="textlink" data-jump="streamAttachment">查看流式下载 →</button></p>
   </details>
   <details>
@@ -449,35 +449,35 @@ dialog::backdrop{background:#081f3690;backdrop-filter:blur(2px)}
   </details>
   <details class="sources">
     <summary>源码与版本依据</summary>
-    <p>本指南按 CLI <code>v0.7.0</code> 中的文件处理逻辑和 <code>zentao-api@0.9.11</code> 编写。源码链接需要联网，示例、复制、下载和链接解析均可离线使用。</p>
+    <p>本指南按 CLI 当前代码和 <code>zentao-api@0.9.12</code> 编写。源码链接需要联网，示例、复制、下载和链接解析均可离线使用。</p>
     <p><strong>CLI</strong>
-    <a href="https://github.com/easysoft/zentao-cli/blob/v0.7.0/src/modules/executor.ts">请求执行</a>
-    <a href="https://github.com/easysoft/zentao-cli/blob/v0.7.0/src/modules/cli-input.ts">附件默认值</a>
-    <a href="https://github.com/easysoft/zentao-cli/blob/v0.7.0/src/modules/file-url.ts">链接解析</a>
-    <a href="https://github.com/easysoft/zentao-cli/blob/v0.7.0/src/modules/file-read.ts">文档图片读取</a>
-    <a href="https://github.com/easysoft/zentao-cli/blob/v0.7.0/src/modules/html-images.ts">图片上传和替换</a>
-    <a href="https://github.com/easysoft/zentao-cli/blob/v0.7.0/src/utils/markdown.ts">Markdown 图片定位</a></p>
+    <a href="https://github.com/easysoft/zentao-cli/blob/main/src/modules/executor.ts">请求执行</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/main/src/modules/cli-input.ts">附件默认值</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/main/src/modules/file-url.ts">链接解析</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/main/src/modules/file-read.ts">文档图片读取</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/main/src/modules/html-images.ts">图片上传和替换</a>
+    <a href="https://github.com/easysoft/zentao-cli/blob/main/src/utils/markdown.ts">Markdown 图片定位</a></p>
     <p><strong>SDK</strong>
-    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.11/docs/guide/examples.md">官方示例</a>
-    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.11/src/modules/override.ts">文件与文档动作</a>
-    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.11/src/request/html-file-request.ts">上传批次与恢复</a>
-    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.11/src/request/file-reference.ts">附件归属</a>
-    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.11/src/request/read-file.ts">读取内容</a>
-    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.11/src/request/file-link.ts">生成链接</a>
-    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.11/src/utils/html.ts">图片提取</a></p>
+    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.12/docs/guide/examples.md">官方示例</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.12/src/modules/override.ts">文件与文档动作</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.12/src/request/html-file-request.ts">上传批次与恢复</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.12/src/request/file-reference.ts">附件归属</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.12/src/request/read-file.ts">读取内容</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.12/src/request/file-link.ts">生成链接</a>
+    <a href="https://github.com/easysoft/zentao-api/blob/v0.9.12/src/utils/html.ts">图片提取</a></p>
   </details>
 </section>
 
 </main>
-<footer class="wrap"><span>ZenTao CLI <b>/</b> zentao-api 0.9.11</span><a href="#examples">返回顶部<svg class="icon"><use href="#i-up"/></svg></a></footer>
+<footer class="wrap"><span>ZenTao CLI <b>/</b> zentao-api 0.9.12</span><a href="#examples">返回顶部<svg class="icon"><use href="#i-up"/></svg></a></footer>
 <dialog id="dialog" aria-labelledby="dialog-title">
   <div class="modal-head"><h2 id="dialog-title"></h2><button class="square" id="close" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
   <div id="modal"></div>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="text/plain" id="module-code">
-// ZenTao CLI file examples · zentao-api 0.9.11 · Node.js 18+ / Bun
-// bun add zentao-api@0.9.11 parse5@8 markdown-it@14
+// ZenTao CLI file examples · zentao-api 0.9.12 · Node.js 18+ / Bun
+// bun add zentao-api@0.9.12 parse5@8 markdown-it@14
 import { ZentaoClient, request, extractFileIdsFromHtml, parseFileReference, resolveFileReference, readFile, supportsFileBinding, createLink, createFileLink } from 'zentao-api'
 import { pathToFileURL } from 'node:url'
 import { randomUUID } from 'node:crypto'
@@ -940,7 +940,7 @@ export function linkAttachment(client, href, label = '下载附件') {
 <script>
 'use strict'
 // BEGIN SDK URL PARSER
-// Generated by scripts/generate-file-guide-parser.ts from zentao-api@0.9.11/url
+// Generated by scripts/generate-file-guide-parser.ts from zentao-api@0.9.12/url
 /*
 MIT License
 
@@ -1332,7 +1332,7 @@ function snippet(title, text, big=false) {
     (big?'<pre class="source" tabindex="0"><code>'+lines(text.trim(),'js')+'</code></pre>':'<pre class="modal-code" tabindex="0"><code>'+text.split('\n').map(s=>highlight(s)).join('\n')+'</code></pre>')+'</div>'
 }
 function installation(code) {
-  return 'bun add zentao-api@0.9.11' +
+  return 'bun add zentao-api@0.9.12' +
     (code.includes("from 'markdown-it'") ? ' markdown-it@14' : '') +
     (code.includes("from 'parse5'") ? ' parse5@8' : '')
 }
@@ -1340,7 +1340,7 @@ const install=installation(fullModule)
 const init="import { connect, readRichText } from './zentao-files.mjs'\n\nconst client = connect(process.env.ZENTAO_URL, process.env.ZENTAO_TOKEN)\nconst { refs } = await readRichText(client, 329)\nconsole.log(refs)"
 function setup(){
   show('接入准备',
-    '<h3>1. 安装依赖</h3><p>使用 Node.js 18+ 或 Bun 的 ESM 项目。只用基础接口时安装 <code>zentao-api@0.9.11</code> 即可。完整模块还用到 Markdown 和 HTML 解析器。</p>'+
+    '<h3>1. 安装依赖</h3><p>使用 Node.js 18+ 或 Bun 的 ESM 项目。只用基础接口时安装 <code>zentao-api@0.9.12</code> 即可。完整模块还用到 Markdown 和 HTML 解析器。</p>'+
     snippet('终端',install)+
     '<h3>2. 下载示例模块</h3><p>将 <code>zentao-files.mjs</code> 放进项目目录。导入模块不会自动发请求。使用当前用户授权的 Token 和禅道站点根地址，子目录安装时保留子目录。SDK 会自动追加 <code>/api.php/v2</code>。</p>'+
     '<button class="outline all-download">'+icon('download')+'下载全部示例</button>'+
@@ -1348,7 +1348,7 @@ function setup(){
     snippet('demo.mjs',init)+
     '<p>示例中的 <code>connect</code> 封装了 <code>new ZentaoClient({ baseUrl, token })</code>。例如 <code>zentao bug get 329</code> 对应 <code>request(&#39;bug/get&#39;, { bugID: 329 }, { client, throwOnFail: true })</code>，结果取 <code>data</code>。业务失败会抛出异常。</p>'+
     '<p>更新对象时，<code>autoFill: true</code> 会先读取对象，补齐未传入的字段。对显式传入的正文仍须提交完整内容。</p>'+
-    '<h3>4. 检查版本能力</h3><p>UID 绑定和 <code>file/read</code> 的最低版本为开源 23.0、企业 14.0、旗舰 9.0、IPD 6.0。<code>supportsFileBinding</code> 判断版本能力，实际绑定还依赖服务端实现。首次接入请用测试对象回查文件归属。</p>'+
+    '<h3>4. 检查版本能力</h3><p><code>file/read</code> 最低支持开源 22.5、企业 14.0、旗舰 9.0、IPD 6.0。开源版从 23.0 起支持 UID 绑定。<code>supportsFileBinding</code> 判断版本能力，实际绑定还依赖服务端实现。首次接入请用测试对象回查文件归属。</p>'+
     snippet('能力检查',"import { supportsFileBinding } from 'zentao-api'\nconst supported = await supportsFileBinding({ client })\nconsole.log(supported)")+
     '<p>网页应用使用浏览器选图示例的独立模块。整个文件包包含 Node.js 内置模块，适合在服务端运行。</p>')
 }
@@ -1422,7 +1422,7 @@ siteInput.oninput=analyze
 urlInput.oninput=analyze
 urlInput.value=examples.read
 analyze()
-const versions=['22.0 / 13.0 / 8.0 / 5.0','22.5 / 13.5 / 8.5 / 5.5','23.0 / 14.0 / 9.0 / 6.0']
+const versions=['22.0 / 13.0 / 8.0 / 5.0','22.5 / 13.5 / 8.5 / 5.5','22.5 / 14.0 / 9.0 / 6.0']
 const apiRows=[
  ['bug/get','bugID','~data.steps~ 为 HTML，~data.files~ 为附件列表',0,'listAttachments'],
  ['bug/update','bugID, steps','提交完整 HTML，按需启用 ~autoFill~',0,'writeRichText'],

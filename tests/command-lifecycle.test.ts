@@ -14,6 +14,9 @@ test('completion follows real actions and skips preceding global option values',
     }
     expect(completionCandidates(program, ['--format', 'j'])).toEqual(['json']);
     expect(completionCandidates(program, ['--command-t'])).toEqual(['--command-timeout']);
+    expect(completionCandidates(program, ['--output-c'])).toEqual(['--output-color']);
+    expect(completionCandidates(program, ['--color'])).toEqual([]);
+    expect(completionCandidates(program, ['testcase', 'update', '--color'])).toEqual(['--color']);
     expect(completionCandidates(program, ['--deadline'])).toEqual([]);
     expect(completionCandidates(program, ['bug', 'create', '--deadline'])).toEqual(['--deadline']);
     expect(completionCandidates(program, ['bug', 'create', '--data-deadline'])).toEqual([]);

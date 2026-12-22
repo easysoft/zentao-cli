@@ -65,6 +65,35 @@ test('streams chunks before EOF and atomically replaces the target', async () =>
     expect(readdirSync(directory)).toEqual(['attachment.bin']);
 });
 
+test.each([
+    ['22.5', '7'], ['22.6', '/file-read-7.png'], ['22.7', '/file-download-7.html'],
+])('streams a %s attachment through the SDK download route for %s', async (release, identifier) => {
+    version = release;
+    let headers: Headers | undefined;
+    const bytes = Buffer.from([137, 80, 78, 71, 0, 255]);
+    upstream = request => {
+        headers = request.headers;
+        return new Response(bytes, { headers: { 'Content-Type': 'image/png' } });
+    };
+    const result = await download(identifier, '--assistant=test-downloader');
+    expect(result.code, result.stderr).toBe(0);
+    expect(calls).toEqual(['/?mode=getconfig', '/api.php/v2/files/7/download']);
+    expect(headers?.get('Token')).toBe('download-token');
+    expect(headers?.get('ZenTao-Action-Assistant')).toBe('test-downloader');
+    expect(readFileSync(target)).toEqual(bytes);
+});
+
+test('a legacy JSON response cannot replace an attachment even with HTTP 200', async () => {
+    version = '22.7';
+    writeFileSync(target, 'old');
+    upstream = () => Response.json({ status: 'success' });
+    const result = await download();
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.stderr).error.code).toBe('2008');
+    expect(readFileSync(target, 'utf8')).toBe('old');
+    expect(readdirSync(directory)).toEqual(['attachment.bin']);
+});
+
 test('saves an empty attachment and preserves the target on HTTP and version errors', async () => {
     const empty = await download('7', '--stream=0');
     expect(empty.code, empty.stderr).toBe(0);
@@ -74,7 +103,7 @@ test('saves an empty attachment and preserves the target on HTTP and version err
     const denied = await download();
     expect(JSON.parse(denied.stderr).error.code).toBe('2006');
     expect(denied.stdout).toBe('');
-    version = '22.7';
+    version = '22.4';
     calls = [];
     const unsupported = await download();
     expect(JSON.parse(unsupported.stderr).error.code).toBe('2010');
@@ -191,7 +220,7 @@ test('editor images with a shared gid resolve by document and filename and never
     expect(JSON.parse((await download(link)).stderr).error.code).toBe('2006');
     expect(calls).toHaveLength(2);
     expect(readFileSync(target, 'utf8')).toBe('GIF89a');
-    version = '22.7';
+    version = '22.4';
     calls = [];
     expect(JSON.parse((await download(link)).stderr).error.code).toBe('2010');
     expect(calls).toEqual(['/?mode=getconfig']);

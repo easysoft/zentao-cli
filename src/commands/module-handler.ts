@@ -71,8 +71,8 @@ function renderModuleExecution(
         rawResponse: execution.rawResponse,
     });
     if (format === 'markdown' && execution.action.type === 'get') {
-        const { color = 'auto' } = options;
-        const ansi = color === 'always' || (color === 'auto' && process.stdout.isTTY && process.env.NO_COLOR === undefined);
+        const { outputColor = 'auto' } = options;
+        const ansi = outputColor === 'always' || (outputColor === 'auto' && process.stdout.isTTY && process.env.NO_COLOR === undefined);
         if (ansi && typeof Bun !== 'undefined' && typeof Bun.markdown?.ansi === 'function') output = Bun.markdown.ansi(output);
     }
     if (output) console.log(output);

@@ -28,7 +28,7 @@ export function createRootCommand(): Command {
         .option('--no-input', '禁止浏览器、输入提示和选择菜单')
         .option('-y, --yes', '确认操作，不补全缺失参数')
         .option('--quiet', '压制进度和提示，保留结果和错误')
-        .addOption(new Option('--color <mode>', '颜色控制').choices(['auto', 'always', 'never']).default('auto'))
+        .addOption(new Option('--output-color <mode>', '终端输出颜色').choices(['auto', 'always', 'never']).default('auto'))
         .option('--insecure', '跳过 TLS 证书验证')
         .option('--timeout <ms>', '单次 HTTP 请求超时', value => positiveMilliseconds('--timeout', value))
         .option('--command-timeout <ms>', '整条命令的超时时间，含认证和预取', value => positiveMilliseconds('--command-timeout', value))

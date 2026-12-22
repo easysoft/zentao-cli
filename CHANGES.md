@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+> **升级提示** 旧脚本中控制终端颜色的 `--color` 改为 `--output-color`，取值仍为 `auto`、`always` 或 `never`。`zentao testcase update 7 --color '#336699'` 设置用例标题颜色，误传旧值会在发送请求前报错。
+
 ## 0.7.0
 
 > **升级提示** 旧参数写法已移除，请同步更新脚本。JSON 和 MCP 仍使用 `deadline` 字段。
