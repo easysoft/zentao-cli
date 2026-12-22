@@ -332,8 +332,7 @@
     transition: color 1.35s, fill 1.35s;
   }
   .sailboat-art,
-  .sailor img,
-  .chat-invite {
+  .sailor img {
     transition: filter 1.35s;
   }
   .roof-birds.flying {
@@ -444,46 +443,60 @@
 }
 .chat-invite {
   position: absolute;
+  z-index: 1;
   bottom: calc(100% + 4px);
-  left: 64%;
-  width: clamp(64px, 5.8vw, 84px);
+  left: calc(50% - 1em);
+  width: 6.65em;
+  height: 3.5em;
+  padding-bottom: 1em;
+  font-size: clamp(14px, 1.25vw, 16px);
+  font-weight: 700;
+  line-height: 1;
   color: #092a42;
   filter: drop-shadow(0 3px 0 #072a4733);
 }
-.chat-invite svg {
-  display: block;
+.invite-bubble {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  fill: currentColor;
+  z-index: -1;
+}
+.invite-hand {
+  position: absolute;
+  right: -0.35em;
+  bottom: -0.5em;
+  width: 1.8em;
 }
 .chat-invite:is(:hover, :focus-visible) {
   color: #007da2;
 }
-.chat-invite:active svg {
+.chat-invite:is(:hover, :focus-visible) .invite-hand {
+  opacity: 0;
+}
+.chat-invite:active {
   translate: 0 2px;
 }
 .hero[data-shore="night"] .chat-invite {
   filter: drop-shadow(0 0 8px #75d8ff66);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .chat-invite svg {
+  .chat-invite {
     transform-origin: 20% 100%;
-    transition: scale 150ms ease-out;
+    transition: scale 150ms ease-out, filter 1.35s;
   }
-  .chat-invite:is(:hover, :focus-visible) svg {
-    scale: 1.08;
+  .chat-invite:is(:hover, :focus-visible) {
+    scale: 1.05;
   }
-  .chat-invite rect {
-    animation: invite-dot 1.35s steps(4) infinite paused;
+  .invite-hand {
+    animation: invite-tap 1.1s steps(3) 600ms 2;
   }
-  .chat-invite rect:nth-of-type(2) { animation-delay: 150ms; }
-  .chat-invite rect:nth-of-type(3) { animation-delay: 300ms; }
-  .in-view .chat-invite rect {
-    animation-play-state: running;
+  .lake-scene:not(.in-view) .invite-hand {
+    animation-play-state: paused;
   }
 }
-@keyframes invite-dot {
-  0%, 40%, 100% { transform: none; opacity: 0.68; }
-  20% { transform: translateY(-2px); opacity: 1; }
+@keyframes invite-tap {
+  0%, 50%, 100% { translate: none; }
+  25% { translate: -2px -5px; }
 }
 .sailboat {
   position: relative;
@@ -633,6 +646,10 @@
 @media (max-width: 600px) {
   .lake-scene {
     margin-inline: -2%;
+  }
+  /* Keep the hand clear of the towers when the boat reaches the east pier. */
+  .chat-invite {
+    left: calc(50% - 3.5em);
   }
   #turbine-blade path:first-child {
     stroke: currentColor;

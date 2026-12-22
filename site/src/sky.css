@@ -388,7 +388,7 @@
   }
   .hero-copy :is(h1, em, p),
   .header.over-hero :is(.wordmark, .navigation a, .github-link),
-  .hero-demo :is(.restart, .question p),
+  .hero-demo :is(.chat-actions button, .question p),
   .hero-actions .button {
     transition: color var(--ink-switch), transform 160ms;
   }

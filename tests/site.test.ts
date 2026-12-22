@@ -9,7 +9,7 @@ import { BoatMotion, rippleOrigin, TurbineMotion } from '../site/src/lake.js';
 import { columnProgress, LakeEffects } from '../site/src/lake-effects.js';
 import { paletteDelay, twilightDuration } from '../site/src/shore.js';
 import { createDocumentSearch, searchExcerpt } from '../site/src/search.js';
-import { Conversation, town } from '../site/src/task-demo.js';
+import { Conversation, startFirstSendCountdown, town } from '../site/src/task-demo.js';
 import { ALL_MAINSTREAM_TARGETS, archiveName, CHECKSUMS } from '../scripts/standalone-assets.js';
 import { brandDocument } from '../scripts/brand-config.js';
 
@@ -251,6 +251,8 @@ test('replay and reduced motion cancel pending lake effects before any canvas is
 test('the boat offers a separate entry point to the initially inert town conversation', async () => {
     const panels: string[] = [];
     const targets: string[] = [];
+    let invitation = '';
+    let label = '';
     let boats = 0;
     const parser = new HTMLRewriter()
         .on('.hero-demo[inert]', {
@@ -259,15 +261,19 @@ test('the boat offers a separate entry point to the initially inert town convers
         .on('.lake-scene .boat-position > button.chat-invite', {
             element(element) {
                 expect(element.getAttribute('type')).toBe('button');
-                expect(element.getAttribute('aria-label')).toContain('Agent');
+                label = element.getAttribute('aria-label')!;
                 expect(element.hasAttribute('hidden')).toBe(false);
                 targets.push(element.getAttribute('aria-controls')!);
             },
+            text(chunk) { invitation += chunk.text; },
         })
         .on('.lake-scene .boat-position > button.sailboat', { element() { boats++; } });
     await parser.transform(new Response(home)).text();
     expect(panels).toEqual(['panel-task']);
     expect(targets).toEqual(panels);
+    expect(invitation.trim()).toBe('开始对话');
+    expect(label).toContain(invitation.trim());
+    expect(label).toContain('Agent');
     expect(boats).toBe(1);
 });
 
@@ -277,6 +283,7 @@ test('the town conversation opens with only the greeting and an unsent first req
     let hiddenQuestions = 0;
     let hiddenResults = 0;
     const sends: string[] = [];
+    const actions: string[] = [];
     const parser = new HTMLRewriter()
         .on('#panel-task .question[hidden]', { element() { hiddenQuestions++; } })
         .on('#panel-task .answer [role=status] .demo-results[hidden]', { element() { hiddenResults++; } })
@@ -287,6 +294,14 @@ test('the town conversation opens with only the greeting and an unsent first req
                 expect(element.getAttribute('type')).toBe('button');
                 sends.push(element.getAttribute('aria-describedby')!);
             },
+        })
+        .on('#panel-task .chat-actions button', {
+            element(element) {
+                expect(element.getAttribute('type')).toBe('button');
+                expect(element.hasAttribute('hidden')).toBe(actions.length === 0);
+                actions.push('');
+            },
+            text(chunk) { actions[actions.length - 1] += chunk.text; },
         });
     await parser.transform(new Response(home)).text();
     expect(greeting).toBe('我们从哪里开始？');
@@ -294,6 +309,7 @@ test('the town conversation opens with only the greeting and an unsent first req
     expect(hiddenQuestions).toBe(1);
     expect(hiddenResults).toBe(3);
     expect(sends).toEqual(['request-task']);
+    expect(actions.map(text => text.trim())).toEqual(['重新体验', '关闭']);
     expect(home).not.toMatch(/data-demo=|对话场景|模拟对话|查看调用命令|复制通用提问/);
     for (const { request, beats, duration } of town) {
         expect(request).not.toContain('天黑前');
@@ -302,6 +318,48 @@ test('the town conversation opens with only the greeting and an unsent first req
         expect(beats[0]!.command).toBeTruthy();
         for (let i = 1; i < beats.length; i++) expect(beats[i]!.at).toBeGreaterThan(beats[i - 1]!.at);
         expect(beats.at(-1)!.at).toBeLessThan(duration);
+    }
+});
+
+test('the first draft sends once after five seconds unless the visitor sends or moves on', () => {
+    jest.useFakeTimers();
+    try {
+        for (const action of ['wait', 'click', 'blur', 'close']) {
+            const counter = { textContent: '' };
+            const send = new EventTarget() as HTMLButtonElement;
+            Object.assign(send, {
+                querySelector: () => counter,
+                click: () => send.dispatchEvent(new Event('click')),
+            });
+            let clicks = 0;
+            send.addEventListener('click', () => clicks++);
+            const cancel = startFirstSendCountdown(send);
+            expect(counter.textContent).toBe('5s');
+            jest.advanceTimersByTime(1000);
+            expect(counter.textContent).toBe('4s');
+            if (action === 'wait') {
+                jest.advanceTimersByTime(3999);
+                expect(counter.textContent).toBe('1s');
+                expect(clicks).toBe(0);
+                jest.advanceTimersByTime(1);
+            } else if (action === 'close') {
+                cancel();
+                expect(counter.textContent).toBe('');
+                startFirstSendCountdown(send);
+                jest.advanceTimersByTime(4000);
+                expect(counter.textContent).toBe('1s');
+                expect(clicks).toBe(0);
+                jest.advanceTimersByTime(1000);
+            } else {
+                send.dispatchEvent(new Event(action));
+            }
+            expect(counter.textContent).toBe('');
+            jest.advanceTimersByTime(10000);
+            expect(clicks).toBe(action === 'blur' ? 0 : 1);
+            expect(counter.textContent).toBe('');
+        }
+    } finally {
+        jest.useRealTimers();
     }
 });
 

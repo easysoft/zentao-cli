@@ -78,12 +78,18 @@
   max-width: calc(100% - 9px);
   color: var(--navy);
 }
+/* Clip only the backgrounds so the pointing hand can cross the edges. */
 .answer::before,
-.question p::before {
+.question p::before,
+.composer::after,
+.send::before {
   content: "";
   position: absolute;
   z-index: -1;
   inset: 0;
+}
+.answer::before,
+.question p::before {
   clip-path: var(--panel-cut);
   background: var(--tail);
 }
@@ -178,11 +184,14 @@
 }
 .composer {
   position: relative;
+  isolation: isolate;
   justify-content: space-between;
   gap: 14px;
   margin-top: 12px;
   padding: 9px 10px 9px 18px;
   color: var(--terminal-ink);
+}
+.composer::after {
   background: var(--terminal);
   clip-path: var(--panel-cut);
 }
@@ -209,6 +218,8 @@
   image-rendering: pixelated;
 }
 .send {
+  position: relative;
+  isolation: isolate;
   flex: none;
   justify-content: center;
   gap: 8px;
@@ -218,17 +229,38 @@
   font-weight: 750;
   font-size: 14px;
   color: #06263a;
+}
+.send::before {
   background: #9ee9fc;
   clip-path: var(--pixel-cut);
 }
 .send [data-icon] {
   font-size: 16px;
 }
+.send-countdown {
+  width: 16px;
+  font: 700 13px/1 var(--mono);
+}
+.send-countdown:empty,
+.send-countdown:not(:empty) + [data-icon="send"],
+:is([data-busy], .finished) .send .invite-hand,
 .finished .send [data-icon="send"],
 .hero-demo:not(.finished) .send [data-icon="replay"] {
   display: none;
 }
-.send:not([aria-disabled]):hover {
+.send .invite-hand {
+  right: -0.65em;
+  bottom: -1.25em;
+  transition: visibility 0s 750ms;
+  animation-delay: 850ms;
+}
+@starting-style {
+  .send .invite-hand { visibility: hidden; }
+}
+@media (hover: hover) {
+  .send:hover .invite-hand { opacity: 0; }
+}
+.send:not([aria-disabled]):hover::before {
   background: #c3f4ff;
 }
 .send:focus-visible {
@@ -254,10 +286,14 @@
   background: var(--teal);
   box-shadow: -7px 0 var(--teal), 7px 0 var(--teal);
 }
-.restart {
+.chat-actions {
   position: absolute;
   left: 0;
   bottom: 0;
+  display: flex;
+  gap: 20px;
+}
+.chat-actions button {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -266,10 +302,10 @@
   color: var(--muted);
   font-weight: 550;
 }
-.restart [data-icon] {
+.chat-actions [data-icon] {
   font-size: 15px;
 }
-.restart:hover {
+.chat-actions button:hover {
   color: var(--ink);
 }
 
@@ -393,7 +429,7 @@
   .demo-results, .chat-commands { margin-top: 3px; }
   .demo-results li { min-height: 25px; }
   .composer { margin-top: 8px; padding-block: 7px; min-height: 56px; }
-  .restart { min-height: 36px; }
+  .chat-actions button { min-height: 36px; }
 }
 @media (max-width: 380px) and (max-height: 799px) {
   .question p { font-size: 13px; }
@@ -406,7 +442,8 @@
   .hero-demo[inert] { display: none; }
   .hero-content:has(.hero-demo[inert]) {
     grid-template-columns: minmax(0, 1fr);
-    padding-block: 7px 4px;
+    /* The boat and invitation need room above the waterline on narrow screens. */
+    padding-block: 7px max(4px, 108px - 16vw);
   }
   .hero-content:has(.hero-demo[inert]) h1 { font-size: clamp(26px, 8.4svh, 40px); }
   .hero-content:has(.hero-demo[inert]) .hero-copy p {

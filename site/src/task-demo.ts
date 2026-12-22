@@ -2,8 +2,7 @@ import type { setupLake, TownCue } from "./lake.js";
 
 export type Topic = "task" | "story" | "bug";
 
-// Only the visitor can start a turn. Times are relative to that send, so
-// leaving the next request on screen never advances the town on its own.
+// Times are relative to sending the current request.
 interface Beat {
   at: number;
   source?: string;
@@ -176,11 +175,37 @@ export class Conversation {
   }
 }
 
+// Only opening the invitation starts a countdown. Replays stay manual.
+export function startFirstSendCountdown(send: HTMLButtonElement) {
+  const counter = send.querySelector(".send-countdown")!;
+  let remaining = 5;
+  counter.textContent = `${remaining}s`;
+  const timer = setInterval(() => {
+    if (--remaining > 0) {
+      counter.textContent = `${remaining}s`;
+      return;
+    }
+    stop();
+    send.click();
+  }, 1000);
+
+  function stop() {
+    clearInterval(timer);
+    counter.textContent = "";
+    send.removeEventListener("click", stop);
+    send.removeEventListener("blur", stop);
+  }
+  send.addEventListener("click", stop);
+  send.addEventListener("blur", stop);
+  return stop;
+}
+
 export function setupTaskDemo(
   lake: ReturnType<typeof setupLake>,
   setPrompt: (topic: Topic) => void,
 ) {
   const invite = document.querySelector<HTMLButtonElement>(".chat-invite")!;
+  const hand = invite.querySelector(".invite-hand")!;
   const panel = document.getElementById(invite.getAttribute("aria-controls")!)!;
   const chat = new Conversation(town, show, ready);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -195,6 +220,8 @@ export function setupTaskDemo(
   const request = panel.querySelector<HTMLElement>(".composer p")!;
   const send = panel.querySelector<HTMLButtonElement>(".send")!;
   const restart = panel.querySelector<HTMLButtonElement>(".restart")!;
+  const close = panel.querySelector<HTMLButtonElement>(".close-chat")!;
+  let cancelCountdown: () => void;
   let results = document.getElementById("results-task")!;
 
   function markRows(completed?: number) {
@@ -246,7 +273,8 @@ export function setupTaskDemo(
     source.textContent = intro.source;
     message.textContent = intro.message;
     ready();
-    send.focus({ preventScroll: true });
+    const target = panel.inert ? invite : send;
+    target.focus({ preventScroll: true });
   }
 
   function show(beat: Beat) {
@@ -314,7 +342,9 @@ export function setupTaskDemo(
   invite.addEventListener("click", () => {
     invite.hidden = true;
     panel.inert = false;
+    send.append(hand);
     send.focus({ preventScroll: true });
+    cancelCountdown = startFirstSendCountdown(send);
     panel.scrollIntoView({
       block: "nearest",
       behavior: reduced.matches ? "instant" : "smooth",
@@ -322,5 +352,15 @@ export function setupTaskDemo(
   });
   send.addEventListener("click", submit);
   restart.addEventListener("click", reset);
+  close.addEventListener("click", () => {
+    cancelCountdown();
+    panel.inert = true;
+    invite.append(hand);
+    invite.hidden = false;
+    reset();
+    panel.closest(".hero")!.scrollIntoView({
+      behavior: reduced.matches ? "instant" : "smooth",
+    });
+  });
   ready();
 }
