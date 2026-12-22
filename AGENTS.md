@@ -86,4 +86,5 @@ To prepare a new release (bump version, update CHANGES.md, tag), follow the proj
 - **Imports**: Use `.js` extension in import paths (ESM): `import { foo } from './bar.js'`.
 - **Module definitions**: Provided by `zentao-api`. To add/override a module or action at runtime, use the SDK's `defineModules`/`defineModuleActions`/`extendModuleAction`.
 - **Commit messages**: Must be in English. First line uses `*`/`+`/`-` prefix, no emoji. `*` = change; `+` = addition; `-` = removal.
+  Reference related pull requests or issues by number whenever possible (e.g., `PR #19` or `#33`).
 - **Config file env var**: `ZENTAO_CONFIG_FILE` — custom config file path (alternative to `--config` flag).
