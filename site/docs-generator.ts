@@ -121,6 +121,116 @@ function searchKind(fileName: string): SearchKind {
 
 const rawHtmlTags = new Set(["a", "br", "details", "summary"]);
 
+const shellLanguages = new Set(["bash", "sh", "shell"]);
+
+function highlightShell(command: string): string {
+  let html = "";
+  let index = 0;
+  let start = true;
+  while (index < command.length) {
+    const character = command[index]!;
+    if (character === "'" || character === '"') {
+      const end = command.indexOf(character, index + 1);
+      const slice = command.slice(index, end < 0 ? command.length : end + 1);
+      html += `<span class="tok-string">${escapeHtml(slice)}</span>`;
+      index += slice.length;
+      start = false;
+      continue;
+    }
+    if (/\s/.test(character)) {
+      html += character;
+      index++;
+      continue;
+    }
+    let end = index;
+    while (
+      end < command.length &&
+      !/\s/.test(command[end]!) &&
+      command[end] !== "'" &&
+      command[end] !== '"'
+    )
+      end++;
+    const word = command.slice(index, end);
+    const kind =
+      word === "|" || word === "&&" || word === ";"
+        ? ""
+        : start
+          ? "tok-cmd"
+          : word.startsWith("-")
+            ? "tok-flag"
+            : "";
+    html += kind
+      ? `<span class="${kind}">${escapeHtml(word)}</span>`
+      : escapeHtml(word);
+    start = word === "|" || word === "&&" || word === ";";
+    index = end;
+  }
+  return html;
+}
+
+function highlightJson(source: string): string {
+  let html = "";
+  let last = 0;
+  for (const match of source.matchAll(
+    /"(?:\\.|[^"\\])*"|true|false|null|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,
+  )) {
+    html += escapeHtml(source.slice(last, match.index));
+    const token = match[0];
+    const kind = token.startsWith('"')
+      ? /^\s*:/.test(source.slice(match.index! + token.length))
+        ? "tok-key"
+        : "tok-string"
+      : "tok-flag";
+    html += `<span class="${kind}">${escapeHtml(token)}</span>`;
+    last = match.index! + token.length;
+  }
+  return html + escapeHtml(source.slice(last));
+}
+
+function splitShellLine(line: string) {
+  const trimmed = line.trim();
+  if (!trimmed) return { blank: true, command: "", note: "" };
+  if (trimmed.startsWith("#")) return { blank: false, command: "", note: trimmed };
+  let quote = "";
+  for (let index = 0; index < line.length; index++) {
+    const character = line[index]!;
+    if (quote) {
+      if (character === quote) quote = "";
+      continue;
+    }
+    if (character === "'" || character === '"') quote = character;
+    else if (character === "#" && /\s/.test(line[index - 1] ?? " "))
+      return {
+        blank: false,
+        command: line.slice(0, index).trim().replace(/^\$\s+/, ""),
+        note: line.slice(index).trim(),
+      };
+  }
+  return {
+    blank: false,
+    command: trimmed.replace(/^\$\s+/, ""),
+    note: "",
+  };
+}
+
+function installAlternative(line: string) {
+  const match = line
+    .trim()
+    .match(
+      /^#\s*(bun install -g \S+|npx \S+|pnpm dlx \S+|npm install -g \S+)/,
+    );
+  if (!match) return;
+  const command = match[1]!;
+  const method = command.startsWith("bun ")
+    ? "bun"
+    : command.startsWith("npx ")
+      ? "npx"
+      : command.startsWith("pnpm ")
+        ? "pnpm"
+        : "npm";
+  return { method, command };
+}
+
 function escapeHtml(value: string): string {
   return value.replace(
     /[&<>"']/g,
@@ -389,13 +499,88 @@ export function renderMarkdownDocumentation(
   md.renderer.rules.task_checkbox = (items, index) =>
     `<input class="doc-task-checkbox" type="checkbox" disabled${items[index].meta?.checked ? " checked" : ""} aria-label="${items[index].meta?.checked ? "已完成" : "未完成"}"> `;
   let codeIndex = 0;
-  const renderCode = (token: Token): string => {
-    const language = token.info.trim().split(/\s+/)[0] || "text";
+  const nextCodeId = () => {
     let codeId: string;
     do {
       codeId = `doc-code-${document.fileName.replace(/\.html$/, "")}-${++codeIndex}`;
     } while (explicitIds.has(codeId));
-    return `<div class="doc-code"><div class="doc-code-header"><span class="doc-code-language">${escapeHtml(language)}</span><button type="button" class="doc-copy" data-doc-copy="${escapeHtml(codeId)}" aria-label="复制代码"><span data-icon="copy"></span>复制</button></div><pre><code id="${escapeHtml(codeId)}" class="language-${escapeHtml(language)}">${escapeHtml(token.content)}</code></pre></div>\n`;
+    return codeId;
+  };
+  const copyButton = (codeId: string, label: string, line = false) =>
+    `<button type="button" class="doc-copy${line ? " doc-copy-line" : ""}" data-doc-copy="${escapeHtml(codeId)}" aria-label="${label}"><span data-icon="copy"></span>${line ? "" : "复制"}</button>`;
+  const renderShell = (content: string, language: string, codeId: string) => {
+    const lines = content.replace(/\n$/, "").split("\n");
+    const parts: string[] = [];
+    for (let index = 0; index < lines.length; index++) {
+      const parsed = splitShellLine(lines[index]!);
+      if (
+        /^(?:\$\s*)?npm install -g \S+$/.test(parsed.command) &&
+        lines
+          .slice(index + 1)
+          .some((line) => installAlternative(line))
+      ) {
+        const options = [{ method: "npm", command: parsed.command }];
+        let cursor = index + 1;
+        while (cursor < lines.length) {
+          const line = lines[cursor]!;
+          const alternative = installAlternative(line);
+          if (alternative) options.push(alternative);
+          else if (!line.trim()) {
+            cursor++;
+            continue;
+          } else if (line.trim().startsWith("#")) {
+            const next = lines.slice(cursor + 1).find((item) => item.trim());
+            if (next && installAlternative(next)) {
+              cursor++;
+              continue;
+            }
+            break;
+          } else break;
+          cursor++;
+        }
+        const tabs = options
+          .map(
+            (option, optionIndex) =>
+              `<button type="button" class="doc-install-tab" role="tab" data-install="${option.method}" aria-selected="${optionIndex === 0}">${option.method === "bun" ? "Bun" : option.method}</button>`,
+          )
+          .join("");
+        const commands = options
+          .map((option, optionIndex) => {
+            const lineId = `${codeId}-${option.method}`;
+            return `<div class="doc-code-line${optionIndex ? " is-alt" : ""}" data-install-command="${option.method}"><code id="${escapeHtml(lineId)}" data-command>${highlightShell(option.command)}</code>${copyButton(lineId, "复制这条命令", true)}</div>`;
+          })
+          .join("");
+        parts.push(
+          `<div class="doc-install" data-install-switch><div class="doc-install-tabs" role="tablist" aria-label="安装方式">${tabs}</div>${commands}</div>`,
+        );
+        index = cursor - 1;
+        continue;
+      }
+      if (parsed.blank) {
+        parts.push('<div class="doc-code-blank"></div>');
+        continue;
+      }
+      if (!parsed.command) {
+        parts.push(
+          `<div class="doc-code-note">${escapeHtml(parsed.note)}</div>`,
+        );
+        continue;
+      }
+      const lineId = `${codeId}-${index + 1}`;
+      parts.push(
+        `<div class="doc-code-line"><code id="${escapeHtml(lineId)}" data-command>${highlightShell(parsed.command)}</code>${parsed.note ? `<span class="doc-code-trail">${escapeHtml(parsed.note)}</span>` : ""}${copyButton(lineId, "复制这条命令", true)}</div>`,
+      );
+    }
+    return `<div class="doc-code doc-code-shell"><div class="doc-code-header"><span class="doc-code-language">${escapeHtml(language)}</span>${copyButton(codeId, "复制命令")}</div><div class="doc-code-body" id="${escapeHtml(codeId)}">${parts.join("")}</div></div>\n`;
+  };
+  const renderCode = (token: Token): string => {
+    const language = token.info.trim().split(/\s+/)[0] || "text";
+    const codeId = nextCodeId();
+    if (shellLanguages.has(language) && !/[│├└]/.test(token.content))
+      return renderShell(token.content, language, codeId);
+    const body =
+      language === "json" ? highlightJson(token.content) : escapeHtml(token.content);
+    return `<div class="doc-code"><div class="doc-code-header"><span class="doc-code-language">${escapeHtml(language)}</span>${copyButton(codeId, "复制代码")}</div><pre><code id="${escapeHtml(codeId)}" class="language-${escapeHtml(language)}">${body}</code></pre></div>\n`;
   };
   md.renderer.rules.fence = (items, index) => renderCode(items[index]);
   md.renderer.rules.code_block = (items, index) => renderCode(items[index]);
@@ -410,9 +595,27 @@ export function renderMarkdownDocumentation(
       "input",
     ],
     allowedAttributes: {
-      "*": ["id", "class", "aria-label"],
+      "*": [
+        "id",
+        "class",
+        "aria-label",
+        "role",
+        "aria-selected",
+        "data-command",
+        "data-install",
+        "data-install-command",
+        "data-install-switch",
+      ],
       a: ["href", "id", "class", "title", "aria-label"],
-      button: ["type", "class", "data-doc-copy", "aria-label"],
+      button: [
+        "type",
+        "class",
+        "data-doc-copy",
+        "data-install",
+        "aria-label",
+        "aria-selected",
+        "role",
+      ],
       span: [{ name: "data-icon", values: ["terminal", "copy"] }],
       img: ["src", "alt", "title", "width", "height"],
       input: ["class", "type", "disabled", "checked", "aria-label"],

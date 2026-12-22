@@ -890,6 +890,22 @@ test('the documentation home offers three starting paths and keeps the overview 
     expect(usage.content).not.toContain('href="index.html"');
 });
 
+test('documentation shell blocks copy one command and switch install methods', () => {
+    const overview = renderDocumentationPage(docsTemplate, documents.find(page => page.fileName === 'overview.html')!, documents);
+    expect(overview).toContain('data-install-switch');
+    expect(overview).toContain('data-install="bun"');
+    expect(overview).toContain('is-alt" data-install-command="bun"');
+    expect(overview).toContain('tok-cmd">bun</span> install');
+    expect(overview).toContain('data-command');
+    expect(overview).not.toContain('# bun install -g zentao-cli');
+    const usage = documents.find(page => page.fileName === 'cli-usage.html')!;
+    expect(usage.content).toContain('复制这条命令');
+    expect(usage.content).toContain('tok-cmd');
+    const development = documents.find(page => page.fileName === 'development.html')!;
+    expect(development.content).toContain('├── src/');
+    expect(development.content).not.toContain('data-install-switch');
+});
+
 test('agent readers can fetch each documentation page as Markdown', () => {
     const llms = renderLlmsTxt(documents);
     expect(llms).toContain('[项目概览](./docs/overview.md)');

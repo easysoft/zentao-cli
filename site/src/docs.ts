@@ -24,12 +24,52 @@ document
   .querySelectorAll<HTMLButtonElement>("[data-doc-copy]")
   .forEach((button) => {
     button.addEventListener("click", () => {
-      const code = document.getElementById(button.dataset.docCopy!);
-      if (code)
-        void copyCommand(code.textContent!, button, {
-          multiline: true,
-          message: "代码已复制",
+      const target = document.getElementById(button.dataset.docCopy!);
+      if (!target) return;
+      const commands = [
+        ...target.querySelectorAll<HTMLElement>("[data-command]"),
+      ].filter((line) => !line.closest(".is-alt"));
+      const text = commands.length
+        ? commands.map((line) => line.textContent!.trim()).join("\n")
+        : target.textContent!;
+      void copyCommand(text, button, {
+        multiline: true,
+        message: commands.length ? "命令已复制" : "代码已复制",
+      });
+    });
+  });
+
+document
+  .querySelectorAll<HTMLElement>("[data-install-switch]")
+  .forEach((group) => {
+    const tabs = [
+      ...group.querySelectorAll<HTMLButtonElement>("[data-install]"),
+    ];
+    const show = (method: string) => {
+      tabs.forEach((tab) =>
+        tab.setAttribute("aria-selected", String(tab.dataset.install === method)),
+      );
+      group
+        .querySelectorAll<HTMLElement>("[data-install-command]")
+        .forEach((panel) => {
+          panel.classList.toggle("is-alt", panel.dataset.installCommand !== method);
         });
+    };
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => show(tab.dataset.install!));
+      tab.addEventListener("keydown", (event) => {
+        const step =
+          event.key === "ArrowRight" || event.key === "ArrowDown"
+            ? 1
+            : event.key === "ArrowLeft" || event.key === "ArrowUp"
+              ? -1
+              : 0;
+        if (!step) return;
+        event.preventDefault();
+        const next = tabs[(index + step + tabs.length) % tabs.length]!;
+        next.focus();
+        show(next.dataset.install!);
+      });
     });
   });
 

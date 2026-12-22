@@ -280,6 +280,90 @@
   outline-color: var(--terminal-accent);
   outline-offset: -1px;
 }
+.doc-code-body {
+  padding: 8px 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.75;
+}
+.doc-code-note,
+.doc-code-trail {
+  color: var(--terminal-muted);
+}
+.doc-code-note {
+  padding: 2px 14px;
+}
+.doc-code-blank {
+  height: 0.7em;
+}
+.doc-code-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 1px 8px 1px 14px;
+}
+.doc-code-line code {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  color: inherit;
+  background: transparent;
+  padding: 0;
+  white-space: pre;
+}
+.doc-code-line:has(.doc-code-trail) code {
+  flex: 0 1 auto;
+}
+.doc-code-trail {
+  flex: none;
+  padding-top: 1px;
+  font-size: var(--text-small);
+}
+.doc-copy-line {
+  flex: none;
+  margin-left: auto;
+  min-height: 28px;
+  padding-inline: 6px;
+}
+.doc-install-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 14px 8px;
+}
+.doc-install-tab {
+  border: 1px solid var(--terminal-line);
+  border-radius: var(--radius-label);
+  background: transparent;
+  color: var(--terminal-muted);
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: var(--text-small);
+}
+.doc-install-tab[aria-selected="true"] {
+  color: var(--terminal-ink);
+  border-color: var(--terminal-accent);
+}
+.tok-cmd,
+.tok-key {
+  color: var(--terminal-accent);
+}
+.tok-flag {
+  color: #f0d7a2;
+}
+.tok-string {
+  color: #d7f0c8;
+}
+.doc-install .is-alt {
+  display: none;
+}
+:root:not(.js-ready) .doc-install-tabs {
+  display: none;
+}
+:root:not(.js-ready) .doc-install .is-alt {
+  display: flex;
+}
 .doc-prose pre {
   margin: 0;
   padding: 13px 14px;
@@ -587,6 +671,9 @@
   .doc-copy {
     min-height: 36px;
     font-size: 14px;
+  }
+  .doc-code-line {
+    flex-wrap: wrap;
   }
   .docs-toc-link {
     min-height: 36px;
