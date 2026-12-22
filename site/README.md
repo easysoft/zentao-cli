@@ -55,7 +55,7 @@ bun run preview
 
 ## 站内文档
 
-主导航中“文档”打开 `docs/index.html`，“命令查询”打开 `docs/command-explorer.html`。英文概览为 `docs/overview.en.html`，更新日志为 `docs/changelog.html`。其他 Markdown 文档保持源文件名并改用 `.html` 后缀。
+主导航中“文档”打开 `docs/index.html`，“命令查询”打开 `docs/command-explorer.html`。文档首页按接入、终端和部署给出入口。项目概览为 `docs/overview.html`，英文概览为 `docs/overview.en.html`，更新日志为 `docs/changelog.html`。其他 Markdown 文档保持源文件名并改用 `.html` 后缀。
 
 - `docs-generator.ts` 直接读取根目录 `README.md`、`README.en.md`、`CHANGES.md` 和 `docs/` 内全部 Markdown，在开发与生产构建时生成页面。正文只在原 Markdown 中维护，新增 `docs/*.md` 会自动加入目录。
 - `docs-template.html` 定义阅读布局和三类页面共用的页头，`src/docs.css` 与 `src/docs.ts` 提供文档目录、页内目录和代码复制。首页、文档和命令查询共用 `src/theme.ts` 的主题按钮和 `src/palette.ts` 的搜索面板。图标、移动导航和复制反馈在 `src/ui.ts`，首页交互由 `src/main.ts` 处理。

@@ -58,7 +58,7 @@ function siteDocumentationLink(href: string): string {
   const markdown = path.match(/^\/docs\/([a-z0-9-]+)\.md$/i);
   const page =
     path === "/README.md"
-      ? "index.html"
+      ? "overview.html"
       : path === "/CHANGES.md"
         ? "changelog.html"
         : path === "/docs/command-reference.html"

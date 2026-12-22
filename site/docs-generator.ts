@@ -46,7 +46,7 @@ const agentsDocument = `use-${selectedBrand?.commandName ?? "zentao"}-in-agents`
 const standaloneDeployment = "mcp-server-standalone.html";
 
 const preferredDocuments: DocumentationSource[] = [
-  { sourcePath: "README.md", fileName: "index.html", title: "项目概览" },
+  { sourcePath: "README.md", fileName: "overview.html", title: "项目概览" },
   {
     sourcePath: "README.en.md",
     fileName: "overview.en.html",
@@ -499,15 +499,74 @@ export function renderMarkdownDocumentation(
   };
 }
 
+function latestRelease() {
+  const changes = readFileSync(resolve(repositoryRoot, "CHANGES.md"), "utf8");
+  const version = changes.match(/^## (.+)$/m)?.[1]?.trim() ?? "";
+  const note = changes.match(/^> \*\*升级提示\*\*\s*(.+)$/m)?.[1]?.replace(/`([^`]+)`/g, "$1").trim() ?? "";
+  const sentence = note.split("。")[0] ?? "";
+  return { version, note: sentence };
+}
+
+/** A purpose-built front page. The README stays available as the project overview. */
+function documentationHome(): DocumentationPage {
+  const command = selectedBrand?.commandName ?? "zentao";
+  const { version, note } = latestRelease();
+  const content = `<div class="docs-home">
+<div class="docs-home-shore" aria-hidden="true"></div>
+<h1 id="文档"><span data-icon="terminal"></span>文档</h1>
+<p>按要做的事进入。完整说明仍在文档目录里。</p>
+<div class="docs-home-paths">
+<a href="../index.html#agents"><strong>接入 Agent</strong><span>为 Claude Code、Codex、Cursor 等客户端安装技能或 MCP。</span></a>
+<a href="../index.html#start"><strong>在终端使用</strong><span>安装、登录，然后运行第一条查询。</span></a>
+<a href="../index.html#deploy"><strong>为团队部署</strong><span>在服务器上提供远程 MCP，成员使用自己的 Token。</span></a>
+</div>
+<h2 id="常用任务">常用任务</h2>
+<ul class="docs-home-tasks">
+<li><a href="./command-explorer.html#action-my-tasks">查我的任务</a></li>
+<li><a href="./command-explorer.html#action-story-list">查需求</a></li>
+<li><a href="./command-explorer.html#action-bug-list">跟进 Bug</a></li>
+<li><a href="./command-explorer.html#command-login">登录禅道</a></li>
+<li><a href="./command-explorer.html#action-bug-create">创建 Bug</a></li>
+<li><a href="./errors.html">按错误码排查</a></li>
+</ul>
+<h2 id="当前版本">当前版本</h2>
+<p>${escapeHtml(version || "开发中")}${note ? `。${escapeHtml(note)}` : ""} <a href="./changelog.html">查看更新日志</a></p>
+<p class="docs-home-more"><a href="./overview.html">项目概览</a> · <a href="./cli-usage.html">CLI 核心功能</a> · <a href="./command-explorer.html">查找命令</a> · <code>${escapeHtml(command)} --help</code></p>
+</div>`;
+  return {
+    sourcePath: "docs/index.html",
+    fileName: "index.html",
+    title: "文档首页",
+    description: "按接入 Agent、在终端使用或为团队部署进入 ZenTao CLI 文档。",
+    content,
+    headings: [
+      { title: "常用任务", id: "常用任务", level: 2 },
+      { title: "当前版本", id: "当前版本", level: 2 },
+    ],
+    search: [
+      {
+        kind: "guide",
+        title: "文档首页",
+        heading: "文档首页",
+        url: "./index.html",
+        text: "接入 Agent 在终端使用 为团队部署 查我的任务 查需求 跟进 Bug 登录禅道 创建 Bug",
+      },
+    ],
+  };
+}
+
 export function loadDocumentation(): DocumentationPage[] {
   const sources = getDocumentationSources();
-  return sources.map((document) =>
-    renderMarkdownDocumentation(
-      readFileSync(resolve(repositoryRoot, document.sourcePath), "utf8"),
-      document,
-      sources,
+  return [
+    documentationHome(),
+    ...sources.map((document) =>
+      renderMarkdownDocumentation(
+        readFileSync(resolve(repositoryRoot, document.sourcePath), "utf8"),
+        document,
+        sources,
+      ),
     ),
-  );
+  ];
 }
 
 /** Route matching command headings to the interactive reader. Keep the static
@@ -583,6 +642,7 @@ export function renderDocumentationPage(
 ): string {
   const usageDocuments = new Set([
     "index.html",
+    "overview.html",
     "overview.en.html",
     `${agentsDocument}.html`,
     "command-guide.html",
@@ -593,8 +653,10 @@ export function renderDocumentationPage(
   // Retain direct links to the standalone handout without listing two copies.
   const visiblePages = pages.filter(
     (item) =>
-      item.fileName !== standaloneDeployment ||
-      page.fileName === standaloneDeployment,
+      (item.fileName !== standaloneDeployment ||
+        page.fileName === standaloneDeployment) &&
+      (item.fileName !== "optimization-progress.html" ||
+        page.fileName === "optimization-progress.html"),
   );
   const navigationGroups = [
     {
@@ -649,7 +711,7 @@ export function renderDocumentationPage(
     )
     .join("");
   const shortcuts =
-    page.fileName === "index.html"
+    page.fileName === "overview.html"
       ? '<a href="../index.html#start">安装 CLI</a><a href="../index.html#agents">接入 Agent</a><a href="./command-explorer.html">查找命令</a>'
       : ["command-guide.html", "command-reference.html"].includes(page.fileName)
         ? '<a href="./command-explorer.html">按模块查找命令与参数</a>'

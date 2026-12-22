@@ -29,7 +29,8 @@ try {
     for (const brand of brands) {
         const output = join(directory, brand);
         assert.equal(readFileSync(join(output, 'brand/logo.svg'), 'utf8'), readFileSync(join(directory, brand + '.svg'), 'utf8'));
-        assert.ok(readFileSync(join(output, 'docs/index.html'), 'utf8').includes(brand + ' product list'));
+        assert.ok(readFileSync(join(output, 'docs/overview.html'), 'utf8').includes(brand + ' product list'));
+        assert.ok(readFileSync(join(output, 'docs/index.html'), 'utf8').includes('接入 Agent'));
         assert.ok(readFileSync(join(output, 'index.html'), 'utf8').includes(brand + ' mcp-server https://'));
         for (const file of ['index.html', 'docs/index.html', 'docs/overview.en.html', 'docs/development.html',
             'docs/mcp-server.html', 'docs/mcp-server-standalone.html']) {

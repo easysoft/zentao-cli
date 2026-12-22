@@ -872,6 +872,24 @@ test('all homepage command links target existing entries that can be composed', 
     expect(explorerPage).toContain('对 Agent 说');
 });
 
+test('the documentation home offers three starting paths and keeps the overview on its own page', () => {
+    const pages = new Map(documents.map(page => [page.fileName, page]));
+    const homePage = pages.get('index.html')!;
+    const overview = pages.get('overview.html')!;
+    expect(homePage.title).toBe('文档首页');
+    expect(homePage.content).toContain('接入 Agent');
+    expect(homePage.content).toContain('在终端使用');
+    expect(homePage.content).toContain('为团队部署');
+    expect(homePage.content).toContain('command-explorer.html#action-my-tasks');
+    expect(homePage.content).toContain('./overview.html');
+    expect(homePage.content).not.toContain('…');
+    expect(overview.content).toContain('主要特性');
+    expect(renderDocumentationPage(docsTemplate, homePage, documents)).toContain('aria-current="page">文档首页');
+    const usage = documents.find(page => page.fileName === 'cli-usage.html')!;
+    expect(usage.content).toContain('href="overview.html"');
+    expect(usage.content).not.toContain('href="index.html"');
+});
+
 test('documentation search prioritizes client names and exact commands over incidental mentions', () => {
     const find = createDocumentSearch([
         { heading: '示例', title: '使用指南', text: 'Codex MCP 调用 zentao bug list', url: './index.html' },
