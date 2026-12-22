@@ -186,6 +186,55 @@ test('typed flags preserve string values and accept space/equal syntax', async (
     expect(result.exitCode, result.stderr).toBe(0);
     expect(calls.at(-1)?.body).toMatchObject({ name: '007', desc: 'true' });
 });
+test.each([
+    ['bug', 'update', '1e2', '--title=Test'],
+    ['bug', 'update', '--bug-id=1.0', '--title=Test'],
+    ['product', 'get', '+7'],
+    ['product', 'get', '0x10'],
+    ['product', 'get', '12abc'],
+    ['product', 'get', '1,,2'],
+    ['product', 'get', '9007199254740992'],
+    ['product', 'get', '--product-id=1e2', '--product-id=100'],
+    ['file', 'get', '1e03', '--object-id=2e1'],
+    ['story', 'create', '--product-id=1e2', '--title=Test'],
+    ['story', 'create', '--product', '0x10', '--title=Test'],
+    ['story', 'create', '--product=7', '--execution=1.0', '--title=Test'],
+    ['story', 'create', '--product=7', '--module=2e1', '--title=Test'],
+    ['task', 'update', '123', '--story=1e2'],
+    ['testtask', 'link-case', '17', '--case=42', '--case=1e2', '--data-version=2', '--data-version=1'],
+    ['knowledge', 'search', '--keywords=test', '--lib-ids=1e2'],
+    ['bug', 'list', '--project='],
+    ['bug', 'list', '--execution=1e2', '--execution=100'],
+    ['story', 'create', '--product', '7', '--product=9', '--title=Test'],
+    ['bug', 'list', '--project=7', '--project', '9'],
+    ['bug', 'update', '--ids=1', '--ids', '2', '--title=Test'],
+    ['bug', 'update', '--ids=1e2', '--ids=100', '--title=Test'],
+    ['product', 'create', '--data={bad', '--data', '{"name":"Test"}'],
+    ['product', 'create', '--data=@-', '--data={"name":"Test"}'],
+    ['product', 'create', '--data', '{"name":"First"}', '--data={"name":"Last"}'],
+].map(args => ({ args })))('rejects ambiguous IDs and conflicting options before HTTP: $args', async ({ args }) => {
+    const result = await run([...args, '--format=json']);
+    expect(calls).toEqual([]);
+    expect(result.exitCode, result.stderr).toBe(2);
+    expect(JSON.parse(result.stderr).error.code).toBe('2009');
+});
+test('equivalent IDs preserve typed arrays, signed decimals and dash-leading text', async () => {
+    const result = await run([
+        'story', 'create', '--product', '007', '--product=7', '--product-id=07', '--execution=0', '--module=0',
+        '--title', '-draft', '--estimate', '-1.5', '--reviewer', 'alice', '--reviewer=bob', '--format=json',
+    ]);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(calls.at(-1)?.body).toMatchObject({
+        productID: 7, execution: 0, module: 0, title: '-draft', estimate: -1.5, reviewer: ['alice', 'bob'],
+    });
+});
+test('identical repeated --data and --ids do not repeat requests', async () => {
+    const create = await run(['product', 'create', '--data={"name":"Test"}', '--data', '{"name":"Test"}']);
+    expect(create.exitCode, create.stderr).toBe(0);
+    const get = await run(['product', 'get', '--ids=1,01', '--ids', '1,01']);
+    expect(get.exitCode, get.stderr).toBe(0);
+    expect(calls.filter(call => !call.query.mode).map(call => call.path)).toEqual(['/api.php/v2/products', '/api.php/v2/products/1']);
+});
 test('bug deadlines are independent of request and command timeouts', async () => {
     const result = await run([
         '--command-timeout', '5000', 'bug', 'create', '--product=12', '--title=Login', '--opened-build=trunk',

@@ -11,7 +11,15 @@ import { supportsFileUrl } from './file-url.js';
 
 function invalid(option: string, reason: string): never { throw new ZentaoError('E2009', { option, reason }); }
 
+export type CliValueSchema = ValueSchema & { name?: string };
+export const scopeNames = ['product', 'project', 'execution'] as const;
+
 const defaultFileExtra = '';
+// Some SDK fields reference objects without an ID suffix. Only numeric values use this list.
+const referenceFields = new Set([
+    ...scopeNames, 'auditplan', 'branch', 'build', 'case', 'caseIdList', 'deliverable', 'dept', 'duplicateStory',
+    'groups', 'line', 'module', 'parent', 'plan', 'process', 'program', 'room', 'scene', 'space', 'story', 'system', 'workflowGroup',
+]);
 
 /** Keep CLI help aligned with direct uploads without changing the shared SDK schema. */
 export function cliActionContract(mod: ModuleDefinition, action: ModuleAction, definitions?: ModuleActionParam[]) {
@@ -26,23 +34,32 @@ export function cliActionContract(mod: ModuleDefinition, action: ModuleAction, d
 }
 
 /** Only schema-declared numbers and booleans are coerced; JSON stays typed. */
-export function parseCliValue(value: string | string[] | boolean, schema: ValueSchema): unknown {
+export function parseCliValue(value: string | string[] | boolean, schema: CliValueSchema): unknown {
     if (schema.type === 'array') {
         if (typeof value === 'string' && value.startsWith('[')) {
             try { return JSON.parse(value); } catch { invalid('data', '数组不是有效 JSON'); }
         }
+        const itemSchema = { ...schema.items, name: schema.name };
         return (Array.isArray(value) ? value : [String(value)]).flatMap(item => {
             if (item.startsWith('[')) {
                 try { const parsed = JSON.parse(item); if (Array.isArray(parsed)) return parsed; } catch { /* Checked below. */ }
                 invalid('data', '数组不是有效 JSON');
             }
-            return [parseCliValue(item, schema.items ?? { type: 'string' })];
+            return [parseCliValue(item, itemSchema)];
         });
     }
     if (typeof value === 'boolean') return value;
     if (Array.isArray(value)) invalid('data', '此字段不能重复');
     if (Array.isArray(schema.type)) return /^\d+$/.test(value) ? Number(value) : value;
     if (schema.type === 'number' || schema.type === 'integer') {
+        // Validate the spelling before Number() can turn e.g. "1e2" into object 100.
+        const { name } = schema;
+        if (name && name !== 'pageID' && (/IDs?$/.test(name) || referenceFields.has(name))) {
+            if (!/^\d+$/.test(value)) invalid(name, 'ID 只能包含数字 0-9');
+            const id = Number(value);
+            if (!Number.isSafeInteger(id)) invalid(name, 'ID 超出安全整数范围');
+            return id;
+        }
         if (!value.trim() || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value)) invalid('data', '需要有效数字');
         return Number(value);
     }
@@ -124,7 +141,7 @@ export async function prepareCliParams(mod: ModuleDefinition, action: ModuleActi
             };
             if (parts.some(isNestedMap)) invalid(schema.flag, '不支持嵌套步骤 JSON 对象，请用 JSON 字符串数组');
         }
-        assign(name, schema ? parseCliValue(value as string, schema) : Number(value));
+        assign(name, parseCliValue(value as string, schema ?? { name, type: 'integer' }));
     }
     if (mod.name === 'file' && action.name === 'read' && options.output !== undefined) {
         if (!options.output.trim()) invalid('output', '请输入目标文件路径');
@@ -157,7 +174,7 @@ export async function prepareCliParams(mod: ModuleDefinition, action: ModuleActi
     if (options.maxItems !== undefined && (!/^\d+$/.test(options.maxItems) || !Number.isSafeInteger(Number(options.maxItems)) || Number(options.maxItems) < 1)) invalid('max-items', '必须为正安全整数');
     const ids = batchTargets(action, params, options.ids);
     const aliases: Record<string, number> = {};
-    for (const name of ['product', 'project', 'execution']) {
+    for (const name of scopeNames) {
         if (params[name] !== undefined && !definitions.some(param => param.name === name)) {
             aliases[name] = params[name] as number;
             delete params[name];

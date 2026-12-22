@@ -4,7 +4,7 @@ import { Command, Option } from 'commander';
 import { getAllModules, getModuleActionParams } from '../modules/helper.js';
 import { getScopeAliasTarget } from '../modules/params.js';
 import { kebabCase } from '../modules/contract.js';
-import { cliActionContract, parseCliValue, prepareCliParams } from '../modules/cli-input.js';
+import { cliActionContract, parseCliValue, prepareCliParams, scopeNames, type CliValueSchema } from '../modules/cli-input.js';
 import { ensureAuth, resolveAuthSource } from '../auth/flow.js';
 import { fileTargetAtSite, supportsFileUrl } from '../modules/file-url.js';
 import { getProfileConfig } from '../config/store.js';
@@ -16,6 +16,26 @@ import { emitResult } from '../utils/output.js';
 /** Commander 的 `collect` 回调：将多次出现的选项累积为数组 */
 function collect(value: string, previous: string[] = []): string[] {
     return previous.concat([value]);
+}
+
+/** Check each occurrence before Commander can silently replace an earlier value. */
+function addSingleOption(cmd: Command, option: Option, schema: CliValueSchema = {}) {
+    const flag = option.name();
+    if (schema.type === 'boolean') option.preset(true);
+    cmd.addOption(option);
+    let previous: unknown;
+    const checkDuplicate = () => {
+        const value = parseCliValue(cmd.getOptionValue(option.attributeName()), schema);
+        if (previous !== undefined && !isDeepStrictEqual(previous, value)) {
+            throw new ZentaoError('E2009', { option: flag, reason: '重复选项的输入值冲突' });
+        }
+        previous = value;
+    };
+    cmd.on(`option:${flag}`, checkDuplicate);
+    if (schema.type === 'boolean') {
+        cmd.addOption(new Option(`--no-${flag}`, `将 ${schema.name} 设为 false`).default(undefined));
+        cmd.on(`option:no-${flag}`, checkDuplicate);
+    }
 }
 
 /** SDK actions are real commands; unknown options are rejected by Commander. */
@@ -46,38 +66,27 @@ export function registerModuleCommands(program: Command, version?: string): void
                 const flag = param.flag.slice(2);
                 const option = new Option(`--${flag} ${param.type === 'boolean' ? '[boolean]' : '<value>'}`,
                     `${param.description ?? param.name}${param.required && !(acceptsFileUrl && param.name === 'fileID') ? '（必填）' : ''}`);
-                if (param.type === 'array') option.argParser((value: string, previous: string[] = []) => previous.concat(value));
-                if (param.type === 'boolean') option.preset(true);
-                cmd.addOption(option);
+                if (param.type === 'array') cmd.addOption(option.argParser(collect));
+                else addSingleOption(cmd, option, param);
                 mappings.push({ name: param.name, attribute: option.attributeName() });
-                if (param.type === 'boolean') cmd.addOption(new Option(`--no-${flag}`, `将 ${param.name} 设为 false`).default(undefined));
-                if (param.type !== 'array') {
-                    let previous: unknown;
-                    const checkDuplicate = () => {
-                        const value = parseCliValue(cmd.getOptionValue(option.attributeName()), param);
-                        if (previous !== undefined && !isDeepStrictEqual(previous, value)) {
-                            throw new ZentaoError('E2009', { option: flag, reason: '重复选项的输入值冲突' });
-                        }
-                        previous = value;
-                    };
-                    cmd.on(`option:${option.name()}`, checkDuplicate);
-                    if (param.type === 'boolean') cmd.on(`option:no-${flag}`, checkDuplicate);
-                }
             }
-            for (const scope of ['product', 'project', 'execution']) {
+            for (const scope of scopeNames) {
                 if (!getScopeAliasTarget(definitions, scope) || mappings.some(item => item.name === scope)) continue;
                 const option = new Option(`--${scope} <id>`, `${scope}ID 或 scope/scopeID 别名`);
-                cmd.addOption(option);
+                addSingleOption(cmd, option, { name: scope, type: 'integer' });
                 mappings.push({ name: scope, attribute: option.attributeName() });
             }
-            if (action.requestBody) cmd.option('--data <json|@file|@->', 'JSON 对象、文件或显式标准输入');
+            if (action.requestBody) addSingleOption(cmd, new Option('--data <json|@file|@->', 'JSON 对象、文件或显式标准输入'));
             if (contract.markdownFields.length) {
                 const fields = contract.markdownFields.join(', ');
                 const condition = name === 'doc' ? '（content 需显式指定 --content-type html）' : '';
                 cmd.option('--markdown [fields]', `将 Markdown 转为 HTML。可选 ${fields}${condition}，多个字段用逗号分隔，省略时转换本次提供的全部 HTML 字段`);
             }
             if (fileRead) cmd.option('--output <path>', '流式保存附件，下载完成后替换目标文件');
-            if (contract.batch) cmd.option('--ids <ids>', '批量目标 ID，逗号分隔并去重').option('--batch-fail-fast', '失败后跳过剩余目标');
+            if (contract.batch) {
+                addSingleOption(cmd, new Option('--ids <ids>', '批量目标 ID，逗号分隔并去重'));
+                cmd.option('--batch-fail-fast', '失败后跳过剩余目标');
+            }
             if (action.type === 'delete') cmd.option('--yes', '确认删除');
             if (action.type === 'list' || (action.type === 'get' && !fileRead)) cmd.option('--fields <fields>', '返回字段，逗号分隔').option('--html-to-markdown', '显式将富文本字段转换为 Markdown');
             if (action.type === 'list') {
