@@ -890,6 +890,16 @@ test('the documentation home offers three starting paths and keeps the overview 
     expect(usage.content).not.toContain('href="index.html"');
 });
 
+test('the changelog is a version timeline that can be filtered', () => {
+    const page = documents.find(item => item.fileName === 'changelog.html')!;
+    expect(page.content).toContain('data-changelog-filter="feat"');
+    expect(page.content).toContain('class="changelog-release"');
+    expect(page.content).toContain('data-kind="feat"');
+    expect(page.content).toContain('data-kind="fix"');
+    expect(page.content).toContain('data-kind="break"');
+    expect(page.content).toContain('id="080"');
+});
+
 test('MCP deployment pages draw the request path as a diagram', () => {
     for (const fileName of ['mcp-server.html', 'mcp-server-standalone.html']) {
         const page = documents.find(item => item.fileName === fileName)!;

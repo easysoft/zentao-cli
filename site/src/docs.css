@@ -214,6 +214,49 @@
   margin-right: 7px;
   accent-color: var(--accent);
 }
+.changelog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 22px;
+}
+.changelog-filters button {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-label);
+  background: transparent;
+  color: var(--muted);
+  min-height: 32px;
+  padding: 2px 10px;
+}
+.changelog-filters button[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: var(--surface-soft);
+}
+.changelog-release {
+  position: relative;
+  margin: 0 0 28px;
+  padding: 0 0 4px 22px;
+  border-left: 2px solid var(--border);
+}
+.changelog-release h2 {
+  margin-top: 0;
+}
+.changelog-release h2::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+}
+.changelog-group[hidden],
+.changelog-release[hidden] {
+  display: none;
+}
+:root:not(.js-ready) .changelog-filters {
+  display: none;
+}
 .deploy-flow {
   margin: 18px 0 8px;
   color: var(--ink);

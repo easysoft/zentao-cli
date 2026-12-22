@@ -73,6 +73,36 @@ document
     });
   });
 
+const changelogFilters = [
+  ...document.querySelectorAll<HTMLButtonElement>("[data-changelog-filter]"),
+];
+if (changelogFilters.length) {
+  const show = (kind: string) => {
+    changelogFilters.forEach((button) =>
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.changelogFilter === kind),
+      ),
+    );
+    document
+      .querySelectorAll<HTMLElement>(".changelog-release")
+      .forEach((release) => {
+        let visible = kind === "all";
+        release
+          .querySelectorAll<HTMLElement>(".changelog-group")
+          .forEach((group) => {
+            const match = kind === "all" || group.dataset.kind === kind;
+            group.hidden = !match;
+            if (match && kind !== "all") visible = true;
+          });
+        release.hidden = !visible;
+      });
+  };
+  changelogFilters.forEach((button) =>
+    button.addEventListener("click", () => show(button.dataset.changelogFilter!)),
+  );
+}
+
 // Native details keep both navigation lists available without JavaScript.
 const compact = matchMedia("(max-width: 1100px)");
 const mobile = matchMedia("(max-width: 767px)");

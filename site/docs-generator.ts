@@ -605,6 +605,9 @@ export function renderMarkdownDocumentation(
         "data-install",
         "data-install-command",
         "data-install-switch",
+        "data-changelog-filter",
+        "data-kind",
+        "aria-pressed",
       ],
       a: ["href", "id", "class", "title", "aria-label"],
       button: [
@@ -697,7 +700,9 @@ export function renderMarkdownDocumentation(
     ...document,
     description,
     content: linkRepositoryReport(
-      replaceDeploymentDiagram(content, document.sourcePath),
+      document.fileName === "changelog.html"
+        ? layoutChangelog(content)
+        : replaceDeploymentDiagram(content, document.sourcePath),
       selectedBrand?.repository,
     ),
     headings,
@@ -715,6 +720,33 @@ function deploymentDiagram() {
   const down = (y: number, text: string) =>
     `<path class="deploy-arrow" d="M120 ${y}v16h3l-5 8-5-8h3v-16z"/>${text ? `<text class="deploy-protocol" x="132" y="${y + 16}">${text}</text>` : ""}`;
   return `<figure class="deploy-flow"><svg class="deploy-flow-wide" viewBox="0 0 760 78" role="img" aria-label="${escapeHtml(label)}">${node(0, 28, 88, "Agent")}${arrow(96, 42, "HTTPS")}${node(140, 28, 132, "反向代理")}${arrow(280, 42, "HTTP")}${node(324, 28, 196, server)}${arrow(528, 42, "")}${node(572, 28, 132, "禅道 API v2")}</svg><svg class="deploy-flow-stack" viewBox="0 0 240 248" role="img" aria-label="${escapeHtml(label)}">${node(40, 0, 160, "Agent")}${down(32, "HTTPS")}${node(40, 62, 160, "反向代理")}${down(94, "HTTP")}${node(16, 124, 208, server)}${down(156, "")}${node(40, 186, 160, "禅道 API v2")}</svg><figcaption>每个请求携带用户自己的禅道 Token</figcaption></figure>`;
+}
+
+function layoutChangelog(content: string) {
+  const [intro, ...releases] = content.split(/(?=<h2 )/);
+  if (!releases.length) return content;
+  const filters = `<div class="changelog-filters" role="group" aria-label="筛选更新"><button type="button" data-changelog-filter="all" aria-pressed="true">全部</button><button type="button" data-changelog-filter="feat" aria-pressed="false">新特性</button><button type="button" data-changelog-filter="fix" aria-pressed="false">修复</button><button type="button" data-changelog-filter="break" aria-pressed="false">不兼容</button></div>`;
+  return `${intro}${filters}${releases.map(wrapRelease).join("")}`;
+}
+
+function wrapRelease(html: string) {
+  const parts = html.split(/(?=<h3 )/);
+  let lead = parts.shift() ?? html;
+  if (lead.includes("<blockquote>"))
+    lead = lead.replace(
+      /(<\/h2>)([\s\S]*)$/,
+      '$1<div class="changelog-group" data-kind="break">$2</div>',
+    );
+  const groups = parts.map((part) => {
+    const heading = part.slice(0, 240);
+    const kind = /新特性|Feat/.test(heading)
+      ? "feat"
+      : /修复|Fix/.test(heading)
+        ? "fix"
+        : "other";
+    return `<div class="changelog-group" data-kind="${kind}">${part}</div>`;
+  });
+  return `<section class="changelog-release">${lead}${groups.join("")}</section>`;
 }
 
 function replaceDeploymentDiagram(content: string, sourcePath: string) {
