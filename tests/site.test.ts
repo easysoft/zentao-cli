@@ -890,6 +890,15 @@ test('the documentation home offers three starting paths and keeps the overview 
     expect(usage.content).not.toContain('href="index.html"');
 });
 
+test('MCP deployment pages draw the request path as a diagram', () => {
+    for (const fileName of ['mcp-server.html', 'mcp-server-standalone.html']) {
+        const page = documents.find(item => item.fileName === fileName)!;
+        expect(page.content).toContain('deploy-flow');
+        expect(page.content).toContain('zentao mcp-server');
+        expect(page.content).not.toContain('──HTTPS──▶');
+    }
+});
+
 test('documentation shell blocks copy one command and switch install methods', () => {
     const overview = renderDocumentationPage(docsTemplate, documents.find(page => page.fileName === 'overview.html')!, documents);
     expect(overview).toContain('data-install-switch');

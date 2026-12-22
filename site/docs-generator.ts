@@ -696,10 +696,33 @@ export function renderMarkdownDocumentation(
   return {
     ...document,
     description,
-    content: linkRepositoryReport(content, selectedBrand?.repository),
+    content: linkRepositoryReport(
+      replaceDeploymentDiagram(content, document.sourcePath),
+      selectedBrand?.repository,
+    ),
     headings,
     search,
   };
+}
+
+function deploymentDiagram() {
+  const server = `${selectedBrand?.commandName ?? "zentao"} mcp-server`;
+  const label = `Agent 经 HTTPS 反向代理访问 ${server}，再调用禅道 API v2。每个请求携带用户自己的禅道 Token。`;
+  const node = (x: number, y: number, width: number, text: string) =>
+    `<rect class="deploy-node" x="${x}" y="${y}" width="${width}" height="28"/><text x="${x + width / 2}" y="${y + 19}" text-anchor="middle">${escapeHtml(text)}</text>`;
+  const arrow = (x: number, y: number, text: string) =>
+    `<path class="deploy-arrow" d="M${x} ${y}h28v-3l8 5-8 5v-3h-28z"/><text class="deploy-protocol" x="${x + 14}" y="${y - 8}" text-anchor="middle">${text}</text>`;
+  const down = (y: number, text: string) =>
+    `<path class="deploy-arrow" d="M120 ${y}v16h3l-5 8-5-8h3v-16z"/>${text ? `<text class="deploy-protocol" x="132" y="${y + 16}">${text}</text>` : ""}`;
+  return `<figure class="deploy-flow"><svg class="deploy-flow-wide" viewBox="0 0 760 78" role="img" aria-label="${escapeHtml(label)}">${node(0, 28, 88, "Agent")}${arrow(96, 42, "HTTPS")}${node(140, 28, 132, "反向代理")}${arrow(280, 42, "HTTP")}${node(324, 28, 196, server)}${arrow(528, 42, "")}${node(572, 28, 132, "禅道 API v2")}</svg><svg class="deploy-flow-stack" viewBox="0 0 240 248" role="img" aria-label="${escapeHtml(label)}">${node(40, 0, 160, "Agent")}${down(32, "HTTPS")}${node(40, 62, 160, "反向代理")}${down(94, "HTTP")}${node(16, 124, 208, server)}${down(156, "")}${node(40, 186, 160, "禅道 API v2")}</svg><figcaption>每个请求携带用户自己的禅道 Token</figcaption></figure>`;
+}
+
+function replaceDeploymentDiagram(content: string, sourcePath: string) {
+  if (!/^docs\/mcp-server(?:-standalone)?\.md$/.test(sourcePath)) return content;
+  return content.replace(
+    /<div class="doc-code"><div class="doc-code-header">[\s\S]*?<\/pre><\/div>\n?/,
+    (block) => (block.includes("Agent ──HTTPS──▶") ? deploymentDiagram() : block),
+  );
 }
 
 function latestRelease() {
