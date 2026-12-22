@@ -3,8 +3,9 @@ import { brandText } from '../brand.js';
 import { getEnvCredentials } from '../auth/login.js';
 import { ZentaoError } from '../errors.js';
 import { findProfileByKey, getCurrentProfile, profileKey } from './store.js';
+import type { BasicProfile } from './basic-auth.js';
 
-type LocalSite = LinkProfile & { timeout?: number; insecure?: boolean; loginTime?: string; profileKey?: string };
+type LocalSite = LinkProfile & { basicProfile?: BasicProfile; timeout?: number; insecure?: boolean; loginTime?: string; profileKey?: string };
 
 /** Select site metadata without logging in or loading credentials into a client. */
 export function findLocalSite(key?: string, purpose: 'discovery' | 'link' = 'discovery'): LocalSite | undefined {
@@ -19,11 +20,13 @@ export function findLocalSite(key?: string, purpose: 'discovery' | 'link' = 'dis
         if (key !== undefined) throw new ZentaoError('E1007');
         return undefined;
     }
-    return { server: profile.server, profileKey: profileKey(profile.account, profile.server), serverConfig: profile.serverConfig, loginTime: profile.loginTime,
+    const { server, account, basicAuth } = profile;
+    return { server, basicProfile: basicAuth ? { server, account, basicAuth } : undefined,
+        profileKey: profileKey(profile.account, profile.server), serverConfig: profile.serverConfig, loginTime: profile.loginTime,
         timeout: profile.config?.timeout, insecure: profile.config?.insecure };
 }
 
-export function selectLinkSite(options: { server?: string; profile?: string } = {}): LinkProfile & { timeout?: number; insecure?: boolean } {
+export function selectLinkSite(options: { server?: string; profile?: string } = {}): LocalSite {
     if (options.server !== undefined && options.profile !== undefined) {
         throw new ZentaoError('E2009', { option: 'server/profile', reason: '--server 和 --profile 只能指定一个' });
     }

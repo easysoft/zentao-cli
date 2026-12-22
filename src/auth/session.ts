@@ -1,4 +1,5 @@
 import { createClient, withRequestSignal, type ClientOptions, type ZentaoClient } from '../api/index.js';
+import { matchesBasicSite } from '../config/basic-auth.js';
 import { mapSdkError, ZentaoError } from '../errors.js';
 import type { Profile } from '../types/index.js';
 
@@ -19,7 +20,7 @@ export async function verifySession(client: ZentaoClient, profile: Pick<Profile,
 
 /** Revoke only this API session, and confirm that its token is no longer usable. */
 export async function revokeSession(profile: Profile, options: ClientOptions & { signal?: AbortSignal }): Promise<void> {
-    const client = withRequestSignal(createClient(profile.server, profile.token, options), options.signal);
+    const client = withRequestSignal(createClient(profile.server, profile.token, { ...options, basicProfile: profile }), options.signal);
     let failure: unknown;
     try {
         const result = await client.post<{ status?: string }>('/users/logout', {});
@@ -32,7 +33,11 @@ export async function revokeSession(profile: Profile, options: ClientOptions & {
     } catch (error) {
         // API v2 may reject an already-expired session with 403. Confirm via API v1;
         // the logout response alone cannot distinguish expiration from permission denial.
-        if (error instanceof ZentaoError && error.code === '1004') return;
+        if (error instanceof ZentaoError && error.code === '1004') {
+            // A proxy may have rejected both requests before either reached ZenTao.
+            if (failure && (profile.basicAuth || matchesBasicSite(client.siteUrl))) throw new ZentaoError('E1012');
+            return;
+        }
         throw failure ?? error;
     }
     throw failure ?? new ZentaoError('E1012');

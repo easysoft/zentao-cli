@@ -57,6 +57,17 @@ zentao product list
 
 In a terminal without a graphical environment, use `zentao login --no-browser` for interactive login. For environment variables, account switching, and logout, see [Authentication](docs/cli-usage.md#用户验证).
 
+### Reverse proxy authentication
+
+If your reverse proxy requires HTTP Basic authentication, include both proxy credentials when you first sign in.
+
+```sh
+zentao login -s https://pm.example.com -u alice -t "<ZenTao token>" --basic-user gateway --basic-password "<proxy password>"
+zentao auth status --verify
+```
+
+The CLI saves proxy credentials per site and ZenTao account and switches them with the active profile. This requires HTTPS with certificate verification enabled. Command arguments can appear in shell history and process listings. You can also supply proxy credentials through [environment variables](docs/cli-usage.md#反向代理的-http-basic-认证).
+
 ## Common commands
 
 Commands follow the format `zentao <module> <action> [target] [options]`. Use `list` for lists and `get` for details; omitting the action displays help.

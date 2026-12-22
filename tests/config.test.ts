@@ -1,3 +1,4 @@
+import { readBasic } from '../src/config/basic-auth.js';
 import { saveAndSelectProfile } from './helpers.js';
 import { describe, test, expect, beforeEach, afterEach } from 'bun:test';
 import Configstore from 'configstore';
@@ -229,6 +230,26 @@ describe('profile management', () => {
             rmSync(tempDir, { recursive: true, force: true });
         }
     });
+
+    test.skipIf(process.platform !== 'win32')('DPAPI credentials follow the exact profile across replacement and removal', () => {
+        const first = { user: 'proxy-one', password: 'sample:密码' };
+        const second = { user: 'proxy-two', password: 'different' };
+        saveProfile(mockProfile, first);
+        saveProfile({ ...mockProfile, account: 'other' }, second);
+        const saved = getProfile(mockProfile.account, mockProfile.server)!;
+        expect(readBasic(saved)).toEqual(first);
+        expect(readBasic(getProfile('other', mockProfile.server))).toEqual(second);
+        expect(() => readBasic({ ...saved, account: 'other' })).toThrow(ZentaoError);
+        expect(() => readBasic({ ...saved, server: 'https://other.example.com' })).toThrow(ZentaoError);
+        expect(readFileSync(getConfigPath(), 'utf8')).not.toContain(first.password);
+        saveProfile({ ...mockProfile, token: 'new-token' });
+        expect(readBasic(getProfile(mockProfile.account, mockProfile.server))).toEqual(first);
+        saveProfile(mockProfile, second);
+        expect(readBasic(getProfile(mockProfile.account, mockProfile.server))).toEqual(second);
+        removeProfile(profileKey(mockProfile.account, mockProfile.server));
+        expect(getProfile(mockProfile.account, mockProfile.server)).toBeUndefined();
+        expect(readBasic(getProfile('other', mockProfile.server))).toEqual(second);
+    }, 20000);
 
     test('reading a missing config does not create a file', () => {
         expect(getCurrentProfile()).toBeUndefined();

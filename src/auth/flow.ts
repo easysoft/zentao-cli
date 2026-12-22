@@ -56,6 +56,7 @@ export async function ensureAuth(options?: { insecure?: boolean; timeout?: numbe
     const auth = source ?? resolveAuthSource(options?.profile);
     const config = auth.source === 'profile' ? getProfileConfig(auth.profile) : undefined;
     const clientOpts = {
+        basicProfile: auth.source === 'profile' ? auth.profile : undefined,
         insecure: options?.insecure ?? config?.insecure,
         timeout: options?.timeout ?? config?.timeout,
         actionAssistant: resolveAssistant(options?.assistant, config?.autoAssistant, options?.assistantSource),

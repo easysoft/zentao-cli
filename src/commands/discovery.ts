@@ -61,6 +61,7 @@ export async function discoveryVersion(options: GlobalOptions, completing: boole
 
     const insecure = options.insecure ?? site.insecure ?? false;
     const client = createClient(site.server, undefined, {
+        basicProfile: site.basicProfile,
         timeout: options.timeout ?? site.timeout ?? 500, insecure, actionAssistant: '',
     });
     const cache = versionCache(client.siteUrl, insecure);

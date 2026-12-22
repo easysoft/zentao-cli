@@ -53,6 +53,29 @@ zentao login --web --message "完成登录后，回到 Codex 即可继续使用�
 
 两项凭据都非空时，默认使用 `ZENTAO_TOKEN`。加上 `--prefer-password` 后，本次运行使用 `ZENTAO_PASSWORD` 换取新 Token，密码登录失败就返回认证错误。密码为空或未设置时仍使用已有 Token。
 
+### 反向代理的 HTTP Basic 认证
+
+如果禅道站点前的反向代理要求 HTTP Basic 认证，首次登录时用 `--basic-user` 和 `--basic-password` 指定代理凭据。禅道账号仍用 `-u` 指定，搭配密码 `-p` 或 Token `-t`。
+
+```sh
+zentao login -s https://pm.example.com -u alice -t "<禅道 Token>" --basic-user gateway --basic-password "<代理密码>"
+zentao auth status --verify
+```
+
+`zentao login` 和 `zentao auth login` 均支持这两个参数。两者须成对使用，代理用户名不能包含冒号。请使用开启证书校验的 HTTPS 站点，不能与 `--web`、`--use-env` 或 `--insecure` 混用。
+
+验证成功后，CLI 按站点和禅道账号保存代理凭据。普通命令和使用本地账号的 MCP stdio 服务会随账号切换凭据。更换代理密码时重新传入两个参数，验证失败会保留原配置。`zentao logout` 和 `zentao profile remove` 会清理对应凭据。
+
+Windows 通过 PowerShell 调用当前用户的 DPAPI，配置文件保存密文。macOS 使用系统钥匙串，Linux 需要 Secret Service 和 `/usr/bin/secret-tool`，这两个平台的配置文件仅保存凭据引用。
+
+命令行参数可能出现在终端历史或进程列表中。CI、无桌面环境或独立的 MCP HTTP 服务可使用以下环境变量。
+
+* `ZENTAO_BASIC_URL` 填写 HTTPS 站点根地址，保留部署子目录，例如 `https://pm.example.com/zentao`。
+* `ZENTAO_BASIC_USER` 填写代理用户名。
+* `ZENTAO_BASIC_PASSWORD` 填写代理密码。
+
+CLI 优先使用本次登录参数，其次是所选账号保存的凭据，最后使用与站点匹配的环境变量。环境变量中的代理凭据不会写入配置。CLI 只对匹配站点及其子路径添加认证，保留禅道 Token 和已有的 `Authorization` 请求头。
+
 ### 账户切换
 
 `zentao login` 登录并选择当前账号；`zentao auth login` 默认只保存凭据，显式添加 `--select` 才选择账号。两种入口均支持 `--web --no-open`，供宿主打开输出的登录链接。

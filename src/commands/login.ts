@@ -2,7 +2,7 @@ import { brandText } from '../brand.js';
 import { Command } from 'commander';
 import { login, getEnvCredentials, selectCredential, verifyToken, type EnvCredentials } from '../auth/login.js';
 import { promptLogin } from '../auth/prompt.js';
-import { saveProfile, profileKey, setCurrentProfile, buildProfile, normalizeServerUrl } from '../config/store.js';
+import { getProfile, saveProfile, profileKey, setCurrentProfile, buildProfile, normalizeServerUrl } from '../config/store.js';
 import { ZentaoError } from '../errors.js';
 import type { Profile } from '../types/index.js';
 import type { GlobalOptions } from '../types/index.js';
@@ -22,6 +22,8 @@ export function registerLoginCommand(program: Command): void {
         .option('-u, --user <account>', '用户名')
         .option('-p, --password <password>', '密码')
         .option('-t, --token <token>', 'Token')
+        .option('--basic-user <username>', '反向代理 HTTP Basic 用户名')
+        .option('--basic-password <password>', '反向代理 HTTP Basic 密码')
         .option('--use-env', '强制使用环境变量登录')
         .option('--web', '通过本机浏览器页面登录')
         .option('--no-open', '仅输出浏览器登录链接，由调用方打开（需 --web）')
@@ -46,6 +48,13 @@ export function registerLoginCommand(program: Command): void {
             const fullCredentials = opts.server && opts.user && (opts.password || opts.token);
             if (!opts.useEnv && !fullCredentials && (opts.password !== undefined || opts.token !== undefined)) {
                 throw new ZentaoError('E1001');
+            }
+            const hasBasic = opts.basicUser !== undefined || opts.basicPassword !== undefined;
+            if (hasBasic && (!opts.basicUser || !opts.basicPassword || !fullCredentials || opts.useEnv || opts.web)) {
+                throw new ZentaoError('E2009', {
+                    option: '--basic-user / --basic-password',
+                    reason: brandText('请同时提供代理用户名和密码，并用 -s、-u 和 -p 或 -t 指定禅道登录信息'),
+                });
             }
             const desktop = canOpenBrowser();
             if (opts.web || (!opts.useEnv && !fullCredentials && opts.browser !== false && desktop)) {
@@ -81,27 +90,26 @@ export function registerLoginCommand(program: Command): void {
             if (!url || !account) throw new ZentaoError('E1001');
             const credential = selectCredential(credentials, globalOpts.preferPassword);
             const server = normalizeServerUrl(url);
+            const basicAuth = hasBasic ? { user: opts.basicUser, password: opts.basicPassword } : undefined;
+            const clientOptions = {
+                actionAssistant, insecure: globalOpts.insecure, timeout: globalOpts.timeout,
+                basicAuth, basicProfile: basicAuth || opts.useEnv ? undefined : getProfile(account, server),
+            };
             let profile: Profile;
             if (credential.type === 'token') {
-                const client = createClient(server, credential.value, {
-                    actionAssistant,
-                    insecure: globalOpts.insecure,
-                    timeout: globalOpts.timeout,
-                });
+                const client = createClient(server, credential.value, clientOptions);
                 const { serverConfig, user } = await verifyToken(withRequestSignal(client, commandSignal()), account);
                 profile = buildProfile(server, account, credential.value, serverConfig, user);
             } else {
                 const result = await login(server, account, credential.value, {
-                    actionAssistant,
-                    insecure: globalOpts.insecure,
-                    timeout: globalOpts.timeout,
+                    ...clientOptions,
                     signal: commandSignal(),
                 });
 
                 profile = buildProfile(server, account, result.token, result.serverConfig, result.user);
             }
 
-            saveProfile(profile);
+            saveProfile(profile, basicAuth);
             const key = profileKey(account, server);
             if (opts.select) setCurrentProfile(key);
             emitResult({ saved: key, selected: Boolean(opts.select) }, globalOpts);

@@ -1,4 +1,5 @@
 import { describe, test, expect } from 'bun:test';
+import { runCliWithoutAuth } from './helpers.js';
 import { ZentaoClient, createClient, getServerConfig } from '../src/api/index';
 import { ZentaoError } from '../src/errors';
 
@@ -241,4 +242,88 @@ describe('getServerConfig', () => {
             server.stop();
         }
     });
+});
+
+describe('HTTP Basic authentication', () => {
+    const site = 'https://pm.example.com/zentao';
+    const env = {
+        ZENTAO_BASIC_URL: site + '/',
+        ZENTAO_BASIC_USER: 'gateway',
+        ZENTAO_BASIC_PASSWORD: 'test:密码',
+    };
+
+    function withGateway(run: (requests: Headers[]) => Promise<void>) {
+        return async () => {
+            const original = globalThis.fetch;
+            const previous = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+            const requests: Headers[] = [];
+            Object.assign(process.env, env);
+            globalThis.fetch = (async (_url: unknown, init: RequestInit) => {
+                requests.push(new Headers(init.headers));
+                return Response.json({ version: '23.0', status: 'success' });
+            }) as unknown as typeof fetch;
+            try {
+                await run(requests);
+            } finally {
+                globalThis.fetch = original;
+                for (const key of Object.keys(env)) {
+                    if (previous[key] === undefined) delete process.env[key];
+                    else process.env[key] = previous[key];
+                }
+            }
+        };
+    }
+
+    test('covers login, config and authenticated requests without replacing Token', withGateway(async requests => {
+        const client = createClient(site);
+        await client.post('/users/login', { account: 'demo' });
+        await client.getZentaoConfig();
+        await createClient(site, 'api-token').get('/bugs');
+        expect(requests).toHaveLength(3);
+        for (const headers of requests) {
+            expect(headers.get('Authorization')).toBe('Basic ' + Buffer.from('gateway:test:密码').toString('base64'));
+        }
+        expect(requests.map(h => h.get('Token'))).toEqual([null, null, 'api-token']);
+    }));
+
+    test('limits credentials to the configured HTTPS site and respects explicit headers', withGateway(async requests => {
+        const client = createClient(site);
+        await client.fetch(site + '?mode=getconfig', {});
+        expect(requests.shift()?.get('Authorization')).toStartWith('Basic ');
+        await client.fetch('https://other.example.com/zentao/', {});
+        await client.fetch(site + '-other/', {});
+        await client.fetch(site + '/../other/', {});
+        await createClient('https://other.example.com').get('/bugs');
+        await client.get('/bugs', { headers: { authorization: 'Bearer custom' } });
+        process.env.ZENTAO_BASIC_URL = 'http://pm.example.com';
+        await createClient('http://pm.example.com').get('/bugs');
+        expect(requests.map(h => h.get('Authorization'))).toEqual([null, null, null, null, 'Bearer custom', null]);
+    }));
+
+    test('both login commands reject unpaired gateway flags without printing credentials', async () => {
+        for (const command of [['login'], ['auth', 'login']]) {
+            const result = await runCliWithoutAuth([
+                ...command, '-s', site, '-u', 'test', '-t', 'fake-api-token', '--basic-password', 'fake-proxy-password',
+            ]);
+            expect(result.exitCode).not.toBe(0);
+            expect(result.stderr).toContain('E2009');
+            expect(result.stderr).toContain('--basic-user / --basic-password');
+            expect(result.stderr + result.stdout).not.toMatch(/fake-api-token|fake-proxy-password/);
+        }
+    });
+
+    test('explicit credentials override environment credentials and require verified HTTPS', withGateway(async requests => {
+        const basicAuth = { user: 'specific', password: 'example' };
+        await createClient(site, 'token', { basicAuth }).get('/bugs');
+        expect(requests[0].get('Authorization')).toBe('Basic ' + Buffer.from('specific:example').toString('base64'));
+        expect(() => createClient(site, undefined, { basicAuth, insecure: true })).toThrow(ZentaoError);
+        expect(() => createClient('http://pm.example.com', undefined, { basicAuth })).toThrow(ZentaoError);
+        expect(() => createClient(site, undefined, { basicAuth: { ...basicAuth, user: 'a:b' } })).toThrow(ZentaoError);
+    }));
+
+    test('rejects incomplete credentials only for the configured site', withGateway(async () => {
+        delete process.env.ZENTAO_BASIC_PASSWORD;
+        expect(() => createClient(site)).toThrow(ZentaoError);
+        expect(() => createClient('https://other.example.com')).not.toThrow();
+    }));
 });

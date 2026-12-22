@@ -24,7 +24,7 @@ interface BrowserLoginOptions extends ClientOptions {
 function loginErrorResponse(error: unknown): { errorCode: string; error: string } {
     const code = error instanceof ZentaoError ? error.code : '';
     switch (code) {
-        case '1003': case '1004': return { errorCode: 'invalidCredentials', error: '用户名或密码不正确，请检查后重试。' };
+        case '1003': case '1004': case '1016': return { errorCode: 'invalidCredentials', error: '用户名或密码不正确，请检查后重试。' };
         case '1002': return { errorCode: 'unreachable', error: brandText('无法连接禅道，请检查地址和网络连接。') };
         case '5001': return { errorCode: 'timeout', error: brandText('连接禅道超时，请检查网络后重试。') };
         case '5002': return { errorCode: 'certificate', error: brandText('禅道的 HTTPS 证书验证失败，请联系管理员检查证书。') };
@@ -160,7 +160,7 @@ export async function startBrowserLogin(options: BrowserLoginOptions = {}): Prom
             }
             const site = normalizeServerUrl(url.toString());
             const account = data.account.trim();
-            const authenticated = await login(site, account, data.password, { ...options, signal: controller.signal });
+            const authenticated = await login(site, account, data.password, { ...options, basicProfile: getProfile(account, site), signal: controller.signal });
             if (finished) return;
             const profile = buildProfile(site, account, authenticated.token, authenticated.serverConfig, authenticated.user);
             saveProfile(profile);

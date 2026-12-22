@@ -57,6 +57,17 @@ zentao product list
 
 没有图形界面的终端可使用 `zentao login --no-browser` 交互登录。环境变量登录、多账号切换和退出登录见 [用户验证](docs/cli-usage.md#用户验证)。
 
+### 反向代理认证
+
+如果反向代理启用了 HTTP Basic 认证，首次登录时同时指定禅道账号和代理凭据。
+
+```sh
+zentao login -s https://pm.example.com -u alice -t "<禅道 Token>" --basic-user gateway --basic-password "<代理密码>"
+zentao auth status --verify
+```
+
+CLI 按站点和禅道账号保存代理凭据，切换账号时自动切换。仅支持开启证书校验的 HTTPS。命令行参数可能出现在终端历史或进程列表中，也可通过[环境变量](docs/cli-usage.md#反向代理的-http-basic-认证)提供代理凭据。
+
 ## 常用命令
 
 命令格式为 `zentao <模块名> <操作> [目标] [选项]`。使用 `list` 查看列表、`get` 查看详情；省略操作时显示帮助。

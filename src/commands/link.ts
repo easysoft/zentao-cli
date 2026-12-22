@@ -11,7 +11,7 @@ async function showLink(input: PageLinkInput, command: Command): Promise<void> {
     const site = selectLinkSite(options);
     const result = await runPageLink(site, input, () => {
         const client = createClient(site.server, undefined, {
-            timeout: options.timeout ?? site.timeout, insecure: options.insecure ?? site.insecure, actionAssistant: '',
+            basicProfile: site.basicProfile, timeout: options.timeout ?? site.timeout, insecure: options.insecure ?? site.insecure, actionAssistant: '',
         });
         return client.getZentaoConfig({ signal: commandSignal() });
     });
