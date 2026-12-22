@@ -1,5 +1,6 @@
 import { copyCommand } from "./ui.js";
 import { setupLake } from "./lake.js";
+import { setupSkyVisitors } from "./sky-visitors.js";
 import { setupTaskDemo, type Topic } from "./task-demo.js";
 
 const picker = document.querySelector<HTMLSelectElement>("#agent-picker")!;
@@ -291,6 +292,7 @@ share.addEventListener("click", () => {
 
 // Update the sticky header only when a section crosses its edge.
 const header = document.querySelector<HTMLElement>(".header")!;
+const visitors = setupSkyVisitors();
 const rootMargin = `-${header.offsetHeight + 4}px 0px 0px`;
 // Let the sky show through only while the entire header is still over it.
 new IntersectionObserver(
@@ -312,6 +314,7 @@ const observer = new IntersectionObserver(
     const current = sections.find((section) => visible.has(section));
     const hero = current?.classList.contains("hero") ?? false;
     header.classList.toggle("over-hero", hero);
+    visitors.setVisible(hero);
     const section = hero ? "#agents" : current?.id && `#${current.id}`;
     for (const link of navigation) {
       if (link.hash === section) link.setAttribute("aria-current", "location");
@@ -324,6 +327,6 @@ sections.forEach((section) => observer.observe(section));
 const lake = setupLake(document.querySelector<HTMLElement>(".lake-scene")!, {
   rootMargin,
 });
-setupTaskDemo(lake, setPrompt);
+setupTaskDemo(lake, setPrompt, visitors.setChatOpen);
 applyRoute(true);
 window.addEventListener("hashchange", () => applyRoute(false));

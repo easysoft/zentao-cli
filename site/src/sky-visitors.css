@@ -1,0 +1,316 @@
+/* Share the idle demo's column without disturbing its reserved height. */
+.hero-content {
+  position: relative;
+}
+.sky-visitors {
+  position: absolute;
+  inset: 0 0 0 45%;
+  display: grid;
+  place-items: center;
+  overflow: clip;
+  pointer-events: none;
+  --rise: -44px;
+  --turn: 58px;
+  --drift: 15px;
+}
+.sky-visitors[inert] {
+  opacity: 0;
+  visibility: hidden;
+}
+.sky-visitors button {
+  position: absolute;
+  width: var(--size);
+  min-height: 44px;
+  border-radius: 15%;
+  --duration: 1.6s;
+}
+.sky-visitors:not([inert]) button {
+  pointer-events: auto;
+}
+.sky-visitors svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  shape-rendering: crispEdges;
+}
+.sky-visitors button:is(:hover, :focus-visible) svg {
+  filter: brightness(1.08) drop-shadow(0 3px 0 #15456826);
+}
+.sky-visitors .balloon {
+  --size: clamp(70px, 6.6vw, 106px);
+  --action: balloon-rise;
+  --duration: 2.5s;
+  margin-right: 24%;
+  --body: #ffad50;
+  --shade: #e97740;
+  --light: #ffdb81;
+}
+.distant-balloon {
+  --body: #56b5d3;
+  --shade: #2984aa;
+  --light: #a5eef8;
+  opacity: 0.72;
+}
+.sky-visitors .kite {
+  --size: clamp(105px, 10vw, 158px);
+  --action: kite-loop;
+  margin-left: 10%;
+  margin-bottom: 9%;
+}
+.kite-tails {
+  transform-origin: 47% 63%;
+}
+.sky-visitors .whale {
+  --size: clamp(144px, 13.2vw, 210px);
+  --action: whale-dive;
+}
+.whale-spray {
+  transform-origin: 24px 7px;
+}
+.sky-visitors .glider {
+  --size: clamp(120px, 11.5vw, 180px);
+  --action: glider-turn;
+  --duration: 2.2s;
+}
+.sky-visitors .saucer {
+  --size: clamp(98px, 8.8vw, 142px);
+  --action: saucer-pass;
+  --duration: 2.6s;
+}
+.saucer-beam {
+  color: #fff9ac;
+  transform-origin: 32px 28px;
+}
+.sky-visitors :is(.saucer-beam, .whale-spray, .flame, .kite-lights, .wing-lights) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Use the same palette switch as the foreground during a sunset. */
+[data-sky="night"] .balloon-burner {
+  --body: #ffc052;
+  --light: #fff6b4;
+  filter: drop-shadow(0 0 5px #ff9e4277);
+}
+[data-sky="night"] :is(.flame, .kite-lights, .wing-lights, .portholes) {
+  opacity: 1;
+  filter: drop-shadow(0 0 1.5px #ffcc69);
+}
+[data-sky="night"] .portholes {
+  fill: #ffe991;
+}
+[data-sky="night"] .whale-spray {
+  filter: drop-shadow(0 0 2px #6de7ff);
+}
+[data-sky="night"] .glider {
+  --lines: #7ea3be;
+  --pilot: #5882a0;
+}
+[data-sky="night"] .saucer-beam {
+  color: #67dfff;
+}
+[data-sky="night"] .saucer-lights {
+  stroke: #a4fbff;
+  filter: drop-shadow(0 0 2px #43dbff);
+}
+
+/* Size the mobile stage from the actual title, leaving the rightmost
+   sky to the birds and the moon. Its children never size the grid. */
+@media (max-width: 767px), (max-height: 480px) and (orientation: landscape) {
+  .hero-copy {
+    display: grid;
+    grid-template-columns: fit-content(100%) minmax(0, 1fr);
+  }
+  .hero-copy > :is(p, .hero-actions) {
+    grid-column: 1 / -1;
+  }
+  .sky-visitors {
+    position: relative;
+    grid-area: 1 / 2;
+    inset: auto;
+    margin-right: calc(18vw - var(--gutter) + 4px);
+    container-type: inline-size;
+    overflow-clip-margin: 4px;
+    --rise: -9px;
+    --turn: 6px;
+    --drift: 2px;
+  }
+  .sky-visitors button {
+    width: clamp(44px, 82cqw, 80px);
+  }
+  .sky-visitors .balloon {
+    width: clamp(44px, min(12vw, 82cqw), 50px);
+    margin-right: 0;
+  }
+  .distant-balloon {
+    display: none;
+  }
+  .sky-visitors .kite {
+    width: clamp(44px, 69cqw, 62px);
+    margin-left: 7%;
+    margin-bottom: 10px;
+  }
+  .kite-tails {
+    scale: 0.48;
+  }
+}
+/* Tall phones use a larger headline. Keep the existing sky details in
+   a narrow strip along the edge so the visitor still has a touch target. */
+@media (max-width: 510px) and (min-height: 800px) {
+  .sky-visitors {
+    margin-right: calc(52px - var(--gutter));
+  }
+  .moon,
+  .flock {
+    left: auto;
+    right: 8px;
+  }
+  .flock {
+    width: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sky-visitors {
+    transition: opacity 200ms, visibility 200ms;
+  }
+  .sky-visitors button {
+    animation: sky-float 6s ease-in-out infinite alternate;
+    transition: opacity 600ms;
+  }
+  @starting-style {
+    .sky-visitors button {
+      opacity: 0;
+    }
+  }
+  .sky-visitors .whale {
+    animation-duration: 10s;
+  }
+  .distant-balloon {
+    --drift: 3px;
+    animation: sky-float 8s ease-in-out infinite alternate-reverse;
+  }
+  .sky-visitors .kite {
+    animation-name: kite-sway;
+  }
+  .sky-visitors .glider {
+    animation-direction: alternate-reverse;
+  }
+  .sky-visitors .saucer {
+    animation-duration: 3s;
+  }
+  .kite-tails {
+    animation: tail-sway 2.5s ease-in-out infinite alternate;
+  }
+  .saucer-lights {
+    animation: glimmer 1.4s ease-in-out infinite alternate;
+  }
+  [data-sky="night"] .saucer-lights {
+    animation: running-lights 1.2s steps(11) infinite;
+  }
+  @media (hover: hover) {
+    .sky-visitors button:hover {
+      animation-play-state: paused;
+    }
+  }
+  .sky-visitors button:is(:focus-visible, .playing) {
+    animation-play-state: paused;
+  }
+  .sky-visitors .playing svg {
+    animation: var(--action) var(--duration) ease-in-out;
+  }
+  .playing .flame {
+    animation: ignite 1.4s steps(3);
+  }
+  .playing .balloon-burner {
+    animation: firelight 1.8s ease-out;
+  }
+  .playing .kite-wings {
+    transform-origin: center;
+    animation: kite-flip 1.2s ease-in-out;
+  }
+  .playing .kite-tails {
+    animation: tail-lift 1.6s ease-in-out;
+  }
+  .playing .whale-spray {
+    animation: spout 1.25s 100ms ease-out;
+  }
+  .playing .saucer-beam {
+    animation: scan 1.2s ease-out;
+  }
+  .sky-visitors:not(.in-view) :is(button, button *) {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky-visitors .playing svg {
+    animation: sky-highlight 420ms steps(1);
+  }
+}
+@keyframes sky-highlight {
+  from { filter: brightness(1.25) drop-shadow(0 0 4px #ffcc69); }
+}
+@keyframes sky-float {
+  from { translate: var(--drift) -5%; }
+  to { translate: calc(-1 * var(--drift)) 6%; }
+}
+@keyframes running-lights {
+  to { stroke-dashoffset: -11; }
+}
+@keyframes balloon-rise {
+  18% { transform: translateY(3%); }
+  54% { transform: translateY(var(--rise)); }
+}
+@keyframes ignite {
+  0%, 100% { opacity: 0; }
+  10%, 48%, 80% { opacity: 1; }
+  36%, 65% { opacity: 0.6; }
+}
+@keyframes firelight {
+  32% { filter: brightness(1.3) drop-shadow(0 0 5px #ffa13e); }
+}
+@keyframes tail-sway {
+  from { rotate: -5deg; }
+  to { rotate: 7deg; }
+}
+@keyframes kite-sway {
+  from { transform: translate(var(--drift), -5%) rotate(5deg); }
+  to { transform: translate(calc(-1 * var(--drift)), 6%) rotate(-6deg); }
+}
+@keyframes kite-loop {
+  40% { transform: translateY(var(--rise)); }
+}
+@keyframes kite-flip {
+  to { rotate: 360deg; }
+}
+@keyframes tail-lift {
+  40% { rotate: 38deg; }
+  75% { rotate: -12deg; }
+}
+@keyframes whale-dive {
+  20% { transform: translateY(6%) rotate(4deg); }
+  55% { transform: translateY(-5%) rotate(-3deg); }
+}
+@keyframes spout {
+  0% { opacity: 1; transform: scale(0.1); }
+  42% { opacity: 1; transform: scale(1); }
+  70% { opacity: 1; transform: scale(1.18, 0.9); }
+  100% { opacity: 0; transform: translateY(22%) scale(1.4, 0.4); }
+}
+@keyframes glider-turn {
+  25% { transform: translate(calc(-1 * var(--turn)), -8%) rotate(-18deg); }
+  48% { transform: translateY(10%) rotate(24deg); }
+  65% { transform: translate(var(--turn), 6%) rotate(14deg); }
+}
+@keyframes scan {
+  0%, 100% { opacity: 0; transform: scaleY(0); }
+  18%, 82% { opacity: 1; transform: scaleY(1); }
+}
+@keyframes saucer-pass {
+  44% { transform: rotate(9deg); }
+  60% { transform: translate(400%, -65%); opacity: 1; }
+  61% { opacity: 0; }
+  62% { transform: translate(-400%, 30%); opacity: 0; }
+  63% { opacity: 1; }
+  84% { transform: translate(10%, -7%); }
+}

@@ -203,6 +203,7 @@ export function startFirstSendCountdown(send: HTMLButtonElement) {
 export function setupTaskDemo(
   lake: ReturnType<typeof setupLake>,
   setPrompt: (topic: Topic) => void,
+  setChatOpen: (open: boolean) => void,
 ) {
   const invite = document.querySelector<HTMLButtonElement>(".chat-invite")!;
   const hand = invite.querySelector(".invite-hand")!;
@@ -341,6 +342,7 @@ export function setupTaskDemo(
 
   invite.addEventListener("click", () => {
     invite.hidden = true;
+    setChatOpen(true);
     panel.inert = false;
     send.append(hand);
     send.focus({ preventScroll: true });
@@ -358,6 +360,7 @@ export function setupTaskDemo(
     invite.append(hand);
     invite.hidden = false;
     reset();
+    setChatOpen(false);
     panel.closest(".hero")!.scrollIntoView({
       behavior: reduced.matches ? "instant" : "smooth",
     });

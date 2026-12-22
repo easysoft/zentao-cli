@@ -9,6 +9,7 @@ import { BoatMotion, rippleOrigin, TurbineMotion } from '../site/src/lake.js';
 import { columnProgress, LakeEffects } from '../site/src/lake-effects.js';
 import { paletteDelay, twilightDuration } from '../site/src/shore.js';
 import { createDocumentSearch, searchExcerpt } from '../site/src/search.js';
+import { pickVisitor, startVisits } from '../site/src/sky-visitors.js';
 import { Conversation, startFirstSendCountdown, town } from '../site/src/task-demo.js';
 import { ALL_MAINSTREAM_TARGETS, archiveName, CHECKSUMS } from '../scripts/standalone-assets.js';
 import { brandDocument } from '../scripts/brand-config.js';
@@ -246,6 +247,73 @@ test('replay and reduced motion cancel pending lake effects before any canvas is
     effects.celebrate('lights');
     effects.build(scene, {} as HTMLImageElement);
     expect(effects.active).toBe(false);
+});
+
+test('each sky visitor has one accessible control and the saucer has a 2% chance without repeats', async () => {
+    const visitors: string[] = [];
+    const parser = new HTMLRewriter().on('.hero-copy .sky-visitors button[hidden]', {
+        element(el) {
+            expect(el.getAttribute('type')).toBe('button');
+            expect(el.getAttribute('aria-label')).toBeTruthy();
+            visitors.push(el.getAttribute('class')!);
+        },
+    });
+    await parser.transform(new Response(home)).text();
+    expect(visitors).toEqual(['balloon', 'kite', 'whale', 'glider', 'saucer']);
+    for (const last of [undefined, ...visitors]) {
+        const draws = Array.from({ length: 1200 }, (_, i) => pickVisitor(last, (i + 0.5) / 1200));
+        expect(new Set(draws)).toEqual(new Set(visitors.filter(name => name !== last)));
+        expect(draws.filter(name => name === 'saucer')).toHaveLength(last === 'saucer' ? 0 : 24);
+    }
+    expect(pickVisitor(undefined, 0.02)).toBe('balloon');
+    expect(pickVisitor('saucer', 0)).toBe('balloon');
+});
+
+test('sky rotation pauses for interaction or an inactive page and resumes the remaining stay only once', () => {
+    jest.useFakeTimers();
+    try {
+        const visits: string[] = [];
+        const run = startVisits(name => visits.push(name), () => 0.5);
+        expect(visits).toEqual(['kite']);
+        run(true);
+        jest.advanceTimersByTime(30_000);
+        run(false);
+        jest.advanceTimersByTime(90_000);
+        run(true);
+        run(true);
+        jest.advanceTimersByTime(14_999);
+        expect(visits).toEqual(['kite']);
+        jest.advanceTimersByTime(1);
+        expect(visits).toEqual(['kite', 'whale']);
+        jest.advanceTimersByTime(45_000);
+        expect(visits).toEqual(['kite', 'whale', 'kite']);
+        run(false);
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
+test('closing chat keeps the rare visitor for a full new interval, even when closing offscreen', () => {
+    jest.useFakeTimers();
+    try {
+        const visits: string[] = [];
+        const rolls = [0, 0, 0.75, 0.99, 0.5];
+        const run = startVisits(name => visits.push(name), () => rolls.shift()!);
+        run(true);
+        jest.advanceTimersByTime(34_999);
+        run(false);
+        jest.advanceTimersByTime(60_000);
+        run(false, true);
+        jest.advanceTimersByTime(60_000);
+        run(true);
+        jest.advanceTimersByTime(49_999);
+        expect(visits).toEqual(['saucer']);
+        jest.advanceTimersByTime(1);
+        expect(visits).toEqual(['saucer', 'glider']);
+        run(false);
+    } finally {
+        jest.useRealTimers();
+    }
 });
 
 test('the boat offers a separate entry point to the initially inert town conversation', async () => {
