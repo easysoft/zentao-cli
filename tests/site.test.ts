@@ -851,7 +851,7 @@ test('WorkBuddy documents the native sign-in form separately from the local CLI 
     expect(example).toEqual({ mcpServers: { zentao: { command: 'zentao', args: ['mcp'] } } });
 });
 
-test('all homepage command links target existing entries and parameter tables precede unabridged CLI help', () => {
+test('all homepage command links target existing entries that can be composed', () => {
     const original = readCommandReference(reference);
     const explorer = readCommandReference(explorerPage);
     const entries = new Map(explorer.entries.map(entry => [entry.id, entry]));
@@ -863,13 +863,13 @@ test('all homepage command links target existing entries and parameter tables pr
     expect(actions).toHaveLength(original.actionCount);
     for (const action of actions) {
         const rendered = entries.get(action.id)!;
-        const help = action.html.match(/<pre>[\s\S]*?<\/pre>/)?.[0];
         expect(rendered.description, action.id).not.toBe(action.title);
-        if (!action.html.includes('<table>') || !help) continue;
-        expect(rendered.html.includes(help), action.id).toBe(true);
-        expect(rendered.html, action.id).toContain('<details class="full-help">');
-        expect(rendered.html.indexOf('<table'), action.id).toBeLessThan(rendered.html.indexOf(help));
+        expect(rendered.contract?.tool, action.id).toBe('zentao_' + action.id.split('-')[1]);
+        expect(rendered.help, action.id).toContain('Usage:');
+        expect(rendered.html, action.id).not.toContain('<table>');
     }
+    expect(explorerPage).toContain('id="composer"');
+    expect(explorerPage).toContain('对 Agent 说');
 });
 
 test('documentation search prioritizes client names and exact commands over incidental mentions', () => {

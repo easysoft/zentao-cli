@@ -7,6 +7,11 @@
   --accent-bg: var(--accent-soft);
   --code: var(--surface-soft);
   --focus: var(--accent);
+  --missing: #a4480f;
+  --terminal-missing: #ffc983;
+}
+:root[data-theme="dark"] {
+  --missing: #ffc983;
 }
 .explorer-page {
   font: var(--text-body) / 1.65 var(--sans);
@@ -30,10 +35,10 @@
 .explorer-page .header .container {
   width: calc(100% - 2 * clamp(14px, 2vw, 24px));
 }
-.explorer-page .layout :is(button, input, select, .scope-button) {
+.explorer-page .layout :is(button, input, select, textarea, .scope-button) {
   border-radius: var(--radius-small);
 }
-.explorer-page :is(.code-block, .table-scroll, .parameter-empty, .copy-notice) {
+.explorer-page :is(.code-block, .table-scroll, .copy-notice) {
   border-radius: var(--radius-small);
 }
 .explorer-page :is(.entry-badge, .shortcut) {
@@ -119,22 +124,11 @@
 }
 .explorer-page .reader .lead,
 .explorer-page .prose,
-.explorer-page
-  :is(.reader-top, .parameter-tools)
-  :is(.text-button, .breadcrumb, .required-control, input[type="search"]) {
+.explorer-page .reader-top :is(.text-button, .breadcrumb) {
   font-size: var(--text-body);
 }
-.explorer-page .parameter-tools input[type="search"] {
-  min-height: 36px;
-}
 .explorer-page
-  :is(
-    .parameter-count,
-    .parameter-empty,
-    .entry-badge,
-    .results-heading span,
-    .nav-label
-  ) {
+  :is(.entry-badge, .results-heading span, .nav-label) {
   font-size: var(--text-small);
 }
 .explorer-page .prose h2 {
@@ -146,15 +140,9 @@
 .explorer-page .prose pre code {
   font-size: inherit;
 }
-.explorer-page .prose :is(.expand-label, .collapse-label) {
-  font-size: 13px;
-}
 .explorer-page .prose a:hover {
   color: var(--accent-hover);
   text-decoration: underline;
-}
-.explorer-page .full-help {
-  margin-block: 28px;
 }
 .explorer-page .full-help summary {
   padding-block: 10px;
@@ -192,7 +180,7 @@
 }
 @media (min-width: 1101px) {
   .explorer-page .layout {
-    /* Leave room for the parameter table on 1280px displays. */
+    /* Leave room for the composer on 1280px displays. */
     grid-template-columns: 200px clamp(264px, 30vw - 120px, 336px) minmax(
         0,
         1fr
@@ -213,8 +201,7 @@
   .explorer-page .reader-top {
     margin-bottom: 12px;
   }
-  .explorer-page
-    :is(select, input[type="search"], .parameter-tools input[type="search"]) {
+  .explorer-page :is(select, input[type="search"]) {
     font-size: 16px;
   }
   .explorer-page .reader-top button {
@@ -222,9 +209,6 @@
   }
   .explorer-page .reader-top .breadcrumb {
     margin-top: 3px;
-  }
-  .explorer-page .parameter-tools input[type="search"] {
-    min-height: 40px;
   }
 }
 @media (forced-colors: active) {
@@ -241,99 +225,157 @@
   }
 }
 
-/* The native reader still filters rows and identifies required cells. */
-.explorer-page .reader-inner {
-  container-type: inline-size;
+/* The composed command is the page's terminal. Its fields use the page palette. */
+.explorer-page .composer-panel {
+  color: var(--terminal-ink);
+  background: var(--terminal);
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--panel-cut);
+  scrollbar-color: var(--terminal-line) var(--terminal);
 }
-.explorer-page .action-parameters td:is(:first-child, :nth-child(2)) {
-  font: 13px/1.75 var(--mono);
+.explorer-page .composer-bar {
+  gap: 8px;
+  padding: 0 12px 0 16px;
+  border-color: var(--terminal-line);
+}
+.explorer-page .composer-views {
+  gap: clamp(14px, 2vw, 24px);
+}
+.explorer-page .composer-bar button {
+  min-height: 32px;
+  color: var(--terminal-muted);
+  background: none;
+  font-size: 13px;
+}
+.explorer-page .composer-bar button:hover {
+  color: var(--terminal-ink);
+}
+.explorer-page .composer-views button {
+  position: relative;
+  min-height: 44px;
+  padding-inline: 0;
+  font-weight: 650;
+}
+.explorer-page .composer-views button[aria-selected="true"] {
+  color: var(--terminal-ink);
+  background: none;
+}
+.explorer-page .composer-views button[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto -3px -1px;
+  height: 3px;
+  background: var(--terminal-accent);
+}
+.explorer-page .composer-bar #composer-copy {
+  color: var(--terminal);
+  background: var(--terminal-accent);
+  clip-path: var(--pixel-cut);
+}
+.explorer-page .composer-bar #composer-copy:hover {
+  background: var(--terminal-ink);
+}
+.explorer-page .composer-code {
+  font-size: 14px;
+}
+.explorer-page .composer-code[data-view="request"] {
+  font-family: var(--sans);
+  font-size: var(--text-body);
+}
+.explorer-page .part-flag {
+  color: var(--terminal-muted);
+}
+.explorer-page .part-value {
+  color: var(--terminal-accent);
+}
+.explorer-page :is(.part-missing, .composer-state button) {
+  color: var(--terminal-missing);
+}
+.explorer-page .composer-state {
+  color: var(--terminal-muted);
+  font-size: 13px;
+}
+.explorer-page .composer :focus-visible {
+  outline-color: var(--terminal-accent);
+  outline-offset: -2px;
+}
+.explorer-page .facts {
+  font-size: var(--text-small);
+}
+.explorer-page .facts li {
+  border-radius: var(--radius-label);
+}
+.explorer-page .field-heading h2,
+.explorer-page .field-group > summary {
+  font-size: var(--text-heading);
+}
+.explorer-page
+  :is(.field-heading h2 span, .field-hint, .field-empty) {
+  font-size: 13px;
+}
+.explorer-page .field-label {
+  font-size: var(--text-body);
+}
+.explorer-page .field-name code {
+  font-size: 13px;
+}
+.explorer-page .field-control > :is(input, textarea) {
+  border-color: var(--strong-border);
+  font-size: var(--text-body);
+}
+.explorer-page .field-control > textarea.is-json {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.explorer-page .choices button {
+  min-height: 32px;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-soft);
+  clip-path: var(--pixel-cut);
+  font-size: 13px;
+}
+.explorer-page .choices code {
+  margin-right: 0.4em;
+}
+.explorer-page .choices button:hover {
+  background: var(--accent-soft);
+}
+.explorer-page .choices button[aria-pressed="true"] {
+  background: var(--highlight);
+  color: var(--on-highlight);
+}
+.explorer-page .choices button:focus-visible {
+  outline-offset: -3px;
+}
+.explorer-page .choices button[aria-pressed="true"]:focus-visible {
+  outline-color: currentColor;
+}
+.explorer-page .action-list a {
+  color: var(--ink);
+}
+.explorer-page .action-list code {
+  color: var(--accent);
   overflow-wrap: anywhere;
 }
-.explorer-page .action-parameters td:first-child {
-  font-weight: 600;
-}
-.explorer-page .action-parameters td:last-child {
-  min-width: 245px;
-  overflow-wrap: anywhere;
-}
-.explorer-page .action-parameters td code {
-  font-size: 0.95em;
-}
-@container (width > 750px) {
-  .explorer-page .action-parameters :is(th, td) {
-    padding: 9px 8px;
+@media (max-width: 700px) {
+  .explorer-page .field-control > :is(input, textarea),
+  .explorer-page .field-heading input {
+    min-height: 44px;
+    font-size: 16px;
   }
-  .explorer-page .action-parameters td:first-child {
-    min-width: calc(14ch + 16px);
-    overflow-wrap: normal;
+  .explorer-page .choices button {
+    min-height: 40px;
   }
-  .explorer-page .action-parameters td:nth-child(2) {
-    white-space: nowrap;
+  .explorer-page .composer-code {
+    padding-inline: 14px;
   }
 }
-@container (max-width: 750px) {
-  .explorer-page .prose .action-parameters,
-  .explorer-page .action-parameters tbody {
-    display: block;
-  }
-  .explorer-page .action-parameters thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-    overflow: hidden;
-  }
-  .explorer-page .action-parameters tr {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    padding: 15px;
-    border-bottom: 1px solid var(--line);
-  }
-  .explorer-page .action-parameters tr:last-child {
-    border: 0;
-  }
-  .explorer-page .action-parameters td {
-    order: 1;
-    font-size: 13px;
-    color: var(--muted);
-    border: 0;
-    padding: 0;
-    overflow-wrap: anywhere;
-  }
-  .explorer-page .action-parameters td:first-child {
-    order: -2;
-    flex: 1;
-    font-size: var(--text-body);
-    color: var(--ink);
-  }
-  .explorer-page .action-parameters td:nth-child(5) {
-    order: -1;
-  }
-  .explorer-page .action-parameters td.is-required {
-    color: var(--accent);
-  }
-  .explorer-page .action-parameters td:last-child {
-    order: 0;
-    width: 100%;
-    min-width: 0;
-    font-size: var(--text-body);
-    color: var(--ink);
-    margin-bottom: 4px;
-  }
-  .explorer-page .action-parameters td:nth-child(2)::before {
-    content: "JSON ";
-  }
-  .explorer-page .action-parameters td:nth-child(3)::before {
-    content: "位置 ";
-  }
-  .explorer-page .action-parameters td:nth-child(4)::before {
-    content: "类型 ";
-  }
-  .explorer-page .action-parameters td:nth-child(5)::before {
-    content: "必填 ";
-  }
-  .explorer-page .action-parameters td:nth-child(6)::before {
-    content: "默认值 ";
+@media (forced-colors: active) {
+  .explorer-page
+    :is(.choices button[aria-pressed="true"], .composer-views [aria-selected="true"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }

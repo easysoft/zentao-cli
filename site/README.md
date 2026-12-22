@@ -63,10 +63,10 @@ bun run preview
 - 搜索入口在页头，`⌘K`（Windows 和 Linux 为 `Ctrl K`）在任意页面打开，首页和文档还可以按 `/`。命令查询的 `/` 留给左侧列表的筛选框。首次打开时才加载 `docs/search-index.json`。
 - 索引按章节建立，分为命令、指南、错误码、开发与版本四组。命令标题直接打开命令查询，每个错误码单独成条，更新日志每个版本一条。`src/search.ts` 负责分词、同义词和排序，日常说法（新建、提、改）与命令名称互相匹配，新增说法时补充其中的 `concepts`。没有完全匹配的内容时列出包含部分关键词的结果。搜索客户端名称会显示接入指南，加入 MCP 关键词可直达对应配置。
 - `docs/errors.md` 表格中的错误码在生成时获得固定锚点，例如 `docs/errors.html#e1006`。
-- `command-explorer.ts` 从 `docs/command-reference.html` 适配站内命令查询。页头换成站内共用的页头，保留原有的模块、操作类型、参数和必填筛选。中文用途、字段约束和完整命令帮助取自同一份数据。原始 Markdown 生成的 `docs/command-reference.html` 仍可直接打开、打印和分享。
+- `command-explorer.ts` 从 `docs/command-reference.html` 适配站内命令查询。页头换成站内共用的页头，打开后先列出常用命令。业务操作带上动作契约，`scripts/command-composer.js` 据此拼出命令行、MCP 调用和对 Agent 说的话。完整命令帮助仍可展开。原始 Markdown 生成的 `docs/command-reference.md` 保留参数表，供打印和离线查阅。
 - Markdown 解析与 HTML 清理仅在开发服务器和构建时运行，不进入浏览器脚本。输出的所有文档页可在普通静态服务器直接打开、刷新和分享，无需 SPA 回退配置。
 
-从仓库根目录运行 `bun test tests/site.test.ts tests/skill-contract.test.ts` 检查选项和面板、复制目标、命令示例、参数帮助，以及搜索的排序、分组和结果链接。用 `bun run build:site` 构建网站，`bun run scripts/verify-site-build.ts` 检查自定义品牌构建。页面验收步骤见 [DESIGN.md](./DESIGN.md#验收)。
+从仓库根目录运行 `bun test tests/site.test.ts tests/command-composer.test.ts tests/skill-contract.test.ts` 检查选项和面板、复制目标、命令拼装、参数帮助，以及搜索的排序、分组和结果链接。用 `bun run build:site` 构建网站，`bun run scripts/verify-site-build.ts` 检查自定义品牌构建。页面验收步骤见 [DESIGN.md](./DESIGN.md#验收)。
 
 ## 部署
 

@@ -9,6 +9,7 @@
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
+    "allowJs": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,

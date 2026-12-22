@@ -12,23 +12,23 @@
     :root {
       --bg: #f7f9fc; --surface: #fcfdff; --muted-surface: #f0f3f8; --line: #dce2eb;
       --text: #1c2637; --muted: #596579; --accent: #1756bf; --accent-bg: #e8f0ff;
-      --code: #eef2f8; --focus: #1756bf; --shadow: #182b491a;
+      --code: #eef2f8; --focus: #1756bf; --shadow: #182b491a; --missing: #a4480f;
       font: 14px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       color: var(--text); background: var(--bg); color-scheme: light;
     }
     :root[data-theme="dark"] {
       --bg: #141922; --surface: #191f2a; --muted-surface: #222b39; --line: #343f50;
       --text: #e4eaf3; --muted: #a7b3c6; --accent: #8bb5ff; --accent-bg: #253958;
-      --code: #242e3e; --focus: #8bb5ff; --shadow: #00000030;
+      --code: #242e3e; --focus: #8bb5ff; --shadow: #00000030; --missing: #f0a878;
       color-scheme: dark;
     }
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
     body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
-    button, input, select { font: inherit; color: inherit; }
+    button, input, select, textarea { font: inherit; color: inherit; }
     button, select { cursor: pointer; }
     /* Only the reader's own controls. The website adds its shared header around them. */
-    :where(.topbar, .layout) :is(button, input, select) { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+    :where(.topbar, .layout) :is(button, input, select, textarea) { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
     :where(.topbar, .layout) button { padding: 6px 12px; white-space: nowrap; }
     :where(.topbar, .layout) button:hover { background: var(--muted-surface); }
     :where(.topbar, .layout) button:active { background: var(--accent-bg); }
@@ -87,12 +87,62 @@
     .reader h1 { font-size: clamp(23px, 2vw, 31px); font-weight: 680; letter-spacing: -.7px; line-height: 1.4; margin: 0 0 10px; overflow-wrap: anywhere; }
     .reader .lead { margin: 0 0 24px; color: var(--muted); font-size: 15px; line-height: 1.8; }
     .entry-badge { display: inline-block; color: var(--accent); background: var(--accent-bg); padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-left: 7px; }
-    .parameter-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0 16px; margin-bottom: 8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-    .parameter-tools input[type="search"] { flex: 1; min-width: 150px; width: 220px; padding: 6px 10px; font-size: 12px; }
-    .required-control { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
-    input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
-    .parameter-count { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .parameter-empty { color: var(--muted); background: var(--muted-surface); border-radius: 6px; padding: 10px 12px; font-size: 12px; }
+    .facts { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: -8px 0 16px; padding: 0; list-style: none; color: var(--muted); font-size: 12px; }
+    .facts li { padding: 2px 8px; border-radius: 4px; background: var(--muted-surface); }
+    .facts .is-writing { color: var(--accent); background: var(--accent-bg); font-weight: 600; }
+    /* The composed command stays in view while the fields below it scroll. */
+    .composer { position: sticky; top: 0; z-index: 1; margin-bottom: 8px; padding: 8px 0; background: var(--surface); }
+    .composer-panel { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--code); }
+    .composer-bar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+    .composer-views { display: flex; gap: 2px; flex: 1; min-width: 0; }
+    .composer-bar button { padding: 4px 10px; border: 0; background: transparent; color: var(--muted); font-size: 12px; }
+    .composer-bar button[aria-selected="true"] { color: var(--accent); background: var(--surface); font-weight: 650; }
+    .composer-bar #composer-copy { color: var(--accent); font-weight: 650; }
+    .composer-code { min-height: 4.9em; max-height: min(34vh, 250px); margin: 0; padding: 13px 16px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.8; tab-size: 2; scrollbar-width: thin; }
+    .composer-code[data-view="request"] { font-family: inherit; font-size: 14px; }
+    .composer-code [data-field] { cursor: pointer; }
+    .composer-code [data-field]:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .part-program { font-weight: 650; }
+    .part-flag { color: var(--muted); }
+    .part-value { color: var(--accent); }
+    .part-missing { color: var(--missing); }
+    .composer-state { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; margin: 0; padding: 7px 16px 9px; color: var(--muted); font-size: 12px; }
+    .composer-state button { padding: 0 2px; border: 0; background: transparent; color: var(--missing); font-size: inherit; text-decoration: underline; text-underline-offset: 3px; white-space: normal; }
+    .field-group { margin-top: 24px; }
+    .field-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 34px; margin-bottom: 8px; }
+    .field-heading h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 650; }
+    .field-heading h2 span { margin-left: 6px; color: var(--muted); font-size: 12px; font-weight: 400; }
+    .field-heading input { width: 200px; padding: 5px 10px; font-size: 12px; }
+    .field-group > summary { padding: 6px 0; cursor: pointer; font-size: 15px; font-weight: 650; }
+    .field { display: grid; grid-template-columns: minmax(130px, 30%) minmax(0, 1fr); gap: 6px 20px; padding: 13px 0; border-top: 1px solid var(--line); }
+    .field-label { display: inline-block; font-size: 13px; font-weight: 600; line-height: 1.6; }
+    .field-name code { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .composer-form:not([data-view="mcp"]) .as-name, .composer-form[data-view="mcp"] .as-flag { display: none; }
+    .field-control > :is(input, textarea) { display: block; width: 100%; max-width: 480px; min-height: 36px; padding: 7px 10px; font-size: 13px; }
+    .field-control > textarea { min-height: 72px; max-height: 320px; line-height: 1.6; resize: vertical; field-sizing: content; }
+    .field-control > textarea.is-json { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 12px; }
+    .field-control > input[type="date"] { width: auto; min-width: 180px; }
+    .field-control > [aria-invalid="true"] { border-color: var(--missing); }
+    .choices { display: flex; flex-wrap: wrap; gap: 6px; }
+    .choices + input { margin-top: 8px; }
+    .choices button { padding: 4px 10px; font-size: 12px; text-align: left; white-space: normal; }
+    .choices code { margin-right: 5px; color: var(--muted); }
+    .choices button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+    .choices button[aria-pressed="true"] code { color: inherit; }
+    .field-hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+    .field-hint summary { color: var(--accent); cursor: pointer; }
+    .field-hint p { margin: 8px 0; }
+    .field-hint ul { margin: 8px 0; padding: 0; list-style: none; }
+    .field-hint li { padding: 5px 0; border-top: 1px solid var(--line); }
+    .field-hint li code { margin-right: 6px; color: var(--text); font-weight: 600; }
+    .field-empty { margin: 0; color: var(--muted); font-size: 12px; }
+    .action-list { margin: 0 0 24px; padding: 0; list-style: none; }
+    .action-list a { display: grid; grid-template-columns: minmax(180px, 40%) minmax(0, 1fr); gap: 2px 16px; padding: 9px 0; border-top: 1px solid var(--line); text-decoration: none; }
+    .action-list a:hover code { text-decoration: underline; text-underline-offset: 3px; }
+    .action-list code { padding: 0; background: transparent; font-weight: 600; }
+    .action-list span { color: var(--muted); }
+    .full-help { margin-top: 28px; }
+    .full-help summary { padding: 8px 0; color: var(--accent); cursor: pointer; font-size: 13px; }
     .prose { font-size: 13px; line-height: 1.85; overflow-wrap: break-word; }
     .prose h2 { font-size: 21px; line-height: 1.5; margin: 32px 0 12px; letter-spacing: -.3px; }
     .prose h3 { font-size: 16px; margin: 29px 0 10px; }
@@ -110,20 +160,6 @@
     .prose th { background: var(--muted-surface); font-weight: 600; color: var(--muted); white-space: nowrap; padding: 10px 11px; }
     .prose td { padding: 11px; vertical-align: top; border-top: 1px solid var(--line); }
     .prose table td:first-child { min-width: 105px; }
-    .prose table.parameter-table { min-width: 670px; }
-    .prose table.parameter-table td:nth-child(1) { width: 19%; }
-    .prose table.parameter-table td:nth-child(2), .prose table.parameter-table td:nth-child(4) { white-space: nowrap; width: 7%; }
-    .prose table.parameter-table td:nth-child(3), .prose table.parameter-table td:nth-child(5) { width: 10%; }
-    .prose table.parameter-table td:nth-child(3) code { white-space: nowrap; }
-    .prose table.parameter-table td:last-child { min-width: 215px; }
-    .prose .is-required { color: var(--accent); font-weight: 650; }
-    .long-description summary { cursor: pointer; }
-    .long-description .preview { color: var(--text); }
-    .long-description .expand-label, .long-description .collapse-label { display: block; color: var(--accent); font-size: 11px; margin-top: 5px; }
-    .long-description .collapse-label { display: none; }
-    .long-description[open] .preview, .long-description[open] .expand-label { display: none; }
-    .long-description[open] .collapse-label { display: inline; }
-    .long-description .full-description { margin-top: 9px; }
     .copy-notice { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); max-width: min(90vw, 460px); padding: 9px 15px; background: var(--text); color: var(--surface); border-radius: 6px; box-shadow: 0 4px 22px var(--shadow); font-size: 12px; z-index: 1; }
     @media (max-width: 1100px) {
       .topbar { grid-template-columns: 185px minmax(180px, 1fr) auto; gap: 16px; }
@@ -160,13 +196,15 @@
       #copy-link { margin-left: auto; }
       body[data-mobile-view="list"] .reader { display: none; }
       body[data-mobile-view="reader"] .results { display: none; }
-      .parameter-tools { gap: 10px 12px; }
-      .parameter-tools input[type="search"] { flex-basis: 100%; }
+      .field, .action-list a { grid-template-columns: minmax(0, 1fr); }
+      .field-heading input { width: 100%; }
+      .field-control > :is(input, textarea) { max-width: none; }
+      .composer-code { max-height: 27vh; }
     }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
     @media print {
       body { display: block; height: auto; overflow: visible; background: white; color: black; }
-      .topbar, .sidebar, .results, .reader-top, .parameter-tools, .code-toolbar, .copy-notice { display: none !important; }
+      .topbar, .sidebar, .results, .reader-top, .composer-bar, .composer-state, .composer-form, .code-toolbar, .copy-notice { display: none !important; }
       .layout, .reader { display: block !important; overflow: visible; }
       .reader-inner { max-width: none; padding: 0; }
       .table-scroll, .prose pre { overflow: visible; }
@@ -196,7 +234,7 @@
     </aside>
     <section class="results" aria-label="搜索和筛选结果">
       <div class="results-tools">
-        <div class="results-heading"><h2 id="scope-title">全部内容</h2><span id="result-count" role="status" aria-live="polite"></span></div>
+        <div class="results-heading"><h2 id="scope-title">常用</h2><span id="result-count" role="status" aria-live="polite"></span></div>
         <div class="mobile-scope">
           <label class="sr-only" for="scope-select">筛选模块</label><select id="scope-select"></select>
         </div>
@@ -206,7 +244,7 @@
             <option value="">全部操作类型</option><option value="list">查询列表</option><option value="get">查看详情</option>
             <option value="create">创建</option><option value="update">更新</option><option value="delete">删除</option>
             <option value="action">其他业务操作</option><option value="builtin">内置命令</option>
-            <option value="guide">使用指南</option><option value="overview">模块概览</option><option value="review">优化建议</option>
+            <option value="overview">模块概览</option><option value="guide">使用指南</option>
           </select>
           <button id="reset-filters" class="reset-button" title="清空搜索及筛选">重置</button>
         </div>
@@ -223,13 +261,23 @@
         </div>
         <h1 id="entry-title" tabindex="-1"></h1>
         <p id="entry-description" class="lead"></p>
-        <div id="parameter-tools" class="parameter-tools" hidden>
-          <label class="sr-only" for="parameter-search">筛选当前参数或字段</label>
-          <input id="parameter-search" type="search" placeholder="筛选当前参数或字段" autocomplete="off" spellcheck="false">
-          <label id="required-control" class="required-control"><input id="required-only" type="checkbox">仅看必填</label>
-          <span id="parameter-count" class="parameter-count" role="status"></span>
-        </div>
-        <p id="parameter-empty" class="parameter-empty" hidden>没有符合条件的参数。请清空参数筛选，或取消“仅看必填”。</p>
+        <ul id="entry-facts" class="facts" aria-label="使用条件"></ul>
+        <section id="composer" class="composer" aria-label="拼装结果" hidden>
+          <div class="composer-panel">
+            <div class="composer-bar">
+              <div class="composer-views" role="tablist" aria-label="输出形式">
+                <button type="button" role="tab" id="view-cli" data-view="cli" aria-controls="composer-code">命令行</button>
+                <button type="button" role="tab" id="view-mcp" data-view="mcp" aria-controls="composer-code">MCP 调用</button>
+                <button type="button" role="tab" id="view-request" data-view="request" aria-controls="composer-code">对 Agent 说</button>
+              </div>
+              <button type="button" id="composer-clear" hidden>清空</button>
+              <button type="button" id="composer-copy">复制</button>
+            </div>
+            <pre id="composer-code" class="composer-code" role="tabpanel" tabindex="0"></pre>
+            <p id="composer-state" class="composer-state" role="status"></p>
+          </div>
+        </section>
+        <form id="composer-form" class="composer-form" autocomplete="off" novalidate hidden></form>
         <article id="entry-content" class="prose"></article>
       </div>
       <div id="reader-empty" class="empty" hidden><strong>调整筛选后继续查阅</strong>可搜索命令名、参数名、中文说明或枚举值。</div>
@@ -240,25 +288,35 @@
   <script id="reference-data" type="application/json">__REFERENCE_DATA__</script>
   <script>
     'use strict';
+    /* COMMAND_COMPOSER */
     const data = JSON.parse(document.getElementById('reference-data').textContent);
     const byId = new Map(data.entries.map(entry => [entry.id, entry]));
     const $ = id => document.getElementById(id);
-    const types = { guide: '使用指南', review: '优化建议', overview: '模块概览', builtin: '内置命令', list: '查询列表', get: '查看详情', create: '创建', update: '更新', delete: '删除', action: '其他业务操作' };
+    const types = { guide: '使用指南', overview: '模块概览', builtin: '内置命令', list: '查询列表', get: '查看详情', create: '创建', update: '更新', delete: '删除', action: '其他业务操作' };
+    /* Where most people start. Everything else is one filter away. */
+    const common = ['my-tasks', 'my-bugs', 'my-stories', 'product-list', 'project-list', 'story-list', 'task-list', 'bug-list', 'task-start', 'task-finish', 'bug-create', 'bug-resolve', 'story-create']
+      .map(name => 'action-' + name).concat('command-login').filter(id => byId.has(id));
     const scopes = [
-      { id: 'all', label: '全部内容' }, { id: 'guides', label: '使用指南' }, { id: 'review', label: '优化建议' }, { id: 'builtin', label: '内置命令' },
+      { id: 'common', label: '常用' }, { id: 'all', label: '全部内容' }, { id: 'builtin', label: '内置命令' }, { id: 'guides', label: '使用指南' },
       ...data.modules.map(mod => ({ id: mod.name, label: mod.display, code: mod.name })),
     ];
+    const order = { builtin: 1, overview: 2, guide: 3 };
+    data.entries.sort((a, b) => (order[a.type] || 0) - (order[b.type] || 0));
     const template = document.createElement('template');
     for (const entry of data.entries) {
       template.innerHTML = entry.html;
-      entry.searchText = [entry.title, entry.description, entry.aliases || '', template.content.textContent].join(' ').toLowerCase();
+      const names = entry.contract?.parameters.map(param => param.name) || [];
+      entry.searchText = [entry.title, entry.description, entry.aliases || '', template.content.textContent, entry.help || '', ...names].join(' ').toLowerCase();
     }
-    let scope = 'all';
-    let selected = byId.has(location.hash.slice(1)) ? location.hash.slice(1) : 'usage';
+    const linked = byId.get(location.hash.slice(1));
+    let scope = linked && !common.includes(linked.id) ? linked.group : 'common';
+    let selected = linked?.id || common[0];
     let visible = [];
-    let parameterRows = [];
     let noticeTimer;
     let searchTimer;
+    /* What was typed stays with its command while browsing. */
+    const drafts = new Map();
+    const composer = { view: 'cli', fields: [], values: {}, text: '' };
     const systemTheme = matchMedia('(prefers-color-scheme: dark)');
     try { const saved = localStorage.getItem('zentao-reference-theme'); if (['system', 'light', 'dark'].includes(saved)) $('theme').value = saved; } catch {}
     function applyTheme() {
@@ -276,7 +334,7 @@
       return node;
     }
     function terms(value) { return value.toLowerCase().trim().split(/\s+/).filter(Boolean); }
-    function matchesScope(entry, value) { return value === 'all' || entry.group === value; }
+    function matchesScope(entry, value) { return value === 'all' || (value === 'common' ? common.includes(entry.id) : entry.group === value); }
     for (const item of scopes) {
       if (item.id === data.modules[0]?.name) $('scope-nav').append(element('div', 'nav-label', '业务模块'));
       const button = element('button', 'scope-button');
@@ -299,12 +357,15 @@
         const matchesTitle = entry => query.every(term => (entry.title + ' ' + (entry.aliases || '')).toLowerCase().includes(term));
         candidates.sort((a, b) => Number(matchesTitle(b)) - Number(matchesTitle(a)));
       }
-      visible = candidates.filter(entry => matchesScope(entry, scope));
-      $('scope-select').value = scope;
-      $('scope-title').textContent = scopes.find(item => item.id === scope).label;
+      /* The short list is a starting point, so filtering it looks everywhere. */
+      const shown = scope === 'common' && (query.length || type) ? 'all' : scope;
+      visible = candidates.filter(entry => matchesScope(entry, shown));
+      if (shown === 'common') visible.sort((a, b) => common.indexOf(a.id) - common.indexOf(b.id));
+      $('scope-select').value = shown;
+      $('scope-title').textContent = scopes.find(item => item.id === shown).label;
       $('result-count').textContent = visible.length + ' 条';
       for (const button of $('scope-nav').querySelectorAll('button')) {
-        button.setAttribute('aria-current', String(button.dataset.scope === scope));
+        button.setAttribute('aria-current', String(button.dataset.scope === shown));
         button.querySelector('.count').textContent = candidates.filter(entry => matchesScope(entry, button.dataset.scope)).length;
       }
       const fragment = document.createDocumentFragment();
@@ -315,7 +376,7 @@
         button.setAttribute('aria-current', String(entry.id === selected));
         button.append(element('span', 'title' + (entry.title.startsWith('zentao ') ? ' mono' : ''), entry.title));
         button.append(element('span', 'description', entry.description));
-        button.append(element('span', 'entry-type', types[entry.type] + (entry.parameterCount === undefined ? '' : ' · ' + entry.parameterCount + ' 个参数')));
+        button.append(element('span', 'entry-type', types[entry.type] + (entry.contract ? ' · ' + entry.contract.parameters.length + ' 个参数' : '')));
         button.addEventListener('click', () => openEntry(entry.id));
         fragment.append(button);
       }
@@ -326,7 +387,7 @@
     function openEntry(id, updateHistory = true) {
       if (!byId.has(id)) return;
       selected = id;
-      if (!visible.some(entry => entry.id === id)) { scope = 'all'; $('search').value = ''; $('type-filter').value = ''; renderResults(); }
+      if (!visible.some(entry => entry.id === id)) { scope = byId.get(id).group; $('search').value = ''; $('type-filter').value = ''; renderResults(); }
       else {
         for (const button of $('result-list').querySelectorAll('button')) button.setAttribute('aria-current', String(button.dataset.entry === id));
         renderDetail();
@@ -349,41 +410,24 @@
       $('breadcrumb').textContent = '命令参考 / ' + groupLabel;
       if (groupLabel !== types[entry.type]) $('breadcrumb').append(element('span', 'entry-badge', types[entry.type]));
       $('entry-content').innerHTML = entry.html;
-      $('parameter-search').value = '';
-      $('required-only').checked = false;
-      parameterRows = [];
-      let hasRequired = false;
+      if (entry.type === 'overview') $('entry-content').append(actionList(entry.group));
+      if (entry.help) {
+        const details = element('details', 'full-help');
+        const pre = element('pre');
+        pre.append(element('code', 'language-text', entry.help));
+        details.append(element('summary', '', '完整命令帮助'), pre);
+        $('entry-content').append(details);
+      }
+      renderFacts(entry.contract);
+      renderComposer(entry);
       for (const table of $('entry-content').querySelectorAll('table')) {
-        const headers = Array.from(table.querySelectorAll('thead th'), th => th.textContent.trim());
-        const requiredIndex = headers.indexOf('必填');
-        const filterable = ['参数', '位置参数', '选项', '配置项', '变量'].includes(headers[0]);
-        if (headers.length === 6 && headers[0] === '参数') table.classList.add('parameter-table');
-        if (filterable) for (const row of table.querySelectorAll('tbody tr')) {
-          const required = requiredIndex >= 0 && row.cells[requiredIndex].textContent.trim() === '是';
-          if (required) row.cells[requiredIndex].classList.add('is-required');
-          parameterRows.push({ row, text: row.textContent.toLowerCase(), required, canRequire: requiredIndex >= 0 });
-        }
-        hasRequired ||= filterable && requiredIndex >= 0;
-        for (const cell of table.querySelectorAll('tbody td:last-child')) {
-          if (cell.textContent.length < 280) continue;
-          const details = element('details', 'long-description');
-          const summary = element('summary');
-          summary.append(element('span', 'preview', cell.textContent.trim().slice(0, 125) + '…'), element('span', 'expand-label', '展开完整说明'), element('span', 'collapse-label', '收起说明'));
-          const full = element('div', 'full-description');
-          full.append(...Array.from(cell.childNodes));
-          details.append(summary, full);
-          cell.append(details);
-        }
         const wrapper = element('div', 'table-scroll');
         wrapper.tabIndex = 0;
         wrapper.setAttribute('role', 'region');
-        wrapper.setAttribute('aria-label', headers.join('、') + '，可左右滚动');
+        wrapper.setAttribute('aria-label', Array.from(table.querySelectorAll('thead th'), th => th.textContent.trim()).join('、') + '，可左右滚动');
         table.before(wrapper);
         wrapper.append(table);
       }
-      $('parameter-tools').hidden = parameterRows.length === 0;
-      $('required-control').hidden = !hasRequired;
-      filterParameters();
       for (const pre of $('entry-content').querySelectorAll('pre')) {
         const wrapper = element('div', 'code-block');
         const toolbar = element('div', 'code-toolbar');
@@ -397,18 +441,221 @@
       }
       $('reader').scrollTop = 0;
     }
-    function filterParameters() {
-      const query = terms($('parameter-search').value);
-      const requiredOnly = $('required-only').checked;
-      let count = 0;
-      for (const item of parameterRows) {
-        item.row.hidden = !(query.every(term => item.text.includes(term)) && (!requiredOnly || !item.canRequire || item.required));
-        if (!item.row.hidden) count++;
+    function actionList(group) {
+      const list = element('ul', 'action-list');
+      for (const entry of data.entries) {
+        if (entry.group !== group || !entry.contract) continue;
+        const item = element('li');
+        const link = element('a');
+        link.href = '#' + entry.id;
+        link.append(element('code', '', entry.title), element('span', '', entry.description));
+        item.append(link);
+        list.append(item);
       }
-      $('parameter-count').textContent = count + ' / ' + parameterRows.length + ' 项';
-      $('parameter-empty').hidden = !parameterRows.length || count > 0;
+      return list;
     }
-    async function copyText(text, button) {
+    function renderFacts(contract) {
+      const facts = !contract ? [] : [
+        contract.readOnly ? '只读' : contract.type === 'delete' ? '会删除数据' : '会写入数据',
+        contract.batch && '可批量处理', contract.pagination && '支持分页', contract.localFiles && '需要本机文件，HTTP MCP 不可用',
+        '禅道 ' + contract.minVersion.join(' / ') + ' 起',
+      ].filter(Boolean);
+      $('entry-facts').hidden = !facts.length;
+      $('entry-facts').replaceChildren(...facts.map((fact, index) => element('li', index === 0 && !contract.readOnly ? 'is-writing' : '', fact)));
+    }
+    function renderComposer(entry) {
+      const { contract } = entry;
+      $('composer').hidden = $('composer-form').hidden = !contract;
+      if (!contract) return;
+      if (!drafts.has(entry.id)) drafts.set(entry.id, {});
+      composer.values = drafts.get(entry.id);
+      composer.fields = commandFields(contract);
+      const groups = [];
+      for (const [name, title] of [['required', '必填参数'], ['optional', '可选参数'], ['output', contract.readOnly ? '结果与输出' : '运行选项']]) {
+        const fields = composer.fields.filter(field => field.group === name);
+        if (!fields.length) continue;
+        const rows = fields.map(renderField);
+        const group = element(name === 'output' ? 'details' : 'section', 'field-group');
+        if (name === 'output') {
+          group.open = contract.readOnly || fields.some(field => composer.values[field.key]);
+          group.append(element('summary', '', title));
+        } else {
+          const heading = element('div', 'field-heading');
+          const text = element('h2', '', title);
+          text.append(element('span', '', fields.length + ' 项'));
+          heading.append(text);
+          if (rows.length > 8) heading.append(fieldFilter(rows, group));
+          group.append(heading);
+        }
+        group.append(...rows);
+        groups.push(group);
+      }
+      $('composer-form').replaceChildren(...groups);
+      updateComposer();
+    }
+    function fieldFilter(rows, group) {
+      const input = element('input');
+      const empty = element('p', 'field-empty', '没有匹配的参数');
+      input.type = 'search';
+      input.placeholder = '筛选参数';
+      input.setAttribute('aria-label', '筛选可选参数');
+      input.addEventListener('input', event => {
+        event.stopPropagation();
+        const query = terms(input.value);
+        for (const row of rows) row.hidden = !query.every(term => row.textContent.toLowerCase().includes(term));
+        if (rows.every(row => row.hidden)) group.append(empty); else empty.remove();
+      });
+      return input;
+    }
+    function renderField(field) {
+      const row = element('div', 'field');
+      row.dataset.field = field.key;
+      const name = element('div', 'field-name');
+      const inputId = 'field-' + field.key;
+      const grouped = !!field.choices || field.kind === 'toggle';
+      const label = element(grouped ? 'span' : 'label', 'field-label', field.label);
+      label.id = inputId + '-label';
+      if (!grouped) label.htmlFor = inputId;
+      name.append(label);
+      if (field.kind !== 'scope') name.append(element('code', 'as-flag', field.target ? '位置参数' : field.flag), element('code', 'as-name', field.cliOnly ? '仅命令行' : field.name));
+      const control = element('div', 'field-control');
+      if (grouped) control.append(renderChoices(field, label.id));
+      if (field.kind !== 'toggle') {
+        const isLong = ['long', 'lines', 'json'].includes(field.kind);
+        const input = element(isLong ? 'textarea' : 'input', field.kind === 'json' ? 'is-json' : '');
+        input.id = inputId;
+        input.name = field.kind === 'scope' ? 'scopeID' : field.key;
+        input.spellcheck = false;
+        if (!isLong) input.type = field.kind === 'date' ? 'date' : 'text';
+        if (field.kind === 'number' && !field.batch) input.inputMode = 'numeric';
+        if (field.placeholder) input.placeholder = field.placeholder;
+        if (field.key === 'filters') input.placeholder = '[{"field":"status","operator":"=","value":"active"}]';
+        input.value = composer.values[input.name] || '';
+        if (field.group === 'required') input.required = true;
+        if (grouped) input.setAttribute('aria-label', field.label + (field.kind === 'scope' ? ' ID' : '，自定义值'));
+        if (field.kind === 'choice') input.hidden = !input.value || splitValues(field, input.value).every(value => field.choices.some(choice => choice.value === value));
+        control.append(input);
+      }
+      if (field.hint) control.append(renderHint(field.hint, inputId + '-hint'));
+      control.querySelector('input, textarea, .choices')?.setAttribute('aria-describedby', field.hint ? inputId + '-hint' : '');
+      row.append(name, control);
+      return row;
+    }
+    function splitValues(field, text) { return field.multiple ? text.split(',').filter(Boolean) : text ? [text] : []; }
+    function renderChoices(field, labelId) {
+      const group = element('div', 'choices');
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-labelledby', labelId);
+      for (const choice of field.choices || [{ value: 'true', label: '启用' }]) {
+        const button = element('button');
+        button.type = 'button';
+        button.dataset.value = choice.value;
+        if (field.kind === 'choice' && field.itemType !== 'boolean') button.append(element('code', '', choice.value));
+        button.append(choice.label);
+        group.append(button);
+      }
+      /* Administrators can add their own Bug types, priorities and the like. */
+      if (field.kind === 'choice' && field.itemType !== 'boolean' && !field.key.startsWith('$')) {
+        const button = element('button', 'choice-other', '其他');
+        button.type = 'button';
+        group.append(button);
+      }
+      return group;
+    }
+    function renderHint(text, id) {
+      const long = text.length > 140;
+      const hint = element(long ? 'details' : 'p', 'field-hint', long ? undefined : text);
+      hint.id = id;
+      if (!long) return hint;
+      const [intro, searchable] = text.split('支持搜索字段：');
+      hint.append(element('summary', '', searchable ? '格式与可搜索的字段' : '查看完整说明'), element('p', '', intro));
+      if (!searchable) return hint;
+      const list = element('ul');
+      for (const part of searchable.split(/；(?=[\w.]+\()/)) {
+        const [, name, detail] = part.match(/^([\w.]+)\(([\s\S]*)\)[^)]*$/) || [];
+        const item = element('li', '', name ? undefined : part);
+        if (name) item.append(element('code', '', name), detail);
+        list.append(item);
+      }
+      hint.append(list);
+      return hint;
+    }
+    function choose(button) {
+      const row = button.closest('.field');
+      const key = row.dataset.field;
+      const field = composer.fields.find(item => item.key === key);
+      const input = row.querySelector('input');
+      if (button.matches('.choice-other')) { input.hidden = false; input.focus(); return; }
+      const { value } = button.dataset;
+      const values = splitValues(field, composer.values[key] || '');
+      if (field.kind === 'scope') composer.values[key] = value;
+      else if (field.multiple) composer.values[key] = (values.includes(value) ? values.filter(item => item !== value) : [...values, value]).join(',');
+      else composer.values[key] = values[0] === value ? '' : value;
+      if (field.kind === 'choice') input.value = composer.values[key];
+      if (field.kind === 'scope') input.focus();
+      updateComposer();
+    }
+    function focusField(key) {
+      const row = Array.from($('composer-form').querySelectorAll('.field')).find(item => item.dataset.field === key);
+      if (!row) return;
+      row.hidden = false;
+      if (row.parentElement.matches('details')) row.parentElement.open = true;
+      const control = row.querySelector('.field-control > :is(input, textarea):not([hidden]), button[aria-pressed="true"], button');
+      row.scrollIntoView({ block: 'nearest' });
+      control.focus({ preventScroll: true });
+    }
+    function updateComposer() {
+      const entry = byId.get(selected);
+      const { fields, values, view } = composer;
+      const result = composeCommand(entry.title, entry.contract, fields, values);
+      const parts = view === 'mcp' ? callParts(result.mcp, fields) : result[view];
+      composer.text = composedText(parts);
+      composer.missing = result.missing.length;
+      $('composer-code').dataset.view = $('composer-form').dataset.view = view;
+      $('composer-code').setAttribute('aria-labelledby', 'view-' + view);
+      $('composer-code').replaceChildren(...parts.map(part => {
+        const node = element('span', 'part-' + part.kind, part.text);
+        if (part.field) node.dataset.field = part.field;
+        return node;
+      }));
+      for (const tab of document.querySelectorAll('.composer-views button')) {
+        tab.setAttribute('aria-selected', String(tab.dataset.view === view));
+        tab.tabIndex = tab.dataset.view === view ? 0 : -1;
+      }
+      for (const row of $('composer-form').querySelectorAll('.field')) {
+        const field = fields.find(item => item.key === row.dataset.field);
+        const chosen = field.kind === 'scope' ? [selectedScope(field, values)] : splitValues(field, values[field.key] || '');
+        for (const button of row.querySelectorAll('.choices button')) {
+          const other = button.matches('.choice-other');
+          button.setAttribute('aria-pressed', String(other ? chosen.some(value => !field.choices.some(choice => choice.value === value)) : chosen.includes(button.dataset.value)));
+        }
+        if (field.kind === 'scope') row.querySelector('input').placeholder = field.choices.find(choice => choice.value === chosen[0]).label + ' ID';
+        row.querySelector('.field-control > :is(input, textarea)')?.setAttribute('aria-invalid', String(result.invalid.some(item => item.field.key === field.key)));
+      }
+      $('composer-clear').hidden = !Object.values(values).some(Boolean);
+      renderState(entry.contract, result);
+      $('reader').style.scrollPaddingTop = $('composer').offsetHeight + 12 + 'px';
+    }
+    function renderState({ readOnly, type, localFiles }, { missing, invalid }) {
+      const state = $('composer-state');
+      const link = (text, key) => {
+        const button = element('button', '', text);
+        button.type = 'button';
+        button.addEventListener('click', () => focusField(key));
+        return button;
+      };
+      if (invalid.length) { state.replaceChildren(...invalid.map(({ field, error }) => link(field.label + error, field.key))); return; }
+      if (missing.length) {
+        state.replaceChildren('还差 ' + missing.length + ' 项必填：', ...missing.map(field => link(field.label, field.key)));
+        return;
+      }
+      const omitted = composer.view === 'cli' ? [] : composer.fields.filter(field => field.cliOnly && composer.values[field.key]).map(field => field.flag);
+      state.textContent = [
+        composer.view === 'mcp' && localFiles ? '需要读取本机文件，只能用于本地 MCP' : readOnly ? '只读，不会修改数据' : type === 'delete' ? '会删除数据，运行前请核对' : '会写入禅道，运行前请核对',
+        omitted.length && omitted.join('、') + ' 仅命令行可用，未包含在内',
+      ].filter(Boolean).join('。');
+    }
+    async function copyText(text, button, message = '已复制') {
       let copied = false;
       try { await navigator.clipboard.writeText(text); copied = true; } catch {
         const input = element('textarea');
@@ -420,19 +667,33 @@
         input.remove();
         button?.focus({ preventScroll: true });
       }
-      $('copy-notice').textContent = copied ? '已复制' : '复制失败，请手动选择并复制文本。';
+      $('copy-notice').textContent = copied ? message : '复制失败，请手动选择并复制文本。';
       $('copy-notice').hidden = false;
       clearTimeout(noticeTimer);
       noticeTimer = setTimeout(() => { $('copy-notice').hidden = true; }, 2200);
     }
-    function resetFilters() { scope = 'all'; $('search').value = ''; $('type-filter').value = ''; renderResults(); }
+    function resetFilters() { scope = 'common'; $('search').value = ''; $('type-filter').value = ''; renderResults(); }
     $('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(renderResults, 100); document.body.dataset.mobileView = 'list'; });
     $('type-filter').addEventListener('change', renderResults);
     $('scope-select').addEventListener('change', () => { scope = $('scope-select').value; renderResults(); });
     $('reset-filters').addEventListener('click', resetFilters);
     $('clear-empty').addEventListener('click', resetFilters);
-    $('parameter-search').addEventListener('input', filterParameters);
-    $('required-only').addEventListener('change', filterParameters);
+    $('composer-form').addEventListener('submit', event => event.preventDefault());
+    $('composer-form').addEventListener('input', event => { composer.values[event.target.name] = event.target.value; updateComposer(); });
+    $('composer-form').addEventListener('click', event => { const button = event.target.closest('.choices button'); if (button) choose(button); });
+    $('composer-code').addEventListener('click', event => { const part = event.target.closest('[data-field]'); if (part && !getSelection().toString()) focusField(part.dataset.field); });
+    $('composer-copy').addEventListener('click', event => copyText(composer.text, event.currentTarget, composer.missing ? '已复制，还有 ' + composer.missing + ' 项需要替换' : undefined));
+    $('composer-clear').addEventListener('click', () => { drafts.delete(selected); renderComposer(byId.get(selected)); $('composer-copy').focus(); });
+    document.querySelector('.composer-views').addEventListener('click', event => { const tab = event.target.closest('button'); if (tab) { composer.view = tab.dataset.view; updateComposer(); } });
+    document.querySelector('.composer-views').addEventListener('keydown', event => {
+      const tabs = Array.from(document.querySelectorAll('.composer-views button'));
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const tab = tabs[(tabs.indexOf(event.target) + step + tabs.length) % tabs.length];
+      tab.click();
+      tab.focus();
+    });
     $('copy-link').addEventListener('click', event => { const url = new URL(location.href); url.hash = selected; copyText(url.href, event.currentTarget); });
     $('back-to-list').addEventListener('click', () => { document.body.dataset.mobileView = 'list'; $('result-list').querySelector('[aria-current="true"]')?.focus(); });
     $('entry-content').addEventListener('click', event => { const link = event.target.closest('a[href^="#"]'); if (link && byId.has(link.hash.slice(1))) { event.preventDefault(); openEntry(link.hash.slice(1)); } });
@@ -442,10 +703,11 @@
       if ((event.key === '/' && !editing) || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')) { event.preventDefault(); $('search').focus(); $('search').select(); }
       if (event.key === 'Escape' && event.target === $('search')) { $('search').value = ''; renderResults(); }
     });
-    window.addEventListener('popstate', () => openEntry(location.hash.slice(1) || 'usage', false));
-    window.addEventListener('hashchange', () => openEntry(location.hash.slice(1) || 'usage', false));
+    window.addEventListener('popstate', () => openEntry(location.hash.slice(1) || common[0], false));
+    window.addEventListener('hashchange', () => openEntry(location.hash.slice(1) || common[0], false));
     renderResults();
-    if (location.hash && byId.has(location.hash.slice(1))) document.body.dataset.mobileView = 'reader';
+    if (linked) document.body.dataset.mobileView = 'reader';
+    for (const item of document.querySelectorAll('.scope-button[aria-current="true"], .result-item[aria-current="true"]')) item.scrollIntoView({ block: 'nearest' });
   </script>
 </body>
 </html>

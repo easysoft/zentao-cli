@@ -7,7 +7,6 @@ import sanitizeHtml from "sanitize-html";
 import type { Plugin } from "vite";
 import {
   commandCoverage,
-  commandSummary,
   linkRepositoryReport,
   readCommandReference,
   renderCommandExplorer,
@@ -569,10 +568,7 @@ export function buildSearchIndex(
               ...entry,
               title: "命令查询",
               url: `./command-explorer.html#${command.id}`,
-              summary:
-                command.type === "overview"
-                  ? `浏览${command.title.split(" · ")[0]}模块的全部操作`
-                  : commandSummary(command),
+              summary: command.description,
             }
           : entry;
       });

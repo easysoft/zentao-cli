@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { Contract } from "../scripts/command-composer.js";
 
 const sourceUrl = "https://zentao-cli.invalid/docs/command-reference.html";
 const explorerStylePath = new URL("./src/explorer.css", import.meta.url);
@@ -12,6 +13,8 @@ type CommandEntry = {
   description: string;
   type: string;
   html: string;
+  help?: string;
+  contract?: Contract;
 };
 
 export function readCommandReference(source: string) {
@@ -95,83 +98,6 @@ export function linkRepositoryReport(
   );
 }
 
-function plainText(value: string) {
-  return value
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#39;", "'")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&amp;", "&");
-}
-
-// Make simple SDK constraints readable. Preserve unfamiliar schemas verbatim.
-function renderConstraint(original: string, encoded: string) {
-  if (encoded === "{}") return "";
-  const escape = (value: string) =>
-    String(value)
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;");
-  try {
-    const data = JSON.parse(plainText(encoded));
-    if (Object.keys(data).length !== 1) return original;
-    if (typeof data.format === "string")
-      return `<br>格式 <code>${escape(data.format)}</code>`;
-    if (
-      !Array.isArray(data.options) ||
-      !data.options.length ||
-      !data.options.every(
-        (option: Record<string, unknown>) =>
-          Object.keys(option).length === 2 &&
-          ["string", "number", "boolean"].includes(typeof option.value) &&
-          typeof option.label === "string",
-      )
-    )
-      return original;
-    return (
-      "<br>" +
-      data.options
-        .map(
-          ({ value, label }: { value: string; label: string }) =>
-            `<code>${escape(value)}</code> ${escape(label)}`,
-        )
-        .join("、")
-    );
-  } catch {
-    return original;
-  }
-}
-
-const commandHelp =
-  /^<pre><code class="language-text">Usage: [^\n]+\n\n([^\n]+)[\s\S]*?<\/code><\/pre>/;
-
-/** The generated reader repeats the command as its description. The first
- * paragraph of the CLI help carries the actual summary, in the same release. */
-export function commandSummary({
-  title,
-  description,
-  type,
-  html,
-}: CommandEntry) {
-  if (description !== title) return description;
-  const help = type === "overview" ? undefined : html.match(commandHelp);
-  return help ? plainText(help[1]!).replace(/（最低版本：.*?）$/, "") : "";
-}
-
-function adaptEntry(entry: CommandEntry) {
-  let html = rewriteDocumentationLinks(entry.html);
-  if (html.includes("<th>参数</th><th>JSON 字段</th>")) {
-    html = html
-      .replace("<table>", '<table class="action-parameters">')
-      .replace(/<br>(\{[^<]*\})(?=<\/td>)/g, renderConstraint);
-  }
-  const help = html.match(commandHelp);
-  entry.description = commandSummary(entry);
-  if (!help || !/<table\b/.test(html)) return html;
-  // Put the filterable parameter table first, keeping full --help copyable.
-  return `${html.slice(help[0].length)}<details class="full-help"><summary>完整命令帮助</summary>${help[0]}</details>`;
-}
-
 /** Every page carries the same header, with its own section marked. */
 function explorerHeader(template: string) {
   const header = template.match(/<header class="header">[\s\S]*?<\/header>/)?.[0];
@@ -194,7 +120,10 @@ export function renderCommandExplorer(
   let html = source.replace(referenceData, (_match, opening, json, closing) => {
     const data = JSON.parse(json) as { entries: CommandEntry[] };
     for (const entry of data.entries) {
-      entry.html = linkRepositoryReport(adaptEntry(entry), repository);
+      entry.html = linkRepositoryReport(
+        rewriteDocumentationLinks(entry.html),
+        repository,
+      );
     }
     // Keep embedded HTML inert until the reader deliberately renders an entry.
     return `${opening}${JSON.stringify(data).replace(/</g, "\\u003c")}${closing}`;
@@ -217,21 +146,10 @@ export function renderCommandExplorer(
     /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/gi,
     (match, opening, script, closing) => {
       if (/\btype=["']application\/json["']/i.test(opening)) return match;
-      const updated = script
-        .replace(
-          /const systemTheme = matchMedia\([^;]*;[\s\S]*?^\s*applyTheme\(\);/m,
-          "",
-        )
-        .replace(
-          // Select the relevant module when arriving from a guide or search.
-          "let scope = 'all';",
-          `let scope = /^#(?:module|action)-/.test(location.hash) ? byId.get(location.hash.slice(1))?.group || 'all' : 'all';
-          if (scope !== 'all') document.addEventListener('DOMContentLoaded', () => {
-            for (const item of document.querySelectorAll('[aria-current="true"]')) {
-              item.scrollIntoView({ block: 'nearest' });
-            }
-          });`,
-        );
+      const updated = script.replace(
+        /const systemTheme = matchMedia\([^;]*;[\s\S]*?^\s*applyTheme\(\);/m,
+        "",
+      );
       return `${opening}${updated}${closing}`;
     },
   );
