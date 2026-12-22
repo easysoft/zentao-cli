@@ -1,4 +1,4 @@
-import { lakeHeight, lakeWidth, type LakeEffects } from "./lake-effects.js";
+import { lakeDensity, lakeHeight, lakeWidth, type LakeEffects } from "./lake-effects.js";
 
 export type ShoreStage = "morning" | "wind" | "halls" | "buildings" | "dusk";
 
@@ -11,7 +11,7 @@ export function paletteDelay(dark: boolean, progress: number) {
   return Math.max(0, distance * twilightDuration - 60);
 }
 
-// Each window and its reflection share a mask on the 720 × 133 pixel grid.
+// A house and its reflection share one mask, positioned in scene units.
 const homes = [
   { bounds: [18, 67, 66, 45], lights: [23, 77, 59, 56] },
   { bounds: [83, 52, 33, 32], lights: [92, 61, 22, 72] },
@@ -30,18 +30,18 @@ function place(element: HTMLElement, [x, y, w, h]: Box) {
 // Keep the surrounding frame in the unlit patch. Otherwise downsampling
 // blends the bright glass underneath back into the edges of dark windows.
 function windowLayer(image: HTMLImageElement, box: Box, preview = false) {
-  const [x, y, width, height] = box;
+  const [x, y, w, h] = box;
   const overlay = document.createElement("canvas");
-  overlay.width = width;
-  overlay.height = height;
+  overlay.width = w * lakeDensity;
+  overlay.height = h * lakeDensity;
   overlay.setAttribute("aria-hidden", "true");
   place(overlay, box);
   const ctx = overlay.getContext("2d")!;
-  ctx.drawImage(image, x, y, width, height, 0, 0, width, height);
-  const pixels = ctx.getImageData(0, 0, width, height);
+  ctx.drawImage(image, -x * lakeDensity, -y * lakeDensity);
+  const pixels = ctx.getImageData(0, 0, overlay.width, overlay.height);
   const data = pixels.data;
+  const waterline = (114 - y) * lakeDensity * overlay.width * 4;
   for (let i = 0; i < data.length; i += 4) {
-    const row = y + Math.floor(i / (width * 4));
     const red = data[i]!;
     const blue = data[i + 2]!;
     const warm = red - blue * 0.7 - 12;
@@ -53,7 +53,7 @@ function windowLayer(image: HTMLImageElement, box: Box, preview = false) {
       continue;
     }
     if (warm <= 0) continue;
-    const light = red * (row < 114 ? 1 : 0.74);
+    const light = red * (i < waterline ? 1 : 0.74);
     data[i] = 3 + light * 0.025;
     data[i + 1] = 10 + light * 0.14;
     data[i + 2] = 16 + light * 0.23;

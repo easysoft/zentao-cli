@@ -1,5 +1,5 @@
 import { setupShore, type ShoreStage } from "./shore.js";
-import { LakeEffects } from "./lake-effects.js";
+import { lakeDensity, LakeEffects } from "./lake-effects.js";
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
 const crossingTime = 1.1;
@@ -142,7 +142,8 @@ export function setupLake(
   const canvas = surface.querySelector("canvas")!;
   const water = canvas.getContext("2d");
   if (!water) return;
-  const { width, height } = canvas;
+  const width = canvas.width / lakeDensity;
+  const height = canvas.height / lakeDensity;
   const motion = new BoatMotion();
   const wind = new TurbineMotion();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -153,6 +154,7 @@ export function setupLake(
   let lastWake = -Infinity;
   let scale = 0;
   let bankWidth = 0;
+  let waterWidth = width;
   let pixel = 1;
   let hull = 0;
   let emblemWidth = 0;
@@ -210,21 +212,21 @@ export function setupLake(
     water.save();
     water.translate(x, line);
     water.scale(-motion.direction, -1);
-    const depth = 16;
+    const depth = 16 * lakeDensity;
     const strip = sprite.naturalHeight / depth;
     for (let y = 0; y < depth; y++) {
-      const shift = Math.sin(y * 1.8 + waves * 3) * (0.6 + y / 8);
-      water.globalAlpha = 0.48 * (1 - y / depth);
+      const shift = Math.sin(y * 1.64 + waves * 3) * (1.14 + y * 0.14);
+      water.globalAlpha = 0.56 * (1 - y / depth);
       water.drawImage(
         sprite,
         0,
         sprite.naturalHeight - (y + 1) * strip,
         sprite.naturalWidth,
         strip,
-        Math.round(shift - hull / 2),
-        -y - 1,
+        Math.round(shift - (hull * lakeDensity) / 2) / lakeDensity,
+        -(y + 1) / lakeDensity,
         hull,
-        1,
+        1 / lakeDensity,
       );
     }
     if (sailor.naturalWidth) {
@@ -247,33 +249,35 @@ export function setupLake(
         center - emblemWidth / 2,
         -11,
         emblemWidth,
-        7,
+        6,
       );
     }
     water.restore();
   };
 
-  // Only the bottom 21 rows of the scene are repainted.
+  // Only the bottom 42 pixel rows of the scene are repainted.
   const paint = () => {
     const x = motion.x * width;
     const waves = reduced.matches ? 0 : time;
     const bob = Math.sin(waves * 2.1);
-    water.clearRect(-bankWidth, 0, canvas.width, height);
+    water.clearRect(-bankWidth, 0, waterWidth, height);
     if (!boat.disabled) {
       trimSail();
-      position.style.transform = `translate3d(${Math.round((x - width / 2) * scale)}px,${Math.round(bob * scale)}px,0)`;
+      const dx = Math.round((x - width / 2) * scale);
+      const dy = Math.round(bob * scale);
+      position.style.transform = `translate3d(${dx}px,${dy}px,0)`;
       boat.classList.toggle("facing-right", motion.direction > 0);
-      reflectBoat(Math.round(x), 5 + Math.round(bob), waves);
+      reflectBoat(width / 2 + dx / scale, 5 + dy / scale, waves);
     }
 
     // Stagger the glints so the lake never flashes as a single surface.
     water.fillStyle = "#edffff";
-    const glints = Math.round((24 * canvas.width) / width);
+    const glints = Math.round((24 * waterWidth) / width);
     for (let i = 0; i < glints; i++) {
       const light =
         ((1 + Math.sin(waves * (1.4 + (i % 5) * 0.37) + i * 7)) / 2) ** 4;
       if (light < 0.08) continue;
-      const cx = ((17 + i * 83) % canvas.width) - bankWidth;
+      const cx = ((17 + i * 83) % waterWidth) - bankWidth;
       const cy = 8 + ((i * 7) % 12);
       const size = Math.round((2 + (i % 5)) * light);
       water.globalAlpha = light * 0.73;
@@ -287,9 +291,9 @@ export function setupLake(
     if (!ripples.length) return;
     water.save();
     water.beginPath();
-    water.rect(-bankWidth, 4, canvas.width, height - 4);
+    water.rect(-bankWidth, 4, waterWidth, height - 4);
     water.clip();
-    water.lineWidth = Math.max(1, 1 / scale);
+    water.lineWidth = pixel;
     for (const { x, y, start, tap } of ripples) {
       const age = (time - start) / rippleLifetime;
       if (!tap) {
@@ -373,7 +377,7 @@ export function setupLake(
   });
   surface.addEventListener("click", (event) => {
     const { x, y } = rippleOrigin(event, canvas.getBoundingClientRect());
-    addRipple(x * canvas.width - bankWidth, y * height, true);
+    addRipple(x * waterWidth - bankWidth, y * height, true);
     if (!frame) sync();
   });
   boat.addEventListener("click", () => {
@@ -385,13 +389,13 @@ export function setupLake(
     // the water on either side, keeping its origin at the left of the village.
     scale = scene.getBoundingClientRect().width / width;
     if (scale) {
-      const side = Math.round((entry!.contentRect.width / scale - width) / 2);
-      if (side !== bankWidth) {
-        bankWidth = side;
-        canvas.width = width + 2 * bankWidth;
-        water.setTransform(1, 0, 0, 1, bankWidth, 0);
-      }
-      pixel = Math.max(1, Math.round(1 / scale));
+      const columns = Math.round((entry!.contentRect.width * lakeDensity) / scale);
+      if (canvas.width !== columns) canvas.width = columns;
+      waterWidth = columns / lakeDensity;
+      bankWidth = (waterWidth - width) / 2;
+      water.setTransform(lakeDensity, 0, 0, lakeDensity, bankWidth * lakeDensity, 0);
+      water.imageSmoothingEnabled = false;
+      pixel = Math.max(1, Math.round(lakeDensity / scale)) / lakeDensity;
       hull = sprite.clientWidth / scale;
       emblemWidth = emblem.clientWidth / scale;
       emblemOffset = emblem.offsetLeft / scale - hull / 2;

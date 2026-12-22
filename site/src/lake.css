@@ -27,10 +27,11 @@
 .panorama {
   background: url("./lake.webp") center bottom / 100% 100% no-repeat;
 }
-/* Avoid dropping whole window frames when reducing the image on a 1x phone. */
-@media (min-width: 720px), (min-resolution: 2dppx) {
+/* Preserve thin window frames when the panorama is wider than the physical display. */
+@media (min-width: 1440px), (min-width: 720px) and (min-resolution: 2dppx) {
   .panorama,
   .rotor,
+  .sky-visitors image,
   .window-glow {
     image-rendering: pixelated;
   }
@@ -277,7 +278,9 @@
   top: 0;
   width: calc(60 / 720 * 100%);
   color: #1e5374;
-  --shade: #78bacf;
+  --shade: #76b5ce;
+  --shadow: #488ba6;
+  --rim: #bbe6ed;
   --face: #fffdf1;
 }
 .wind-turbine svg {
@@ -289,6 +292,8 @@
 .hero[data-shore="night"] .wind-turbine {
   color: #154e6b;
   --shade: #276487;
+  --shadow: #195274;
+  --rim: #4d8db3;
   --face: #81bcd6;
 }
 .rotor {
@@ -512,9 +517,9 @@
 }
 .sailboat-emblem {
   position: absolute;
-  left: 37.5%;
-  top: 50%;
-  width: 40%;
+  left: calc(29 / 80 * 100%);
+  top: calc(35 / 72 * 100%);
+  width: calc(26 / 80 * 100%);
   aspect-ratio: 1;
   object-fit: contain;
   translate: -50% -50%;
@@ -529,7 +534,7 @@
 .sailor {
   position: absolute;
   right: 0;
-  bottom: calc(7 / 36 * 100%);
+  bottom: calc(14 / 72 * 100%);
   width: 37.5%;
 }
 .sailor svg {
@@ -573,7 +578,7 @@
   }
 }
 /* Extend the mask all the way across the banks, keeping the interactive
-   scene centered. Each end of the strip repeats 12 columns of the center. */
+   scene centered. Each end of the strip repeats 24 columns of the center. */
 @container (width > 1440px) {
   .lake-scene,
   .panorama {

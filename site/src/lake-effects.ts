@@ -1,6 +1,7 @@
-// The construction paths, fireworks and water share the panorama's grid.
+// Keep the SVG paths and motion in scene units. Each unit spans two art pixels.
 export const lakeWidth = 720;
 export const lakeHeight = 133;
+export const lakeDensity = 2;
 
 const columnWidth = 3;
 const plans = [
@@ -37,12 +38,19 @@ function drawHall(
   const opacity = clamp(age * 6);
   const center = index === 1 ? 573 : Math.round((left + right) / 2);
   if (progress < 1) {
+    // Only the source rectangle uses bitmap coordinates.
+    const copyStrip = (x: number, y: number, w: number, h: number, toX: number) =>
+      ctx.drawImage(
+        panorama,
+        x * lakeDensity, y * lakeDensity, w * lakeDensity, h * lakeDensity,
+        toX, y, w, h,
+      );
     ctx.save();
     ctx.globalAlpha = opacity;
     // Continue the distant hills and the near bank through the unbuilt
     // silhouette. Cut holes from the bottom up to reveal the actual façade.
     ctx.clip(outline);
-    ctx.drawImage(panorama, 340, 50, 168, 65, 525, 50, 168, 65);
+    copyStrip(340, 50, 168, 65, 525);
     ctx.fillStyle = night ? "#082849" : "#105977";
     for (let x = left; x < right; x += columnWidth) {
       const edge = Math.round(100 - (x - 527) * 0.12 + Math.sin(x / 8) * 2);
@@ -76,10 +84,7 @@ function drawHall(
       const width = 30 + ((row * 6) % 10);
       const y = 117 + row * 2;
       ctx.globalAlpha = opacity * (1 - progress) * (night ? 0.96 : 0.68);
-      ctx.drawImage(
-        panorama, 678 + shift, y, width, 2,
-        center + shift - width / 2, y, width, 2,
-      );
+      copyStrip(678 + shift, y, width, 2, center + shift - width / 2);
     }
   }
   const settled = (age - start - duration) / roofSparkDuration;
@@ -253,11 +258,12 @@ export class LakeEffects {
   advance(seconds: number, pixel: number) {
     if (!this.ctx) {
       const layer = document.createElement("canvas");
-      layer.width = lakeWidth;
-      layer.height = lakeHeight;
+      layer.width = lakeWidth * lakeDensity;
+      layer.height = lakeHeight * lakeDensity;
       layer.className = "lake-effects";
       layer.setAttribute("aria-hidden", "true");
       this.ctx = layer.getContext("2d")!;
+      this.ctx.scale(lakeDensity, lakeDensity);
       this.scene.insertBefore(layer, this.scene.querySelector(".lake-breeze"));
     }
     const ctx = this.ctx;

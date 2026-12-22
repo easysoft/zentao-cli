@@ -6,7 +6,7 @@ import { readCommandReference, renderCommandExplorer } from '../site/command-exp
 import { renderAgentGuides } from '../site/guide-renderer.js';
 import { agentGuides } from '../site/src/agent-guides.js';
 import { BoatMotion, rippleOrigin, TurbineMotion } from '../site/src/lake.js';
-import { columnProgress, LakeEffects } from '../site/src/lake-effects.js';
+import { columnProgress, lakeDensity, LakeEffects, lakeHeight, lakeWidth } from '../site/src/lake-effects.js';
 import { paletteDelay, twilightDuration } from '../site/src/shore.js';
 import { createDocumentSearch, searchExcerpt } from '../site/src/search.js';
 import { pickVisitor, startVisits } from '../site/src/sky-visitors.js';
@@ -16,6 +16,28 @@ import { brandDocument } from '../scripts/brand-config.js';
 
 const home = renderAgentGuides(readFileSync('site/index.html', 'utf8'));
 const reference = readFileSync('docs/command-reference.html', 'utf8');
+
+test('both shores, construction layers and moving sprites match the lake pixel grid', async () => {
+    const check = async (name: string, width: number, height: number) => {
+        const image = new Bun.Image(Bun.file(`site/src/${name}.webp`));
+        expect(await image.metadata()).toMatchObject({ width, height });
+    };
+    const width = lakeWidth * lakeDensity;
+    const height = lakeHeight * lakeDensity;
+    for (const theme of ['', '-night']) {
+        await check('lake' + theme, width, height);
+        await check('lake-banks' + theme, 3840, height);
+    }
+    for (const stage of ['meadow', 'hills', 'halls']) await check('lake-' + stage, width, 2 * height);
+    await check('sailboat', 40 * lakeDensity, 36 * lakeDensity);
+    await check('turbine', 60 * lakeDensity, 120 * 60 * lakeDensity);
+    // Each sky sprite stacks a day and a night frame at the same scale.
+    const visitors = [
+        ['balloon', 44, 62], ['distant-balloon', 22, 31], ['kite', 68, 60],
+        ['whale', 78, 49], ['glider', 80, 63], ['saucer', 66, 36],
+    ] as const;
+    for (const [name, w, h] of visitors) await check('sky/' + name, w * lakeDensity, 2 * h * lakeDensity);
+});
 
 test('sunrise and sunset keep the foreground legible when the visitor changes direction', () => {
     expect(paletteDelay(true, 0)).toBe(paletteDelay(false, 1));
