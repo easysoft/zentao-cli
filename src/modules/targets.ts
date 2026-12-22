@@ -10,7 +10,7 @@ export function supportsBatch(action: ModuleAction): boolean {
 }
 
 /** Validate the entire target set before sending any request. */
-export function batchTargets(action: ModuleAction, params: Record<string, unknown>, ids?: string): number[] | undefined {
+export function batchTargets(action: ModuleAction, params: Record<string, unknown>, ids?: string | readonly number[]): number[] | undefined {
     const invalid = (reason: string): never => { throw new ZentaoError('E2009', { option: 'ids', reason }); };
     const key = targetId(action);
     for (const name of ['id', ...Object.keys(action.pathParams ?? {}).filter(name => name.endsWith('ID'))]) {
@@ -22,11 +22,11 @@ export function batchTargets(action: ModuleAction, params: Record<string, unknow
     if (ids === undefined) return;
     if (!supportsBatch(action)) invalid('此操作不支持批量对象操作');
     if (params.id !== undefined || (key && params[key] !== undefined)) invalid('--ids 不能与单个目标同时使用');
-    const values = ids.split(',').map(value => value.trim());
-    if (!values.length || values.some(value => !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1)) {
+    const values = typeof ids === 'string' ? ids.split(',').map(value => /^\d+$/.test(value.trim()) ? Number(value) : NaN) : ids;
+    if (!values.length || values.some(value => !Number.isSafeInteger(value) || value < 1)) {
         invalid('每个 ID 必须为正安全整数');
     }
-    const targets = [...new Set(values.map(Number))];
+    const targets = [...new Set(values)];
     if (targets.length > 1 && (params.uid !== undefined || (params.data && typeof params.data === 'object' && Object.hasOwn(params.data, 'uid')))) {
         invalid('同一预上传 uid 只能绑定一个对象，请为每个对象分别上传和保存');
     }

@@ -5,7 +5,7 @@ import { resolveData } from '../utils/stdin.js';
 import { getMarkdownRenderer } from '../utils/markdown.js';
 import { normalizeActionParams } from './params.js';
 import { actionContract, paginationFields } from './contract.js';
-import { batchTargets, targetId } from './targets.js';
+import { batchTargets } from './targets.js';
 import { isFileGid, validateAllPages, type ValueSchema } from './validation.js';
 import { supportsFileUrl } from './file-url.js';
 
@@ -180,8 +180,7 @@ export async function prepareCliParams(mod: ModuleDefinition, action: ModuleActi
             delete params[name];
         }
     }
-    const normalized = normalizeActionParams(mod, action, { ...aliases, url, params: ids ? { ...params, [targetId(action)!]: ids[0] } : params }, checkFileUrlSite);
+    const normalized = normalizeActionParams(mod, action, { ...aliases, url, params, ids }, checkFileUrlSite);
     if (options.markdown !== undefined) await convertMarkdownInput(mod.name, contract.markdownFields, options.markdown, normalized);
-    if (ids) delete normalized[targetId(action)!];
     return normalized;
 }

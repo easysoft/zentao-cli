@@ -1,6 +1,43 @@
 import { expect, test } from 'bun:test';
 import { createMcpTestClient, toolData } from './mcp-helpers.js';
 
+test('cancelling a batch keeps completed writes and stops the in-flight and remaining targets', async () => {
+    const calls: string[] = [];
+    let started!: () => void;
+    let aborted!: () => void;
+    const ready = new Promise<void>(resolve => { started = resolve; });
+    const cancelled = new Promise<void>(resolve => { aborted = resolve; });
+    const mcp = await createMcpTestClient(async req => {
+        const url = new URL(req.url);
+        if (url.searchParams.has('mode')) return Response.json({ version: '23.0' });
+        const id = Number(url.pathname.split('/').at(-1));
+        calls.push(`${req.method} ${id}`);
+        if (id === 2 && req.method === 'GET') {
+            req.signal.addEventListener('abort', aborted, { once: true });
+            started();
+            await cancelled;
+        }
+        return Response.json(req.method === 'GET' ? { product: { id, name: 'Original' } } : { status: 'success' });
+    }, ['--modules', 'product']);
+    const controller = new AbortController();
+    try {
+        const update = mcp.client.callTool({ name: 'zentao_product',
+            arguments: { action: 'update', ids: [1, 2, 3], params: { name: 'Changed' } },
+        }, undefined, { signal: controller.signal }).catch(error => error);
+        await Promise.race([ready, update.then(result => { throw new Error(`Batch ended early: ${JSON.stringify(result)}`); })]);
+        controller.abort();
+        expect(await update).toBeInstanceOf(Error);
+        await cancelled;
+        const other = await mcp.client.callTool({ name: 'zentao_product', arguments: { action: 'get', id: 4 } });
+        expect(toolData(other).id).toBe(4);
+        expect(calls).toEqual(['GET 1', 'PUT 1', 'GET 2', 'GET 4']);
+    } finally {
+        controller.abort();
+        aborted();
+        await mcp.close();
+    }
+}, { timeout: 10_000 });
+
 test('cancelling a profile lookup aborts my/profile while other tool calls remain usable', async () => {
     let started!: () => void;
     let aborted!: () => void;

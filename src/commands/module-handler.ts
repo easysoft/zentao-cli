@@ -4,6 +4,7 @@ import type { ModuleDefinition, Profile, ModuleActionName, UserConfig } from '..
 import { getAction, getObjectProps } from '../modules/helper.js';
 import { executeModuleCommand } from '../modules/executor.js';
 import type { ModuleExecutionResult } from '../modules/executor.js';
+import { executeBatch, resultMeta, type BatchResult } from '../modules/batch.js';
 import { getProfileConfig } from '../config/store.js';
 import { formatJson, formatOutput } from '../utils/format.js';
 import type { ModuleActionOptions } from '../types/index.js';
@@ -35,12 +36,6 @@ function reportFileWarnings(warnings: FileWarning[], objectID?: number): void {
         const label = objectID === undefined ? '附件警告' : `对象 ${objectID} 附件警告`;
         console.error(`${label}：${JSON.stringify(warning)}`);
     }
-}
-
-function resultMeta(execution: ModuleExecutionResult): Record<string, unknown> | undefined {
-    const { meta, fileWarnings, resultObjectType } = execution;
-    if (!resultObjectType && !fileWarnings?.length) return meta;
-    return { ...meta, ...(resultObjectType && { resultObjectType }), ...(fileWarnings?.length && { fileWarnings }) };
 }
 
 function renderModuleExecution(
@@ -78,53 +73,27 @@ function renderModuleExecution(
     if (output) console.log(output);
 }
 
-interface BatchError {
-    recoveryMessage?: string;
-    error: {
-        code?: string;
-        message: string;
-        details?: unknown;
-    };
-}
-
-interface BatchResult {
-    ids: number[];
-    skipped: number[];
-    data: Map<number, { value: unknown; meta?: Record<string, unknown> }>;
-    errors: Map<number, BatchError>;
-}
-
-function toBatchError(error: unknown): BatchError {
-    const normalized = error instanceof Error ? error : new Error(String(error));
-    return {
-        ...(normalized instanceof ZentaoError && fileRecoveryDetails(normalized.details)
-            ? { recoveryMessage: formatError(normalized, 'table') } : {}),
-        error: {
-            ...(normalized instanceof ZentaoError ? { code: normalized.code, details: normalized.details } : {}),
-            message: normalized.message,
-        },
-    };
-}
-
-function renderBatchResult(result: BatchResult, format: string, pretty: boolean, includeData: boolean): string {
+function renderBatchResult({ data, meta }: BatchResult<Error>, format: string, pretty: boolean, includeData: boolean): string {
     if (format === 'json' || format === 'raw') {
         return formatJson({
-            ok: result.errors.size === 0,
-            data: result.ids.map(objectID => {
-                const item = result.data.get(objectID);
-                if (item) {
-                    return { objectID, ok: true, data: item.value ?? null, ...(item.meta && { meta: item.meta }) };
-                }
-                const failure = result.errors.get(objectID);
-                return failure ? { objectID, ok: false, error: failure.error } : { objectID, ok: false, skipped: true };
+            ok: meta.failed === 0,
+            data: data.map(item => {
+                if (!('error' in item)) return item;
+                const { error } = item;
+                return { ...item, error: {
+                    ...(error instanceof ZentaoError ? { code: error.code, details: error.details } : {}),
+                    message: error.message,
+                } };
             }),
-            meta: { success: result.data.size, failed: result.errors.size, skipped: result.skipped.length },
+            meta,
         }, pretty);
     }
 
     const lines: string[] = [];
-    if (includeData && result.data.size) {
-        const rows = Array.from(result.data, ([objectID, { value }]) => (
+    const successes = data.filter(item => item.ok);
+    const failures = data.filter(item => 'error' in item);
+    if (includeData && successes.length) {
+        const rows = successes.map(({ objectID, data: value }) => (
             value && typeof value === 'object' && !Array.isArray(value)
                 ? { ...(value as Record<string, unknown>), objectID }
                 : { objectID, value }
@@ -133,15 +102,16 @@ function renderBatchResult(result: BatchResult, format: string, pretty: boolean,
         if (dataOutput) lines.push(dataOutput);
     }
     lines.push(
-        `操作成功：${result.data.size ? [...result.data.keys()].join(', ') : '无'}`,
-        `操作失败：${result.errors.size ? [...result.errors.keys()].join(', ') : '无'}`,
+        `操作成功：${successes.map(item => item.objectID).join(', ') || '无'}`,
+        `操作失败：${failures.map(item => item.objectID).join(', ') || '无'}`,
     );
-    if (result.skipped.length > 0) {
-        lines.push(`已跳过：${result.skipped.join(', ')}`);
+    if (meta.skipped) {
+        lines.push(`已跳过：${data.filter(item => 'skipped' in item).map(item => item.objectID).join(', ')}`);
     }
-    for (const [objectID, item] of result.errors) {
-        const code = item.error.code ? `E${item.error.code}: ` : '';
-        lines.push(`${objectID}: ${item.recoveryMessage ?? code + item.error.message}`);
+    for (const { objectID, error } of failures) {
+        const code = error instanceof ZentaoError ? `E${error.code}: ` : '';
+        const message = error instanceof ZentaoError && fileRecoveryDetails(error.details) ? formatError(error, 'table') : code + error.message;
+        lines.push(`${objectID}: ${message}`);
     }
     return lines.join('\n');
 }
@@ -185,39 +155,19 @@ export async function handleModuleCommand(
             }
         }
 
-        const result: BatchResult = {
-            ids: batchIds,
-            skipped: [],
-            data: new Map(),
-            errors: new Map(),
-        };
-        for (let index = 0; index < batchIds.length; index++) {
-            commandSignal()?.throwIfAborted();
-            const id = batchIds[index];
-            try {
-                const execution = await executeModuleCommand(
-                    client,
-                    module,
-                    actionName,
-                    { ...params, id },
-                    options,
-                    config,
-                );
-                result.data.set(id, { value: action.type === 'delete' ? null : execution.data, meta: resultMeta(execution) });
+        const result = await executeBatch(batchIds, {
+            signal: commandSignal(),
+            failFast: batchFailFast,
+            execute: async id => {
+                const execution = await executeModuleCommand(client, module, actionName, { ...params, id }, options, config);
                 if (format !== 'json' && execution.fileWarnings?.length) reportFileWarnings(execution.fileWarnings, id);
-            } catch (error) {
-                if (commandSignal()?.aborted && error instanceof ZentaoError && fileRecoveryDetails(error.details)) throw error;
-                commandSignal()?.throwIfAborted();
-                result.errors.set(id, toBatchError(error));
-                if (batchFailFast) {
-                    result.skipped = batchIds.slice(index + 1);
-                    break;
-                }
-            }
-        }
+                return execution;
+            },
+            toError: error => error instanceof Error ? error : new Error(String(error)),
+        });
 
         console.log(renderBatchResult(result, format, config.jsonPretty ?? false, action.type !== 'delete'));
-        if (result.errors.size > 0) {
+        if (result.meta.failed > 0) {
             process.exitCode = 1;
         }
         return;

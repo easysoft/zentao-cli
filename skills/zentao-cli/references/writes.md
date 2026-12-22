@@ -27,7 +27,7 @@ story/requirement/epic 的 create/change：没有有效 reviewer 时跳过评审
 
 研发需求用 `zentao story submit-review 17 --reviewer lisi` 送审。重新送审会替换当前版本的评审记录。评审人用自己的账号执行 `zentao story review 17 --result pass`。省略 `assignedTo`、`pri` 或 `estimate` 时，SDK 会读取一次详情以保留现值。多人评审后用 `zentao story get 17 --fields status` 核实最终状态。
 
-用户指定本地图片时，在协同文档的 Markdown 正文中写 `![说明](file:./截图.png)`，在 HTML 字段中写 `<img src="file:./截图.png" alt="说明">`。支持 `file:./`、`file:../`、`file:~/` 或绝对文件 URL。相对路径以命令执行目录为准。CLI 和本地 stdio MCP 会自动上传并替换图片地址。保存成功后，CLI 单项 JSON 的警告在 `meta.fileWarnings`，批量 JSON 的警告在每个成功项的 `meta.fileWarnings`，MCP 的警告在 `structuredContent.fileWarnings`。向用户指出上传失败后用文字占位的图片。
+用户指定本地图片时，在协同文档的 Markdown 正文中写 `![说明](file:./截图.png)`，在 HTML 字段中写 `<img src="file:./截图.png" alt="说明">`。支持 `file:./`、`file:../`、`file:~/` 或绝对文件 URL。相对路径以命令执行目录为准。CLI 和本地 stdio MCP 会自动上传并替换图片地址。保存成功后，CLI 单项 JSON 的警告在 `meta.fileWarnings`，MCP 单项警告在 `structuredContent.fileWarnings`，批量警告在对应成功项的 `meta.fileWarnings`。向用户指出上传失败后用文字占位的图片。
 
 `zentao file create` 默认上传普通附件（`extra` 为空字符串）。分步上传编辑器图片时，每个目标对象使用独立 UID。先用 `zentao file create --file ./screenshot.png --extra=editor --uid "$uid" --format=json` 上传，再用同一 Token 执行支持 `--uid` 的对象保存动作。正文用 `<img src="file:42">` 引用上传返回的实际文件 ID，并传入相同的 `--uid "$uid"`。服务端需支持客户端 UID（23.0 / biz14.0 / max9.0 / ipd6.0 起，并包含 `0a4de3a66f5` 或等效修复）。
 
@@ -40,7 +40,9 @@ zentao relation unlink 8 --yes
 
 ids 只用于帮助声明支持批量的对象动作；与单个目标互斥，先完整校验和去重。创建多条记录显式逐条 create。relation unlink 使用 relation list 返回的关系记录 ID，不能用对象 ID 或 relationKey 替代。
 
-批量逐项保留数据与错误；batch-fail-fast 不回滚已经成功的部分。写入超时或结果不明确时先按返回 ID、标题或列表核实，不盲目重复创建。
+MCP 查询 `zentao_action_help` 确认 `batch: true` 后，可向 `zentao_bug` 传入 `{"action":"get","ids":[123,124]}`。按 `data` 中的 `objectID`、`ok`、`error` 和 `skipped` 逐项核对，`status: "partial"` 表示部分失败。
+
+CLI 的 `--batch-fail-fast` 和 MCP 的 `batchFailFast: true` 都会在首次失败后跳过剩余目标，已成功的操作不回滚。写入超时或结果不明确时先按返回 ID、标题或列表核实，不盲目重试。
 
 ## 创建产品时选择流程
 

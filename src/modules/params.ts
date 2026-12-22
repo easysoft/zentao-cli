@@ -3,9 +3,11 @@ import type { ModuleAction, ModuleActionParam, ModuleDefinition } from '../types
 import { ZentaoError } from '../errors.js';
 import { validateActionParams } from './validation.js';
 import { resolveFileUrl, supportsFileUrl } from './file-url.js';
+import { targetId } from './targets.js';
 
 export interface ActionParamsInput {
     id?: number;
+    ids?: readonly number[];
     url?: string;
     product?: number;
     project?: number;
@@ -32,6 +34,7 @@ export function normalizeActionParams(mod: ModuleDefinition, action: ModuleActio
     const scoped = pathNames.includes('scope');
     const invalid = (option: string, reason: string): never => { throw new ZentaoError('E2009', { option, reason }); };
     if (input.url !== undefined) {
+        if (input.ids !== undefined) invalid('ids', '批量目标与单个附件链接只能指定一个');
         if (!supportsFileUrl(mod.name, action.name)) invalid('url', '附件链接仅适用于 file get 和 file read');
         if (input.id !== undefined || params.id !== undefined || params.fileID !== undefined) invalid('url', '附件链接与文件 ID 只能指定一个');
         params.fileID = resolveFileUrl(input.url, action.name, checkFileUrlSite);
@@ -65,7 +68,7 @@ export function normalizeActionParams(mod: ModuleDefinition, action: ModuleActio
         }
     }
 
-    const idName = pathNames.find(name => name.endsWith('ID') && name !== 'scopeID');
+    const idName = targetId(action);
     if (input.id !== undefined || params.id !== undefined) {
         if (!idName) invalid('id', `操作 ${mod.name}/${action.name} 没有可简写的路径 ID`);
         assign(idName!, input.id);
@@ -81,6 +84,9 @@ export function normalizeActionParams(mod: ModuleDefinition, action: ModuleActio
         }
         params.data ??= {};
     }
-    validateActionParams(mod, action, params, definitions);
+    // Check aliases before filling the required path parameter for validation only.
+    if (input.ids && idName && params[idName] !== undefined) invalid('ids', '批量目标与单个目标不能同时使用');
+    const validationParams = input.ids && idName ? { ...params, [idName]: input.ids[0] } : params;
+    validateActionParams(mod, action, validationParams, definitions);
     return params;
 }

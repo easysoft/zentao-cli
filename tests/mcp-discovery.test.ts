@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { getAllModules } from '../src/modules/helper.js';
 import { normalizeActionParams } from '../src/modules/params.js';
+import { supportsBatch } from '../src/modules/targets.js';
 import { createMcpTestClient, toolData } from './mcp-helpers.js';
 
 test('action help examples and processing schemas match every action contract without authentication', async () => {
@@ -18,15 +19,20 @@ test('action help examples and processing schemas match every action contract wi
             expect(help.available).toBe(true);
             expect(help.minVersion).toEqual(action.minVersion);
             expect(help.resultObjectType).toEqual(action.resultObjectType);
+            expect(help.batch).toBe(supportsBatch(action));
             expect(tools.some(tool => tool.name === help.example.name)).toBe(true);
             expect(help.example.arguments.action).toBe(action.name);
             expect(() => normalizeActionParams(mod, action, help.example.arguments)).not.toThrow();
         }
         expect(requests).toBe(0);
-        for (const tool of tools.filter(tool => tool.name.endsWith('_write'))) {
-            const mod = modules.find(mod => tool.name === `zentao_${mod.name}_write`)!;
+        for (const tool of tools.filter(tool => /_(read|write)$/.test(tool.name))) {
+            const mod = modules.find(mod => tool.name.replace(/_(read|write)$/, '') === `zentao_${mod.name}`)!;
             const names = (tool.inputSchema.properties!.action as { enum: string[] }).enum;
             const actions = mod.actions.filter(action => names.includes(action.name));
+            const hasBatch = actions.some(supportsBatch);
+            expect(Object.hasOwn(tool.inputSchema.properties!, 'ids')).toBe(hasBatch);
+            expect(Object.hasOwn(tool.inputSchema.properties!, 'batchFailFast')).toBe(hasBatch);
+            expect(Object.hasOwn(tool.outputSchema?.properties ?? {}, 'status')).toBe(hasBatch);
             // POST actions can return lists while remaining in the write tool group.
             const hasList = actions.some(action => action.type === 'list');
             expect(Object.hasOwn(tool.inputSchema.properties!, 'filter')).toBe(hasList);

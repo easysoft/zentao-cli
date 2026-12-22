@@ -112,7 +112,7 @@ test('HTTP MCP blocks local images in submitted and auto-filled HTML and preserv
     const server = createMcpServer({
         async getContext() {
             authentications++;
-            return { client: api, config: DEFAULT_CONFIG, identity: { server: api.siteUrl } };
+            return { client: api, config: { ...DEFAULT_CONFIG, batchFailFast: true }, identity: { server: api.siteUrl } };
         },
     }, { modules: ['product', 'doc'], allowLocalFiles: false });
     const client = new Client({ name: 'rich-text-policy-test', version: '0.0.0' });
@@ -156,6 +156,19 @@ test('HTTP MCP blocks local images in submitted and auto-filled HTML and preserv
         expect(calls.slice(1)).toEqual([{
             method: 'POST', path: '/api.php/v2/products', body: expect.objectContaining({ desc: relativeImage }),
         }]);
+
+        const batch = (batchFailFast?: boolean) => client.callTool({
+            name: 'zentao_product', arguments: { action: 'update', ids: [4, 5], params: { name: '改名' }, batchFailFast },
+        });
+        calls.length = 0;
+        expect(await batch()).toMatchObject({ isError: true, structuredContent: {
+            status: 'fail', meta: { success: 0, failed: 1, skipped: 1 },
+            data: [{ objectID: 4, error: { code: 'E2009', message: expect.stringContaining('HTTP MCP') } },
+                { objectID: 5, skipped: true }],
+        } });
+        expect(calls.splice(0)).toEqual([expect.objectContaining({ method: 'GET', path: '/api.php/v2/products/4' })]);
+        expect(await batch(false)).toMatchObject({ isError: true, structuredContent: { meta: { failed: 2, skipped: 0 } } });
+        expect(calls).toEqual([4, 5].map(id => expect.objectContaining({ method: 'GET', path: `/api.php/v2/products/${id}` })));
     } finally {
         await client.close();
         await server.close();

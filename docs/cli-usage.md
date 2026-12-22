@@ -197,13 +197,21 @@ zentao mcp --transport http --url https://zentao.example.com
 
 MCP 发送请求前按动作定义检查必填字段、JSON 类型、明确枚举和未知参数，以及已声明的整数、数值范围、字符串长度/格式、数组长度和元素类型。路径 ID 使用非负整数，附件元数据查询 `file/get` 的 `params.fileID` 还接受服务端提供的 Base64 gid。`page` 从 1 开始，`recPerPage` 范围为 1–1000；业务字段仍按自身定义处理，例如预计工时允许小数、根模块允许 0。更新时可由详情自动补齐的请求体字段允许省略。权限和字段间业务规则由服务端校验。
 
-所有工具都声明 `outputSchema`，成功时通过 `structuredContent.data` 返回数据；列表还包含 `pager` 和 `meta`。文本结果保留原有 JSON 形态（列表带 `data`，详情直接返回对象）。业务错误设置 `isError=true` 并返回 `structuredContent.error`，包含 `code`、`message` 及适用的 `module`、`action`；协议和顶层 schema 校验错误由 MCP SDK 返回。
+所有工具都声明 `outputSchema`，成功时通过 `structuredContent.data` 返回数据。列表还包含 `pager` 和 `meta`。单次操作的业务错误设置 `isError=true` 并返回 `structuredContent.error`，包含 `code`、`message` 及适用的 `module`、`action`。协议和顶层 schema 校验错误由 MCP SDK 返回。
 
 SDK 能确定结果对象类型时，CLI 在 JSON 的 `meta.resultObjectType` 中、MCP 在 `structuredContent.resultObjectType` 中返回类型。终端列表据此选择默认列，例如 `zentao my bugs` 显示 Bug 严重程度。可用 `--fields` 指定需要的列。
 
 列表默认只处理当前页。支持分页的操作可传 `all: true`，取回全部页面后统一过滤、搜索、排序和摘取字段。例如向 `zentao_product` 传入 `{"action":"list","all":true,"recPerPage":50,"sort":"id:desc","pick":"id,name"}`。自动翻页时不能指定页码，包括 `params` 或请求体中的页码。
 
 `meta.processingScope` 为 `page` 或 `all`，`meta.returnedCount` 是实际返回条数。`pager` 保留最后一次请求的分页信息，`pager.recTotal` 是本地处理前的服务端总数（`meta.totalScope="serverBeforeLocalProcessing"`）。
+
+### MCP 批量操作
+
+`zentao_action_help` 返回 `batch: true` 时，可以用 `ids` 传入一组正整数。比如向 `zentao_bug` 传入 `{"action":"get","ids":[123,124],"pick":"id,title"}`，或用 `{"action":"resolve","ids":[123,124],"params":{"resolution":"fixed"},"batchFailFast":true}` 批量解决 Bug。
+
+目标按首次出现的顺序去重，逐个执行，共用同一份 `params`。不能同时指定单个目标（如 `id`、`params.bugID` 或附件链接），多个对象不能共用预上传的 `uid`。`batchFailFast` 仅与 `ids` 一起使用，省略时沿用当前配置。设为 `true` 时，首个失败项之后的目标标为跳过，已完成的操作不回滚。
+
+批量调用的文本结果与 `structuredContent` 一致。`status` 为 `success`、`partial` 或 `fail`，`meta` 中的 `success`、`failed`、`skipped` 分别是成功、失败和跳过的数量。`data` 按顺序列出每项的 `objectID`、`ok` 和 `data`、`error` 或 `skipped`。全部执行项失败时设置 `isError=true`，部分失败时仍可读取成功项。重试前先核对 `error.writeOutcome` 为 `unknown` 的写入。
 
 ## 禅道数据访问和操作
 
@@ -241,7 +249,7 @@ MCP 对应使用 `zentao_story` 的 `submitReview`、`review`，`zentao_testtask
 
 从 SDK 0.9.0 升级后，脚本中的 `zentao my info` 改为 `zentao my profile`，MCP 工具 `zentao_my` 的 `action` 改为 `profile`。`zentao file get` 查询附件元数据，`zentao file read` 读取附件内容。各操作支持的禅道版本可通过 `--help` 查看。
 
-CLI 和 stdio MCP 保存富文本时可以上传本机图片。图片上传失败但正文保存成功时，CLI 的 JSON 结果在 `meta.fileWarnings` 中返回警告，批量结果将警告列在对应对象下。终端和 raw 模式将警告写入 stderr。MCP 返回 `structuredContent.fileWarnings`。如果服务端未确认保存结果，请先按错误中的 `uid` 和 `fileIDs` 核对附件归属，再决定是否重试。
+CLI 和 stdio MCP 保存富文本时可以上传本机图片。图片上传失败但正文保存成功时，CLI 的 JSON 结果在 `meta.fileWarnings` 中返回警告，MCP 单项结果在 `structuredContent.fileWarnings` 中返回警告。批量结果将警告列在对应对象的 `meta.fileWarnings` 下。终端和 raw 模式将警告写入 stderr。如果服务端未确认保存结果，请先按错误中的 `uid` 和 `fileIDs` 核对附件归属，再决定是否重试。
 
 按 GID 查询时，可用 `zentao file get <已编码的GID> --object-type doc --object-id 21` 优先匹配指定文档。禅道可能回退到全局查询，使用返回的附件前应核对 `objectType`、`objectID` 和 `gid`。
 

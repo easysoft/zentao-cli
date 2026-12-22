@@ -11,13 +11,15 @@ import { ListToolsRequestSchema, type CallToolResult, type Tool } from '@modelco
 import { getAction, getAllModules, getModule, getModuleActionParams } from '../modules/helper.js';
 import type { ModuleDefinition, ModuleAction, ModuleActionOptions } from '../types/index.js';
 import { executeModuleCommand } from '../modules/executor.js';
+import { executeBatch } from '../modules/batch.js';
+import { batchTargets, supportsBatch } from '../modules/targets.js';
 import { ZentaoError } from '../errors.js';
 import type { AuthProvider } from './server.js';
 import { withRequestSignal } from '../api/index.js';
 import { validateAssistant } from '../api/assistant.js';
 import { getScopeAliasTarget, normalizeActionParams, type ActionParamsInput } from '../modules/params.js';
 import { fileTargetAtSite, supportsFileUrl } from '../modules/file-url.js';
-import { moduleOutputSchema, outputSchema, toolError, toolResult } from './results.js';
+import { moduleOutputSchema, outputSchema, toolBatchResult, toolError, toolErrorData, toolResult } from './results.js';
 import { registerLinkTool } from './link-tool.js';
 
 export interface McpToolOptions {
@@ -51,13 +53,18 @@ function buildToolSchemas(mod: ModuleDefinition) {
     const parameters = mod.actions.flatMap(action => getModuleActionParams(mod.name, action.name));
     const names = new Set(parameters.map(param => param.name));
     const hasList = mod.actions.some(action => action.type === 'list');
+    const hasBatch = mod.actions.some(supportsBatch);
     const shape: Record<string, z.ZodType> = {
         assistant: z.string().optional().describe('本次操作来源标记；省略继承服务设置，空字符串关闭'),
         action: z.enum(actionEnum).describe(mod.actions.map(action => `${action.name}: ${action.display ?? action.name}`).join('; ')),
         params: z.record(z.string(), z.unknown()).optional().describe(brandText('路径、查询或请求体参数；必填项见 zentao_action_help')),
     };
     if (parameters.some(param => param.role === 'path' && param.name.endsWith('ID') && param.name !== 'scopeID')) {
-        shape.id = z.number().int().nonnegative().optional().describe('首个路径 ID 简写；多 ID 用 params');
+        shape.id = z.number().int().nonnegative().optional().describe('单个目标的路径 ID 简写，其他路径参数用 params');
+    }
+    if (hasBatch) {
+        shape.ids = z.array(z.number().int().positive()).min(1).optional().describe(brandText('批量目标 ID，仅用于 zentao_action_help 中 batch=true 的操作，按输入顺序去重，与单个目标互斥'));
+        shape.batchFailFast = z.boolean().optional().describe('与 ids 一起使用，失败后跳过剩余目标，默认沿用当前配置');
     }
     if (mod.actions.some(action => supportsFileUrl(mod.name, action.name))) {
         shape.url = z.string().optional().describe('get 或 read 的附件 URL，可代替文件 ID');
@@ -83,7 +90,7 @@ function buildToolSchemas(mod: ModuleDefinition) {
     if (names.has('recPerPage')) shape.recPerPage = z.number().int().min(1).max(1000).optional().describe('每页 1–1000 条');
     return {
         inputSchema: z.object(shape).strict(),
-        outputSchema: moduleOutputSchema(hasList, parameters.some(param => param.role === 'body' && param.textType === 'html')),
+        outputSchema: moduleOutputSchema(hasList, parameters.some(param => param.role === 'body' && param.textType === 'html'), hasBatch),
     };
 }
 
@@ -108,6 +115,7 @@ interface ToolInput extends ActionParamsInput {
     assistant?: string;
     action: string;
     all?: boolean;
+    batchFailFast?: boolean;
     pick?: string;
     filter?: string[];
     sort?: string;
@@ -162,6 +170,10 @@ async function handleModuleTool(
             throw new ZentaoError('E2009', { option, reason: `不适用于 ${mod.name}/${action.name}` });
         }
     }
+    const ids = input.ids === undefined ? undefined : batchTargets(action, input.params ?? {}, input.ids);
+    if (!ids && input.batchFailFast !== undefined) {
+        throw new ZentaoError('E2009', { option: 'batchFailFast', reason: '需要同时指定 ids' });
+    }
     let absoluteUrl: string | undefined;
     let checkedSite: string | undefined;
     const params = normalizeActionParams(mod, action, input, url => {
@@ -188,10 +200,22 @@ async function handleModuleTool(
         format: 'json',
     };
 
-    const execute = () => executeModuleCommand(
-        withRequestSignal(client, signal), mod, action.name, params, opts, config, onWriteOutcome,
-    );
-    const execution = await (options.allowLocalFiles === false ? withoutLocalUploads(execute) : execute());
+    const scopedClient = withRequestSignal(client, signal);
+    const execute = async (id?: number, report = onWriteOutcome) => {
+        const run = () => executeModuleCommand(scopedClient, mod, action.name, id === undefined ? params : { ...params, id }, opts, config, report);
+        const result = await (options.allowLocalFiles === false ? withoutLocalUploads(run) : run());
+        if (readingFileContent) result.data = { encoding: 'base64', content: result.data };
+        return result;
+    };
+    if (ids) {
+        return toolBatchResult(await executeBatch(ids, {
+            signal,
+            failFast: input.batchFailFast ?? config.batchFailFast,
+            execute,
+            toError: (error, writeOutcome) => toolErrorData(error, { module: mod.name, action: action.name, writeOutcome }),
+        }));
+    }
+    const execution = await execute();
     const metadata = {
         ...(execution.fileWarnings?.length ? { fileWarnings: execution.fileWarnings } : {}),
         ...(execution.resultObjectType ? { resultObjectType: execution.resultObjectType } : {}),
@@ -210,7 +234,7 @@ async function handleModuleTool(
     }
 
     if (execution.action.type === 'get') {
-        return toolResult(readingFileContent ? { encoding: 'base64', content: execution.data } : execution.data, metadata);
+        return toolResult(execution.data, metadata);
     }
 
     // create / update / delete / action
