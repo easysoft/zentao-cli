@@ -96,7 +96,10 @@ function buildToolSchemas(mod: ModuleDefinition) {
 
 /** Examples use typed placeholders, not real object IDs or ready-to-submit business data. */
 function actionExample(mod: ModuleDefinition, action: ModuleAction, splitTools?: boolean) {
-    const bodyExample = action.requestBody?.schema.example as Record<string, unknown> | undefined;
+    let bodyExample = action.requestBody?.schema.example as Record<string, unknown> | undefined;
+    // These SDK actions require non-empty rows but do not provide request examples.
+    if (mod.name === 'caselib') bodyExample ??= { cases: [{ title: '<title>', type: 'feature' }] };
+    if (mod.name === 'effort') bodyExample ??= { efforts: [{ date: '2026-01-01', work: '<work>', consumed: 1, left: 1 }] };
     const params = Object.fromEntries(getModuleActionParams(mod.name, action.name)
         .filter(param => param.required && param.defaultValue === undefined)
         .map(param => [param.name, (param.role === 'body' ? bodyExample?.[param.name] : undefined) ?? (param.type === 'array' ? [] : param.options?.[0]?.value

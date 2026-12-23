@@ -1,4 +1,5 @@
 import { brandText } from '../brand.js';
+import { ERROR_CODES } from '../errors.js';
 const zhCN = {
     title: brandText('登录禅道'),
     intro: brandText('完成登录后，回到 ZenTao CLI 即可继续使用禅道。'),
@@ -42,6 +43,7 @@ const zhCN = {
     invalidUrl: brandText('请填写完整的禅道地址，例如 https://zentao.example.com。'),
     unsafeUrl: '请填写 HTTP 或 HTTPS 站点根地址，不要包含账号、密码、查询参数或锚点。',
     invalidCredentials: '用户名或密码不正确，请检查后重试。',
+    invalidLoginResponse: `${ERROR_CODES.E1017}。`,
     unreachable: brandText('无法连接禅道，请检查地址和网络连接。'),
     timeout: brandText('连接禅道超时，请检查网络后重试。'),
     certificate: brandText('禅道的 HTTPS 证书验证失败，请联系管理员检查证书。'),
@@ -92,6 +94,7 @@ const zhTW = {
     invalidUrl: brandText('請填寫完整的禪道網址，例如 https://zentao.example.com。'),
     unsafeUrl: '請填寫 HTTP 或 HTTPS 網站根網址，不要包含帳號、密碼、查詢參數或錨點。',
     invalidCredentials: '使用者名稱或密碼不正確，請檢查後重試。',
+    invalidLoginResponse: brandText('禪道登入回應為空或格式異常，請檢查網站根網址和 API v2 登入介面。'),
     unreachable: brandText('無法連線至禪道，請檢查網址和網路連線。'),
     timeout: brandText('連線至禪道逾時，請檢查網路後重試。'),
     certificate: brandText('禪道的 HTTPS 憑證驗證失敗，請聯絡管理員檢查憑證。'),
@@ -142,6 +145,7 @@ const en = {
     invalidUrl: brandText('Enter the full ZenTao URL, such as https://zentao.example.com.'),
     unsafeUrl: 'Enter an HTTP or HTTPS site root URL without a username, password, query string, or fragment.',
     invalidCredentials: 'The username or password is incorrect. Check your details and try again.',
+    invalidLoginResponse: brandText('ZenTao returned an empty or invalid login response. Check the site root URL and the API v2 login endpoint.'),
     unreachable: brandText('Could not connect to ZenTao. Check the URL and your network connection.'),
     timeout: brandText('The connection to ZenTao timed out. Check your network and try again.'),
     certificate: brandText('ZenTao HTTPS certificate verification failed. Ask your administrator to check the certificate.'),

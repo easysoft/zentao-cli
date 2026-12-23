@@ -78,6 +78,7 @@ export function createMcpStartHandler(options: McpHttpOptions) {
             // Never expose upstream payloads, passwords or tokens through errors or logs.
             const code = cause instanceof ZentaoError ? cause.code : '';
             if (['1003', '1004', '1016', '2006'].includes(code)) return error(401, 'invalidCredentials');
+            if (code === '1017') return error(502, 'invalidLoginResponse');
             if (code === '5001') return error(504, 'timeout');
             if (code === '5002') return error(502, 'certificate');
             return error(502, 'loginFailed');

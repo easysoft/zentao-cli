@@ -9,8 +9,9 @@ export async function requestToken(server: string, account: string, password: st
         const response = await client.post<{ status?: unknown; token?: unknown } | null>(
             '/users/login', { account, password }, { signal: options?.signal },
         );
+        if (response?.status === 'fail') throw new ZentaoError('E1003');
         if (response?.status !== 'success' || typeof response.token !== 'string' || !response.token.trim()) {
-            throw new ZentaoError('E1003');
+            throw new ZentaoError('E1017');
         }
         return response.token;
     } catch (error) {

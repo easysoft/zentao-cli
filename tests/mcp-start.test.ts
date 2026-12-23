@@ -170,6 +170,7 @@ for (const runtime of ['bun', 'node']) {
             attempt++;
             if (attempt === 1) return Response.json({ status: 'fail', error: 'private-password upstream-secret' });
             if (attempt === 2) { await Bun.sleep(100); return Response.json({ status: 'success', token: 'too-late' }); }
+            if (attempt === 3) return new Response('<html>upstream-secret</html>');
             return Response.json({ status: 'success', token: 'new-token' });
         }, 30);
         try {
@@ -183,6 +184,9 @@ for (const runtime of ['bun', 'node']) {
             const timeoutBody = await timeout.json() as { error: string; errorCode: string };
             expect(timeoutBody.error).toContain('超时');
             expect(timeoutBody.errorCode).toBe('timeout');
+            const invalid = await f.post();
+            expect(invalid.status).toBe(502);
+            expect(await invalid.json()).toEqual({ errorCode: 'invalidLoginResponse', error: expect.not.stringContaining('upstream-secret') });
             expect(await (await f.post()).json()).toEqual({ token: 'new-token' });
         } finally { await f.close(); }
         expect(f.logs.join('')).not.toContain('upstream-secret');

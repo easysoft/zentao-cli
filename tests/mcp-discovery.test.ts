@@ -23,6 +23,15 @@ test('action help examples and processing schemas match every action contract wi
             expect(tools.some(tool => tool.name === help.example.name)).toBe(true);
             expect(help.example.arguments.action).toBe(action.name);
             expect(() => normalizeActionParams(mod, action, help.example.arguments)).not.toThrow();
+            if (mod.name === 'caselib' && ['batchCreateCase', 'import'].includes(action.name)) {
+                expect(help.example.arguments.params.cases).toMatchObject([{ title: expect.any(String), type: 'feature' }]);
+            }
+            if (mod.name === 'effort' && action.name === 'batchCreate') {
+                expect(help.example.arguments.params.efforts).toMatchObject([{
+                    date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), work: expect.any(String),
+                    consumed: expect.any(Number), left: expect.any(Number),
+                }]);
+            }
         }
         expect(requests).toBe(0);
         for (const tool of tools.filter(tool => /_(read|write)$/.test(tool.name))) {

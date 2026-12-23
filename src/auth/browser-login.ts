@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { Socket } from 'node:net';
 import { login } from './login.js';
 import { openBrowser } from './browser-open.js';
+import { browserMessages } from './browser-messages.js';
 import { renderBrowserLoginPage } from './browser-page.js';
 import { buildProfile, getProfile, normalizeServerUrl, saveProfile } from '../config/store.js';
 import { ZentaoError } from '../errors.js';
@@ -25,6 +26,7 @@ function loginErrorResponse(error: unknown): { errorCode: string; error: string 
     const code = error instanceof ZentaoError ? error.code : '';
     switch (code) {
         case '1003': case '1004': case '1016': return { errorCode: 'invalidCredentials', error: '用户名或密码不正确，请检查后重试。' };
+        case '1017': return { errorCode: 'invalidLoginResponse', error: browserMessages['zh-CN'].invalidLoginResponse };
         case '1002': return { errorCode: 'unreachable', error: brandText('无法连接禅道，请检查地址和网络连接。') };
         case '5001': return { errorCode: 'timeout', error: brandText('连接禅道超时，请检查网络后重试。') };
         case '5002': return { errorCode: 'certificate', error: brandText('禅道的 HTTPS 证书验证失败，请联系管理员检查证书。') };

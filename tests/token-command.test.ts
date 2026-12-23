@@ -179,15 +179,15 @@ describe('token command', () => {
     });
 
     test.each([
-        null, 'not JSON', { status: 'fail', token: 'rejected-token' }, { status: 'success' },
+        null, 'not JSON', 'PHP Fatal error: rejected-token', { status: 'unknown', token: 'rejected-token' }, { status: 'success' },
         { status: 'success', token: '' }, { status: 'success', token: '   ' }, { status: 'success', token: 123 },
-    ])('rejects unsuccessful or invalid login responses: %j', async (response) => {
-        respond = () => Response.json(response);
+    ])('distinguishes invalid login responses from rejected credentials: %j', async (response) => {
+        respond = () => typeof response === 'string' ? new Response(response) : Response.json(response);
         const before = snapshot();
         const result = await run([...credentials(), '--format=json']);
         expect(result.exitCode).toBe(1);
         expect(result.stdout).toBe('');
-        expect(JSON.parse(result.stderr).error.code).toBe('1003');
+        expect(JSON.parse(result.stderr).error.code).toBe('1017');
         expect(result.stderr).not.toContain('temporary-password');
         expect(result.stderr).not.toContain('rejected-token');
         expect(requests).toHaveLength(1);
@@ -220,11 +220,12 @@ describe('token command', () => {
     test('silent suppresses tokens but still reports failures', async () => {
         expect(await run(['--silent'])).toEqual({ stdout: '', stderr: '', exitCode: 0 });
         expect(await run([...credentials(), '--silent', '--format=json'])).toEqual({ stdout: '', stderr: '', exitCode: 0 });
-        respond = () => Response.json({ status: 'fail' });
+        respond = () => Response.json({ status: 'fail', token: 'rejected-token' });
         const failed = await run([...credentials(), '--silent']);
         expect(failed.exitCode).toBe(1);
         expect(failed.stdout).toBe('');
         expect(failed.stderr).toContain('E1003');
+        expect(failed.stderr).not.toContain('rejected-token');
     });
 
     test('exposes help and root completion without credentials', async () => {

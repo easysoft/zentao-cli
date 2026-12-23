@@ -146,12 +146,12 @@ describe('browser login session', () => {
         let attempts = 0;
         const server = mockZentao(() => {
             attempts++;
-            return attempts <= 2
-                ? new Response(`<script>${password} ${token}</script>`, { status: attempts === 1 ? 500 : 401 })
+            const status = [500, 401, 200][attempts - 1];
+            return status ? new Response(`<script>${password} ${token}</script>`, { status })
                 : Response.json({ status: 'success', token });
         });
         const session = await start();
-        for (const errorCode of ['loginFailed', 'invalidCredentials']) {
+        for (const errorCode of ['loginFailed', 'invalidCredentials', 'invalidLoginResponse']) {
             const failure = await submit(session, { server, account: 'admin', password });
             expect(failure.status).toBe(400);
             const message = await failure.text();
@@ -163,7 +163,7 @@ describe('browser login session', () => {
         }
         expect((await submit(session, { server, account: 'admin', password })).status).toBe(200);
         expect((await session.result).token).toBe(token);
-        expect(attempts).toBe(3);
+        expect(attempts).toBe(4);
     });
 
     test('rejects cross-origin, missing capability and rebound host requests before authentication', async () => {
@@ -353,6 +353,36 @@ describe('CLI login mode selection', () => {
             expect(result.stderr).toContain('E1006');
             expect(result.stderr).not.toContain('http://127.0.0.1:');
         }
+    });
+
+    test('login explains an empty response without replacing the saved profile', async () => {
+        const server = mockZentao(() => new Response(''));
+        const original = JSON.stringify({ currentProfile: `admin@${server}`, profiles: [{ ...mockProfile, server }] });
+        writeFileSync(configFile, original);
+        const result = await runCli(['login', '-s', server, '-u', 'admin', '-p', password]);
+        expect(result.exitCode).toBe(1);
+        expect(result.stdout).toBe('');
+        expect(result.stderr.trim()).toBe('Error(E1017): 禅道登录响应为空或格式异常，请检查站点根地址和 API v2 登录接口');
+        expect(readFileSync(configFile, 'utf8')).toBe(original);
+    });
+
+    test.each([
+        ['truncated JSON', `{"token":"${token}"`, '1017'],
+        ['an HTML page', `<html>${password}</html>`, '1017'],
+        ['a PHP error page', `<br>\n<b>Fatal error</b>: ${password}`, '1017'],
+        ['a missing token', '{"status":"success"}', '1017'],
+        ['an explicit rejection', `{"status":"fail","message":"${password}"}`, '1003'],
+    ])('auth login handles %s without exposing credentials in JSON output', async (_, body, code) => {
+        const server = mockZentao(() => new Response(body));
+        const result = await runCli(['auth', 'login', '--use-env', '--format=json'], {
+            ZENTAO_URL: server, ZENTAO_ACCOUNT: 'admin', ZENTAO_PASSWORD: password,
+        });
+        expect(result.exitCode).toBe(1);
+        expect(result.stdout).toBe('');
+        expect(JSON.parse(result.stderr)).toEqual({ ok: false, error: { code, message: expect.any(String) } });
+        expect(result.stderr).not.toContain(password);
+        expect(result.stderr).not.toContain(token);
+        expect(getAllProfiles()).toEqual([]);
     });
 
     test('retains explicit and environment authentication without a browser and respects the selected config file', async () => {

@@ -72,6 +72,8 @@ class CliClient extends ZentaoClient {
         const data = await super.request<T>(path, options);
         // The SDK falls back to text for invalid JSON and treats scalar results as successful.
         if (typeof data !== 'string' || (options.responseType ?? 'auto') !== 'auto') return data;
+        // Login checks the response separately and must not echo upstream error pages.
+        if (path === '/users/login') return data;
 
         const line = data.slice(0, 512).replace(/<[^>]+>/g, '').trimStart().split(/[\r\n]/, 1)[0];
         if (/^(?:PHP\s+)?Fatal error\s*:/i.test(line)) {

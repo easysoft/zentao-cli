@@ -22,6 +22,7 @@ export const ERROR_CODES = {
     E1014: '技能操作失败，{reason}',
     E1015: '无法存取反向代理凭据，请检查系统凭据服务或重新设置代理用户名和密码',
     E1016: brandText('认证失败，请检查反向代理凭据和禅道登录信息'),
+    E1017: brandText('禅道登录响应为空或格式异常，请检查站点根地址和 API v2 登录接口'),
 
     // API 调用 (20xx)
     E2001: brandText('未找到指定的模块 {module}，请通过 `zentao help` 查看支持的模块'),
@@ -188,6 +189,8 @@ export function mapSdkError(error: unknown, keepRawReceipt = false): unknown {
             }, details);
         case 'E_LOGIN_FAILED':
             return new ZentaoError('E1003', undefined, details);
+        case 'E_INVALID_LOGIN_RESPONSE':
+            return new ZentaoError('E1017');
         case 'E_UNSUPPORTED_ZENTAO_VERSION':
             return new ZentaoError('E2010', {
                 action: String(d.action ?? ''),

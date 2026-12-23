@@ -133,6 +133,11 @@ describe('mapSdkError', () => {
         expect((mapSdkError(new SdkZentaoError('E_LOGIN_FAILED')) as ZentaoError).code).toBe('1003');
     });
 
+    test('maps an invalid login response to E1017 without exposing the upstream payload', () => {
+        const sdk = new SdkZentaoError('E_INVALID_LOGIN_RESPONSE', undefined, { body: 'private-token' });
+        expect(mapSdkError(sdk)).toMatchObject({ code: '1017', details: undefined });
+    });
+
     test('maps missing param to E2003', () => {
         expect((mapSdkError(new SdkZentaoError('E_MISSING_PARAM', { param: 'title' })) as ZentaoError).code).toBe('2003');
     });
