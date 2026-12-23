@@ -43,6 +43,26 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build:workbuddy --local
 
+  windows-node-exit:
+    name: Windows CLI exit (Node.js ${{ matrix.node }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Reproduce the runtimes from #7 and #6 alongside the libuv fix.
+        node: ['24.14.0', '24.16.0', '24.20.0']
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: bun install --frozen-lockfile
+      - name: Check login and project creation failures through the npm entry point
+        run: bun test tests/node-exit.test.ts
+
   test:
     name: Typecheck, Test, Build
     runs-on: ubuntu-latest

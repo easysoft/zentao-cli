@@ -51,6 +51,8 @@ bun run test -- --changed=HEAD
 
 `--changed` 适合开发时快速反馈。通过子进程启动 CLI、读取技能文件等依赖关系可能无法静态识别。CI 和发布前均执行全量测试。
 
+运行 `bun test tests/node-exit.test.ts` 可用当前 Node.js 验证登录和项目创建失败时的退出行为。测试会在临时目录构建 npm 入口，使用本地模拟服务，检查退出码、JSON 输出和已有凭据。Windows CI 分别使用 Node.js 24.14.0、24.16.0 和 24.20.0，检查是否出现 `UV_HANDLE_CLOSING` 断言。
+
 ## 代码检查
 
 ```bash
