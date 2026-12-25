@@ -256,7 +256,7 @@ zentao link parse 'https://zentao.example.com/bug-view-329.html' --format=json
 
 ### API 覆盖与版本兼容
 
-CLI 使用 `zentao-api 0.9.13` 的注册表，提供 45 个模块、392 个操作，覆盖用例库（`caselib`）、任务工时（`effort`）、问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
+CLI 使用 `zentao-api 0.9.14` 的注册表，提供 45 个模块、392 个操作，覆盖用例库（`caselib`）、任务工时（`effort`）、问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
 
 | 场景 | CLI 示例 | 使用条件 |
 | --- | --- | --- |
@@ -417,7 +417,7 @@ zentao help bug create --format=json
 - 未知字段、非法值、重复来源冲突和多个范围会在认证之前失败。省略、空字符串与 null 不混同；null 仅在 schema 允许时有效。
 - `--ids 123,124` 仅用于支持批量的对象操作，与单个目标互斥，先校验全部 ID 再去重。创建多条记录请显式逐条调用 create，不将对象 ID 当成批量创建输入。
 - 删除需要确认；非交互调用必须 `--yes`。批量部分失败会保留逐项结果并返回非零退出码；`--batch-fail-fast` 跳过后续项，不回滚。
-- 更新只自动补全动作声明的可写字段，存在匹配详情操作时才生效。
+- 更新时，`autoFill` 从匹配的详情接口补全动作声明的可写字段。详情缺失、为空、格式无效或返回的 ID 与目标不符时，该项报 `E2008`，不会上传图片或提交更新。
 
 ### 用 Markdown 写入 HTML 字段
 

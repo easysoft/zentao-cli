@@ -91,6 +91,27 @@ test('MCP rejects conflicting targets, invalid IDs and shared upload batches bef
     } finally { await mcp.close(); }
 });
 
+test('MCP reports a mismatched autofill ID as not-sent and continues with the correct target', async () => {
+    const calls: string[] = [];
+    const mcp = await createMcpTestClient(req => {
+        const url = new URL(req.url);
+        if (url.searchParams.has('mode')) return Response.json({ version: '23.0' });
+        calls.push(req.method + ' ' + url.pathname.replace('/api.php/v2', ''));
+        if (req.method === 'GET') return Response.json({ bug: { id: '7', title: 'Original' } });
+        return Response.json({ status: 'success' });
+    }, ['--modules', 'bug']);
+    try {
+        const result = await mcp.client.callTool({ name: 'zentao_bug',
+            arguments: { action: 'update', ids: [8, 7], params: { title: 'Updated' } } });
+        expect(result.structuredContent).toMatchObject({ status: 'partial', data: [
+            { objectID: 8, ok: false, error: { code: 'E2008', writeOutcome: 'not-sent' } },
+            { objectID: 7, ok: true },
+        ] });
+        expect(toolData(result)).toEqual(result.structuredContent);
+        expect(calls).toEqual(['GET /bugs/8', 'GET /bugs/7', 'PUT /bugs/7']);
+    } finally { await mcp.close(); }
+});
+
 test('MCP batch updates keep warnings and unconfirmed writes with the corresponding upload IDs', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'zentao-mcp-batch-'));
     const uids: string[] = [];

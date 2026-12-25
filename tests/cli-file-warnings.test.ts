@@ -25,7 +25,7 @@ beforeEach(() => {
         const url = new URL(req.url);
         if (url.searchParams.has('mode')) return Response.json({ version: '23.0' });
         if (url.pathname.endsWith('/files')) return Response.json({ id: ++nextFileID, url: '/sample.png' });
-        if (req.method === 'GET') return Response.json({ product: { id: 1, name: 'Sample' } });
+        if (req.method === 'GET') return Response.json({ product: { id: Number(url.pathname.split('/').at(-1)), name: 'Sample' } });
         saveStarted();
         if (waitForSave) await new Promise(resolve => setTimeout(resolve, 200));
         return Response.json(url.pathname.endsWith('/2') ? {} : success);

@@ -83,6 +83,18 @@ test('a PHP fatal error during autofill prevents the subsequent write', async ()
     expect(calls).toEqual(['GET /products/7']);
 });
 
+test.each([
+    ['json', {}],
+    ['raw', { id: 8, title: 'Another bug' }],
+] as const)('%s stops before image upload and update when autofill returns invalid details', async (format, bug) => {
+    receipt = { status: 'success', bug };
+    const { exit, out, err } = await run(format, 'bug', 'update', '7', '--steps', html);
+    expect(exit).toBe(1);
+    expect(out).toBe('');
+    expect(JSON.parse(err)).toMatchObject({ ok: false, error: { code: '2008', message: expect.stringContaining('bug/update ID 7') } });
+    expect(calls).toEqual(['GET /bugs/7']);
+});
+
 test('a PHP fatal error after sending a write preserves the upload batch for reconciliation', async () => {
     receipt = new Response(fatal);
     const { exit, err } = await run('json', 'bug', 'create', '--product=1', '--opened-build=trunk', '--title=Sample', '--steps', html);

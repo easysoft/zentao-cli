@@ -30,14 +30,15 @@ async function mockApi(req: Request) {
         if (file.name === 'rejected.png') return Response.json({ status: 'fail', message: '文件被拒绝' });
         return Response.json(uploads.length === 1 ? { id: 81, url: uploadedUrl } : { id: 80 + uploads.length });
     }
+    const bugID = path.startsWith('/bugs/') ? Number(basename(path)) : undefined;
     if (req.method === 'GET') {
-        if (path.startsWith('/bugs/')) return Response.json({ bug: { id: 329, title: 'old', steps: oldSteps } });
+        if (bugID !== undefined) return Response.json({ bug: { id: bugID, title: 'old', steps: oldSteps } });
         if (path.startsWith('/doc/docs/')) return Response.json({ doc: { id: 7, title: 'old', contentType: 'doc', content: oldSteps } });
         if (path.startsWith('/weeklies/')) return Response.json({ report: { title: 'weekly' } });
         throw new Error('Unexpected GET ' + path);
     }
     saves.push({ path, token, body: await req.json() });
-    return Response.json({ status: 'success', id: 329 });
+    return Response.json({ status: 'success', id: bugID ?? 329 });
 }
 
 beforeEach(() => {
@@ -125,6 +126,7 @@ test('keeps fetched HTML unchanged and uses a separate batch for each explicit t
     expect(saves[0].body.steps).toBe(oldSteps);
     expect(saves[0].body.uid).toBeUndefined();
     await run(['bug', 'update', '--ids', '329,330', '--steps', '<img src="file:./screenshot-1.png">']);
+    expect(saves.slice(1).map(item => item.path)).toEqual(['/bugs/329', '/bugs/330']);
     expect(uploads).toHaveLength(2);
     expect(new Set(uploads.map(item => item.uid)).size).toBe(2);
     expect(saves.slice(1).map(item => item.body.uid)).toEqual(uploads.map(item => item.uid!));

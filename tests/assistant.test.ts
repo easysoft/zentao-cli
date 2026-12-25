@@ -31,7 +31,8 @@ beforeEach(() => {
         if (url.pathname.endsWith('/users/logout')) { revoked = true; return Response.json({ status: 'success' }); }
         if (url.pathname.endsWith('/v1/user')) return revoked ? new Response('', { status: 401 }) : Response.json({ profile: { account: 'test' } });
         const pageID = Number(url.searchParams.get('pageID') ?? 1);
-        return Response.json({ status: 'success', id: 1, product: { id: 1, name: 'Original', desc: 'Original' },
+        const id = Number(url.pathname.match(/\/products\/(\d+)$/)?.[1] ?? 1);
+        return Response.json({ status: 'success', id, product: { id, name: 'Original', desc: 'Original' },
             users: [{ id: 1, account: 'test' }], products: [{ id: pageID, name: `Product ${pageID}` }],
             pager: { pageID, recPerPage: Number(url.searchParams.get('recPerPage') ?? 20), recTotal: 2 } });
     } });

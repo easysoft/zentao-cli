@@ -126,7 +126,7 @@ test('HTTP MCP blocks local images in submitted and auto-filled HTML and preserv
         if (searchParams.get('mode') === 'getconfig') return { version: '23.0' };
         calls.push({ method: options.method, path: pathname, body: options.body });
         const data = options.method === 'GET'
-            ? { product: { id: 1, name: '测试产品', desc: localImage } }
+            ? { product: { id: Number(pathname.split('/').at(-1)), name: '测试产品', desc: localImage } }
             : { status: 'success', id: 1 };
         return options.responseType === 'response' ? Response.json(data) : data;
     };
