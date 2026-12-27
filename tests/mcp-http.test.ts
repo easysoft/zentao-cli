@@ -156,13 +156,14 @@ test('concurrent requests with identical RPC IDs keep Token credentials and resp
         const token = req.headers.get('token')!;
         seen.push(token);
         await Bun.sleep(token === 'alice' ? 40 : 5);
-        return Response.json({ product: { id: 1, name: token } });
+        return Response.json({ product: { id: 1, name: token, customField: 'kept' } });
     });
     try {
         const responses = await Promise.all(['alice', 'bob'].map(token => fetch(f.url, { method: 'POST', headers: { ...headers, token }, body: JSON.stringify(call()) })));
         const results = await Promise.all(responses.map(async res => sseResult(await res.text())));
         expect(results.map(result => result.id)).toEqual([7, 7]);
         expect(results.map(result => toolData(result.result).name)).toEqual(['alice', 'bob']);
+        expect(results.map(result => toolData(result.result).customField)).toEqual(['kept', 'kept']);
         expect(seen.sort()).toEqual(['alice', 'bob']);
     } finally { await f.close(); }
 });

@@ -1,10 +1,12 @@
 import { isDeepStrictEqual } from 'node:util';
+import { DEFAULT_CONFIG } from '../config/defaults.js';
 import type { ModuleAction, ModuleActionOptions, ModuleActionParam, ModuleDefinition } from '../types/index.js';
 import { ZentaoError } from '../errors.js';
 import { resolveData } from '../utils/stdin.js';
 import { getMarkdownRenderer } from '../utils/markdown.js';
 import { normalizeActionParams } from './params.js';
 import { actionContract, paginationFields } from './contract.js';
+import { getViewFields } from './helper.js';
 import { batchTargets } from './targets.js';
 import { isFileGid, validateAllPages, type ValueSchema } from './validation.js';
 import { supportsFileUrl } from './file-url.js';
@@ -21,7 +23,12 @@ const referenceFields = new Set([
     'groups', 'line', 'module', 'parent', 'plan', 'process', 'program', 'room', 'scene', 'space', 'story', 'system', 'workflowGroup',
 ]);
 
-/** Keep CLI help aligned with direct uploads without changing the shared SDK schema. */
+export function defaultView(action: ModuleAction, config = DEFAULT_CONFIG) {
+    if (action.type === 'list') return config.defaultListView;
+    if (action.type === 'get') return config.defaultDetailView;
+}
+
+/** Keep CLI defaults out of the shared MCP contract. */
 export function cliActionContract(mod: ModuleDefinition, action: ModuleAction, definitions?: ModuleActionParam[]) {
     if (mod.name === 'file' && action.name === 'create') {
         const requestBody = structuredClone(action.requestBody!);
@@ -30,7 +37,11 @@ export function cliActionContract(mod: ModuleDefinition, action: ModuleAction, d
         extra.description = '附件标记，默认为空字符串（普通附件）。指定所属对象并省略 --uid 时，SDK 自动隔离每个附件。编辑器图片用 editor。';
         action = { ...action, requestBody };
     }
-    return actionContract(mod, action, definitions);
+    const contract = actionContract(mod, action, definitions);
+    if (typeof action.resultObjectType === 'string') {
+        contract.defaultFields = getViewFields(action.resultObjectType, defaultView(action)) ?? contract.defaultFields;
+    }
+    return contract;
 }
 
 /** Only schema-declared numbers and booleans are coerced; JSON stays typed. */

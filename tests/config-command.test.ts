@@ -50,6 +50,8 @@ describe('config set validation', () => {
 
     test.each([
         ['timeout', '9007199254740992'],
+        ['defaultListView', 'all'],
+        ['defaultDetailView', '2'],
         ['pagers', '{"product":1001}'],
         ['pagers', '{"__proto__":0}'],
     ])('rejects out-of-range %s before writing', async (key, value) => {

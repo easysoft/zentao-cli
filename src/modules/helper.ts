@@ -7,7 +7,7 @@ import {
     getObjectProps as sdkGetObjectProps,
     getModuleActionParams as sdkGetModuleActionParams,
 } from 'zentao-api';
-import type { ModuleDefinition, ModuleAction } from '../types/index.js';
+import type { FieldView, ModuleDefinition, ModuleAction } from '../types/index.js';
 
 // Older servers can reassign a previous upload on a later write with the same token (#25).
 const FILE_BINDING_MINIMUMS = ['23.0', 'biz14.0', 'max9.0', 'ipd6.0'];
@@ -34,6 +34,17 @@ export function getObjectProps(moduleName: string): Record<string, string> {
     return Object.fromEntries(Object.entries(sdkGetObjectProps(moduleName)).map(([key, { label, textType }]) => [
         key, brandText(textType === 'html' ? `${label} (HTML)` : label),
     ]));
+}
+
+/** A full view must retain server-specific fields absent from the SDK registry. */
+export function getViewFields(objectType: string | undefined, view: FieldView | undefined): string[] | undefined {
+    if (!objectType || !view || view === 'full') return undefined;
+    const props = sdkGetObjectProps(objectType);
+    const keys = Object.keys(props);
+    if (!keys.length) return undefined;
+    // SDK visibility levels: 1 essential, 2 common, 3 uncommon (including unmarked fields).
+    const maxVisibility = view === 'basic' ? 1 : 2;
+    return keys.filter(key => (props[key].visibility ?? 3) <= maxVisibility);
 }
 
 /** 按动作名解析 action：支持 `ls` 别名、基础 CRUD 与扩展 action */

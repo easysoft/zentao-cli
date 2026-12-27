@@ -1,5 +1,5 @@
 import { createProgram } from '../src/cli.js';
-import { kebabCase } from '../src/modules/contract.js';
+import { kebabCase, parameterFlag } from '../src/modules/contract.js';
 import { describe, expect, test } from 'bun:test';
 import type { ZentaoClient } from '../src/api/index';
 import { handleModuleCommand } from '../src/commands/module-handler';
@@ -31,14 +31,14 @@ function stubIsTTY(stream: { isTTY?: boolean }, value: boolean): () => void {
 }
 
 describe('expanded SDK actions', () => {
-    test('global options avoid business field names except the standard --version flag', () => {
+    test('business flags avoid global options after mapping reserved names', () => {
         const globals = new Set(createProgram().options.map(option => option.long));
-        globals.delete('--version');
+        expect(parameterFlag('view')).toBe('--data-view');
         const conflicts: string[] = [];
         for (const mod of getAllModules()) {
             for (const action of mod.actions) {
                 for (const param of getModuleActionParams(mod.name, action.name)) {
-                    const flag = `--${kebabCase(param.name)}`;
+                    const flag = parameterFlag(param.name);
                     if (globals.has(flag)) conflicts.push(`${mod.name} ${action.name} ${flag}`);
                 }
             }
@@ -178,12 +178,12 @@ describe('handleModuleCommand batch ids', () => {
         });
     });
 
-    test('keeps successful data when batching get operations', async () => {
+    test('applies the default detail view to each successful batch result', async () => {
         const client = {
             getZentaoConfig: async () => ({ version: '22.5' }),
             request: async (path: string) => ({
                 status: 'success',
-                product: { id: Number(path.split('/').at(-1)), name: `产品${path.split('/').at(-1)}` },
+                product: { id: Number(path.split('/').at(-1)), name: `产品${path.split('/').at(-1)}`, code: 'P', customField: 'extra' },
             }),
         } as unknown as ZentaoClient;
 
@@ -200,7 +200,7 @@ describe('handleModuleCommand batch ids', () => {
 
         expect(output).toHaveLength(1);
         expect(JSON.parse(output[0])).toEqual({ ok: true,
-            data: [1, 2].map(id => ({ objectID: id, ok: true, data: { id, name: `产品${id}` }, meta: { resultObjectType: 'product' } })),
+            data: [1, 2].map(id => ({ objectID: id, ok: true, data: { id, name: `产品${id}`, code: 'P' }, meta: { resultObjectType: 'product' } })),
             meta: { success: 2, failed: 0, skipped: 0 } });
     });
 
@@ -223,7 +223,7 @@ describe('handleModuleCommand batch ids', () => {
                     'get' as ModuleActionName,
                     {},
                     mockProfile,
-                    { ids: '1,2', format: 'json', quiet: true },
+                    { ids: '1,2', format: 'json', quiet: true, view: 'full' },
                 );
             });
 

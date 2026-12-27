@@ -82,7 +82,11 @@ zentao self update --with-skills --yes  # 同时升级包管理器安装的 CLI 
 
 `--filter`、`--search` 和 `--sort` 只处理已获取的范围：默认当前页，`--all` 时为全部页面。全量抓取后统一处理，再按 `--max-items` 截断。复杂处理也可通过 JSON 管道交给 jq。服务端遗漏分页信息、返回重复页或空页却宣称还有数据时，`--all` 报错，避免虚报完整结果。
 
-- `table`：默认终端精简列，长值以 `…` 标记截断；`--fields` 自定义字段。
+`table`、`markdown`、`json` 按相同规则选取字段。列表默认用 `basic`（基础字段），详情和批量详情默认用 `standard`（基础字段和常用字段）。需要接口返回的所有字段时用 `--view full`，例如 `zentao my tasks --all --view full --format json` 同时获取全部页和全部字段。
+
+`--fields` 指定的字段优先于 `--view`。省略两者时，CLI 使用当前账号的 `defaultListView` 或 `defaultDetailView` 配置，例如 `zentao config set defaultListView standard`。视图不影响 `raw` 和 MCP。
+
+- `table`：终端表格，长值以 `…` 标记截断。
 - `markdown`：文档表格或详情，保留完整文本。
 - `json`：稳定封装 `{ok,data,meta}`，保留原始字段类型及 HTML；需要转换时显式加 `--html-to-markdown`。
 - `raw`：原始业务响应，拒绝批量、字段摘取、本地处理和自动翻页；内置命令仅 `token` 保留原有 JSON/raw Token 输出。

@@ -2,6 +2,7 @@ import type { FileWarning } from 'zentao-api';
 import type { ZentaoClient } from '../api/index.js';
 import type { ModuleDefinition, Profile, ModuleActionName, UserConfig } from '../types/index.js';
 import { getAction, getObjectProps } from '../modules/helper.js';
+import { defaultView } from '../modules/cli-input.js';
 import { executeModuleCommand } from '../modules/executor.js';
 import type { ModuleExecutionResult } from '../modules/executor.js';
 import { executeBatch, resultMeta, type BatchResult } from '../modules/batch.js';
@@ -146,6 +147,8 @@ export async function handleModuleCommand(
         throw new ZentaoError('E2005', { module: module.name });
     }
 
+    // Resolve profile preferences only at the CLI boundary, including batch reads.
+    options = { ...options, view: options.view ?? defaultView(action, config) };
     const batchIds = batchTargets(action, params, options.ids);
     if (batchIds) {
         if (format === 'raw') throw new ZentaoError('E2009', { option: 'raw/ids', reason: '原始响应不支持批量组合，请使用 json' });

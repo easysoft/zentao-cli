@@ -17,4 +17,5 @@ test('completion discovers actions and action options with preceding global flag
     expect(completionCandidates(program, ['mcp-'])).toContain('mcp-server');
     expect(completionCandidates(program, ['mcp-server', '--u'])).toContain('--url');
     expect(completionCandidates(program, ['--format', 'j'])).toEqual(['json']);
+    expect(completionCandidates(program, ['my', 'tasks', '--view', ''])).toEqual(['basic', 'standard', 'full']);
 });

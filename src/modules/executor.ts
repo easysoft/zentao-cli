@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { iteratePages, request, processData, type FileWarning, type ListPage, type RequestOptions, type ResponseData, type WriteOutcome } from 'zentao-api';
+import { iteratePages, request, processData, pickFieldsSingle, type FileWarning, type ListPage, type RequestOptions, type ResponseData, type WriteOutcome } from 'zentao-api';
 import type { ZentaoClient } from '../api/index.js';
 import { fileRecoveryDetails, mapSdkError, ZentaoError } from '../errors.js';
 import type {
@@ -11,7 +11,7 @@ import type {
     UserConfig,
 } from '../types/index.js';
 import { convertHtmlFields, convertHtmlFieldsInArray } from '../utils/html.js';
-import { getAction } from './helper.js';
+import { getAction, getViewFields } from './helper.js';
 import { canAutoFill, defaultTableFields, paginationFields } from './contract.js';
 import { validateAllPages, validateValue } from './validation.js';
 import { localUploadsBlocked } from './file-policy.js';
@@ -31,7 +31,7 @@ export interface ModuleExecutionResult {
     meta?: Record<string, unknown>;
     fileWarnings?: FileWarning[];
     resultObjectType?: string;
-    /** 用户通过 --pick 指定的字段 */
+    /** Explicit field paths or fallback columns for a compact table. */
     fields?: string[];
     /** 是否为列表结果 */
     isList: boolean;
@@ -44,6 +44,10 @@ function parseFields(fields?: string): string[] | undefined {
 
 function getResultData(data: unknown) {
     return data instanceof ArrayBuffer ? Buffer.from(data).toString('base64') : data ?? {};
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 async function collectPages(name: string, params: Record<string, unknown>, options: RequestOptions) {
@@ -157,8 +161,9 @@ export async function executeModuleCommand(
     let response: ResponseData;
     let collected: unknown[] = [];
     let resultObjectType: string | undefined;
+    let viewFields: string[] | undefined;
     let fetched = 0;
-    let processedCount = 0;
+    let truncated = false;
     try {
         if (params.fileID instanceof DocumentImage) {
             const content = await readDocumentImage(client, params.fileID, params.stream === 1 ? 'base64' : 'arrayBuffer', options);
@@ -207,23 +212,29 @@ export async function executeModuleCommand(
             resultObjectType = response.resultObjectType;
             if (processList && Array.isArray(response.data)) collected = response.data;
         }
+        if (!fields && (processList || processSingle)) viewFields = getViewFields(resultObjectType, options.view);
         if (processList) {
             fetched = collected.length;
+            const maxItems = options.maxItems ? Number(options.maxItems) : undefined;
             // Object transforms would spread scalar entries into empty or numeric-keyed records.
-            if (collected.every((row): row is Record<string, unknown> => row !== null && typeof row === 'object' && !Array.isArray(row))) {
+            if (collected.every(isRecord)) {
                 collected = processData(collected, {
                     convert: convertHtml ? convertHtmlFieldsInArray : undefined,
                     filter: options.filter,
                     search: options.search,
                     searchFields: parseFields(options.searchFields),
                     sort: options.sort,
-                    pick: fields,
+                    // Keep one extra match to detect truncation without projecting every page.
+                    limit: maxItems ? String(maxItems + 1) : undefined,
+                    pick: fields ?? viewFields,
                 });
             } else {
                 resultObjectType = undefined;
             }
-            processedCount = collected.length;
-            if (options.maxItems) collected = collected.slice(0, Number(options.maxItems));
+            if (maxItems !== undefined && collected.length > maxItems) {
+                truncated = true;
+                collected = collected.slice(0, maxItems);
+            }
         }
     } catch (error) {
         throw mapSdkError(error, rawOutput);
@@ -241,16 +252,17 @@ export async function executeModuleCommand(
         const data = collected;
         const hasMore = pager ? pager.pageID * pager.recPerPage < pager.recTotal : null;
         const meta = { returned: data.length, fetched, page: pager?.pageID ?? null, pageSize: pager?.recPerPage ?? null,
-            total: pager?.recTotal ?? null, hasMore, truncated: processedCount > data.length,
+            total: pager?.recTotal ?? null, hasMore, truncated,
             processingScope: options.all ? 'all' : 'page', totalScope: 'serverBeforeLocalProcessing' };
-        const displayFields = outputFormat === 'table' && !fields && resultObjectType
+        const displayFields = outputFormat === 'table' && !fields && !viewFields && options.view !== 'full' && resultObjectType
             ? defaultTableFields(resultObjectType).filter(key => data.some(row => row != null && Object.hasOwn(row, key))) : fields;
         return { action, data, rawResponse: response, resultObjectType, pager,
             fields: displayFields?.length ? displayFields : undefined, isList: true, meta };
     }
 
     if (action.type === 'get') {
-        const data = getResultData(response.data);
+        const value = getResultData(response.data);
+        const data = viewFields && isRecord(value) ? pickFieldsSingle(value, viewFields) : value;
         return { action, data, rawResponse: response, resultObjectType: response.resultObjectType, fields, isList: false };
     }
 

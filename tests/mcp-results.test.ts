@@ -22,6 +22,7 @@ test('MCP all processes the entire list once and rejects incomplete or failed pa
         const { tools } = await mcp.client.listTools();
         const schema = (name: string) => tools.find(tool => tool.name === name)?.inputSchema.properties;
         expect(schema('zentao_product_read')?.all).toMatchObject({ type: 'boolean' });
+        expect(schema('zentao_product_read')).not.toHaveProperty('view');
         expect(schema('zentao_product_write')).not.toHaveProperty('all');
         expect(schema('zentao_db_read')).not.toHaveProperty('all');
         expect(schema('zentao_db_write')?.all).toMatchObject({ type: 'boolean' });
@@ -84,20 +85,23 @@ test('MCP all advances the page in POST request bodies without changing the nati
 
 test('MCP returns stable structured data, contextual errors and explicit page processing metadata', async () => {
     let fail = false;
+    const product = { id: 1, name: 'Product', status: 'closed', customField: 'kept' };
     const mcp = await createMcpTestClient(req => {
         const url = new URL(req.url);
         if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '22.5' });
         if (fail) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-        if (url.pathname.endsWith('/products')) return Response.json({ products: [{ id: 1, status: 'closed' }], pager: { pageID: 2, recPerPage: 1, recTotal: 10 } });
-        return Response.json({ product: { id: 1, name: 'Product' } });
+        if (url.pathname.endsWith('/products')) return Response.json({ products: [product], pager: { pageID: 2, recPerPage: 1, recTotal: 10 } });
+        return Response.json({ product });
     });
     try {
         const { tools } = await mcp.client.listTools();
         expect(tools.every(tool => tool.outputSchema?.type === 'object')).toBe(true);
         const single = await mcp.client.callTool({ name: 'zentao_product', arguments: { action: 'get', id: 1 } });
         expect(single.isError).not.toBe(true);
-        expect(single.structuredContent).toEqual({ data: { id: 1, name: 'Product' }, resultObjectType: 'product' });
-        expect(toolData(single)).toEqual({ id: 1, name: 'Product' });
+        expect(single.structuredContent).toEqual({ data: product, resultObjectType: 'product' });
+        expect(toolData(single)).toEqual(product);
+        const unfiltered = await mcp.client.callTool({ name: 'zentao_product', arguments: { action: 'list' } });
+        expect(unfiltered.structuredContent).toMatchObject({ data: [product] });
         const list = await mcp.client.callTool({ name: 'zentao_product', arguments: { action: 'list', page: 2, recPerPage: 1, filter: ['status=active'] } });
         expect(list.isError).not.toBe(true);
         expect(list.structuredContent).toEqual({

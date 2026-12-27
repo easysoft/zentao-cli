@@ -222,7 +222,7 @@ MCP 发送请求前按动作定义检查必填字段、JSON 类型、明确枚�
 
 所有工具都声明 `outputSchema`，成功时通过 `structuredContent.data` 返回数据。列表还包含 `pager` 和 `meta`。单次操作的业务错误设置 `isError=true` 并返回 `structuredContent.error`，包含 `code`、`message` 及适用的 `module`、`action`。协议和顶层 schema 校验错误由 MCP SDK 返回。
 
-SDK 能确定结果对象类型时，CLI 在 JSON 的 `meta.resultObjectType` 中、MCP 在 `structuredContent.resultObjectType` 中返回类型。终端列表据此选择默认列，例如 `zentao my bugs` 显示 Bug 严重程度。可用 `--fields` 指定需要的列。
+SDK 能确定结果对象类型时，CLI 在 JSON 的 `meta.resultObjectType` 中、MCP 在 `structuredContent.resultObjectType` 中返回类型。CLI 据此选择显示字段，例如 `zentao my bugs` 默认显示 Bug 严重程度。MCP 不读取 CLI 的字段视图配置，省略 `pick` 时保留全部字段。
 
 列表默认只处理当前页。支持分页的操作可传 `all: true`，取回全部页面后统一过滤、搜索、排序和摘取字段。例如向 `zentao_product` 传入 `{"action":"list","all":true,"recPerPage":50,"sort":"id:desc","pick":"id,name"}`。自动翻页时不能指定页码，包括 `params` 或请求体中的页码。
 
@@ -489,10 +489,31 @@ zentao self update --with-skills --yes  # 同时升级包管理器安装的 CLI 
 
 自动翻页时，如果服务端缺少分页信息、页码不连续、相邻页内容重复、总数或页大小变化，或实际条数与分页信息不符，CLI 和 MCP 都会报错（`E2008`），不返回部分结果。
 
-- `table`：默认终端精简列，长值以 `…` 标记截断；`--fields` 自定义字段。
+### 字段视图
+
+列表、详情和批量详情（`get --ids`）在 `table`、`markdown` 和 `json` 下使用相同的字段。按优先级依次使用 `--fields`、`--view`、当前账号的对应配置和内置默认值。
+
+| 视图 | 返回字段 | 内置默认用途 |
+| --- | --- | --- |
+| `basic` | 基础字段 | 列表（`defaultListView`） |
+| `standard` | 基础字段和常用字段 | 详情（`defaultDetailView`） |
+| `full` | 接口实际返回的全部字段，包括自定义字段 | 按需使用 |
+
+```bash
+zentao my tasks --sort deadline:asc              # 按截止日期排序，即使基础视图不显示该字段
+zentao task get --ids 108,109 --view basic       # 两条详情都只返回基础字段
+zentao my tasks --all --view full --format json  # 全部分页，每条保留全部字段
+zentao my tasks --fields id,assignedTo.account   # 只取指定字段，支持嵌套路径
+```
+
+视图只筛选顶层字段，保留选中字段的内部结构。未标注可见性的字段可通过 `--view full` 或 `--fields` 获取。无法确定对象类型或整类对象没有属性定义时，沿用原有输出。依赖完整 JSON 或 Markdown 结果的脚本请加 `--view full`。
+
+### 输出格式
+
+- `table`：终端表格，长值以 `…` 标记截断。
 - `markdown`：文档表格或详情，保留完整文本。
 - `json`：稳定封装 `{ok,data,meta}`，保留原始字段类型及 HTML；需要转换时显式加 `--html-to-markdown`。
-- `raw`：原始业务响应，拒绝批量、字段摘取、本地处理和自动翻页；内置命令仅 `token` 保留原有 JSON/raw Token 输出。
+- `raw`：原始业务响应，忽略字段视图，不能与 `--fields`、批量、本地处理或自动翻页组合。内置命令仅 `token` 保留原有 JSON/raw Token 输出。
 
 列表 meta 包含 returned、fetched、page、pageSize、total、hasMore、truncated、processingScope。total 是服务器处理前的总数；未知值为 null。过滤后空页仍保留 hasMore。批量 data 为逐项 objectID/ok/data/error，meta 为成功、失败与跳过数量。
 
@@ -543,6 +564,9 @@ MCP 业务工具（含 `_read`/`_write`）和 `zentao_profile` 接受顶层 `ass
 ```bash
 zentao config list
 zentao config set defaultOutputFormat json
+zentao config set defaultListView standard  # 当前账号的列表默认包含常用字段
+zentao config set defaultDetailView full    # 当前账号的详情默认保留全部字段
+zentao config unset defaultListView         # 仅恢复列表的内置默认值
 zentao completion zsh > ~/.zentao-completion.zsh
 source ~/.zentao-completion.zsh
 ```

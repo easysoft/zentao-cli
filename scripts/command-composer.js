@@ -211,8 +211,13 @@ export function commandFields(contract) {
   const output = (field) => fields.push({ ...field, group: 'output' });
   const isList = contract.type === 'list';
   if (pagination) output({ key: '$all', kind: 'toggle', label: '取回全部分页', flag: '--all', name: 'all', hint: '默认只取一页' });
-  if (isList || (contract.type === 'get' && !contract.fileRead))
-    output({ key: '$fields', kind: 'text', label: '返回字段', flag: '--fields', name: 'pick', placeholder: 'id,title,status', hint: '逗号分隔。省略时返回默认字段' });
+  if (isList || (contract.type === 'get' && !contract.fileRead)) {
+    output({
+      key: '$view', kind: 'choice', label: '字段视图', flag: '--view', cliOnly: true, hint: '仅用于 CLI，省略时使用账号默认值',
+      choices: [{ value: 'basic', label: '基础字段' }, { value: 'standard', label: '基础和常用字段' }, { value: 'full', label: '全部字段' }],
+    });
+    output({ key: '$fields', kind: 'text', label: '返回字段', flag: '--fields', name: 'pick', placeholder: 'id,title,status', hint: '逗号分隔。指定后只返回这些字段，优先于字段视图' });
+  }
   if (isList) {
     output({ key: '$filter', kind: 'text', label: '本地过滤', flag: '--filter', name: 'filter', placeholder: 'status=active', hint: '过滤已取回的结果。逗号表示同时满足' });
     output({ key: '$search', kind: 'text', label: '本地搜索', flag: '--search', name: 'search', hint: '在已取回的结果中查找关键词' });

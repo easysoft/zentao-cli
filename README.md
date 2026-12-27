@@ -119,9 +119,14 @@ zentao task create --name=实现登录功能 --execution-id=10
 
 ### 筛选与输出格式
 
+列表默认显示基础字段（`basic`），详情默认再加常用字段（`standard`）。表格、Markdown 和 JSON 都按此规则选取字段。脚本依赖固定字段时请用 `--fields`，它优先于 `--view`。
+
 ```bash
 # 只显示指定字段
 zentao product list --fields=id,name
+
+# 返回接口提供的全部字段，包括自定义字段
+zentao task get 42 --view full --format json
 
 # 按条件过滤
 zentao bug list --product=1 --filter 'status=active'

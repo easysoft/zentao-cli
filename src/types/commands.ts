@@ -1,4 +1,4 @@
-import type { OutputFormat } from './config.js';
+import type { FieldView, OutputFormat } from './config.js';
 
 /** Commander 顶层 `program` 上挂载的全局 CLI 选项 */
 export interface GlobalOptions {
@@ -13,7 +13,7 @@ export interface GlobalOptions {
     signal?: AbortSignal;
     /** 默认输出格式，可被子命令 `--format` 覆盖 */
     format?: OutputFormat;
-
+    view?: FieldView;
 
     /** 是否跳过 SSL/TLS 证书验证 */
     insecure?: boolean;

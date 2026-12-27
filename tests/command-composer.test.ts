@@ -42,10 +42,11 @@ test('a create command starts with placeholders and becomes a runnable call', ()
 });
 
 test('list scope, batch ids and CLI-only output stay consistent across the three views', () => {
-    const list = compose('action-bug-list', { scope: 'products', scopeID: '1', browseType: 'assigntome', $format: 'json' });
-    expect(list.cli).toBe('zentao bug list --product 1 --browse-type assigntome --format json');
+    const list = compose('action-bug-list', { scope: 'products', scopeID: '1', browseType: 'assigntome', $view: 'full', $format: 'json' });
+    expect(list.cli).toBe('zentao bug list --product 1 --browse-type assigntome --view full --format json');
     expect(list.result.mcp.arguments).toMatchObject({ action: 'list', product: 1, params: { browseType: 'assigntome' } });
     expect(list.result.mcp.arguments).not.toHaveProperty('format');
+    expect(list.result.mcp.arguments).not.toHaveProperty('view');
 
     const batch = compose('action-task-get', { taskID: '108,109', $fields: 'id,name' });
     expect(batch.cli).toBe('zentao task get --ids 108,109 --fields id,name');

@@ -88,7 +88,10 @@ export function registerModuleCommands(program: Command, version?: string): void
                 cmd.option('--batch-fail-fast', '失败后跳过剩余目标');
             }
             if (action.type === 'delete') cmd.option('--yes', '确认删除');
-            if (action.type === 'list' || (action.type === 'get' && !fileRead)) cmd.option('--fields <fields>', '返回字段，逗号分隔').option('--html-to-markdown', '显式将富文本字段转换为 Markdown');
+            if (action.type === 'list' || (action.type === 'get' && !fileRead)) {
+                cmd.option('--fields <fields>', '指定返回字段，逗号分隔，优先于全局 --view')
+                    .option('--html-to-markdown', '显式将富文本字段转换为 Markdown');
+            }
             if (action.type === 'list') {
                 cmd.option('--max-items <number>', '整次命令最多返回条数');
                 cmd.option('--filter <expr>', '当前获取范围内过滤；组内 AND，多次指定为 OR', collect);

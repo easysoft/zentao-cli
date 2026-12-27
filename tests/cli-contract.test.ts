@@ -12,6 +12,7 @@ beforeEach(() => {
         const url = new URL(req.url);
         calls.push({ path: url.pathname, query: Object.fromEntries(url.searchParams), ...(req.method === 'POST' ? { body: await req.json() } : {}) });
         if (url.searchParams.has('mode')) return Response.json({ version: '22.7' });
+        if (req.method === 'POST' && url.pathname.endsWith('/products')) return Response.json({ status: 'success', data: { id: 1, code: 'P' } });
         if (url.pathname.endsWith('/products/1')) return Response.json({ product: { id: 1, name: 'Original' } });
         return Response.json({ status: 'success', id: 1, products: [], data: [], rows: [], fields: [] });
     } });
@@ -181,10 +182,12 @@ test('testcase step help uses string-array examples for create and update', asyn
         expect(JSON.stringify(properties)).not.toContain('嵌套');
     }
 });
-test('typed flags preserve string values and accept space/equal syntax', async () => {
-    const result = await run(['product', 'create', '--name', '007', '--desc=true', '--format=json']);
+test('typed flags preserve string values and the view does not alter writes', async () => {
+    const result = await run(['product', 'create', '--name', '007', '--desc=true', '--format=json', '--view=basic']);
     expect(result.exitCode, result.stderr).toBe(0);
     expect(calls.at(-1)?.body).toMatchObject({ name: '007', desc: 'true' });
+    expect(calls.at(-1)?.body).not.toHaveProperty('view');
+    expect(JSON.parse(result.stdout).data).toEqual({ id: 1, code: 'P' });
 });
 test.each([
     ['bug', 'update', '1e2', '--title=Test'],
@@ -271,6 +274,46 @@ test.each([['--color', 'auto'], ['--color=always'], ['--color', 'never']].map(ar
         expect(calls).toEqual([]);
     },
 );
+test('field views use the selected profile, with explicit fields taking priority even in batches', async () => {
+    const basic = { id: 1, name: 'Task', pri: 1, status: 'doing' };
+    const standard = { ...basic, assignedTo: { account: 'tester', realname: 'Test' }, deadline: '2026-12-31' };
+    const task = { ...standard, keywords: 'other', view: 'kanban' };
+    server.reload({ fetch(req) {
+        const url = new URL(req.url);
+        if (url.searchParams.has('mode')) return Response.json({ version: '22.7' });
+        if (url.pathname.endsWith('/my/tasks')) return Response.json({ tasks: [task] });
+        return Response.json({ task });
+    } });
+    const file = join(dir, 'config.json');
+    const config = JSON.parse(readFileSync(file, 'utf8'));
+    config.profiles.push({ ...config.profiles[0], account: 'other' });
+    writeFileSync(file, JSON.stringify(config));
+    const data = async (...args: string[]) => {
+        const result = await run([...args, '--format=json']);
+        expect(result.exitCode, result.stderr).toBe(0);
+        return JSON.parse(result.stdout).data;
+    };
+    expect(await data('task', 'get', '1')).toEqual(standard);
+    await data('config', 'set', 'defaultListView', 'standard');
+    await data('config', 'set', 'defaultDetailView', 'full');
+    const saved = readFileSync(file, 'utf8');
+    expect(await data('config', 'list')).toEqual(expect.arrayContaining([
+        { key: 'defaultListView', value: 'standard', source: 'profile' },
+        { key: 'defaultDetailView', value: 'full', source: 'profile' },
+    ]));
+    expect(await data('my', 'tasks')).toEqual([standard]);
+    expect(await data('my', 'tasks', '--view=basic', '--fields=id,assignedTo')).toEqual([{ id: task.id, assignedTo: task.assignedTo }]);
+    expect(await data('task', 'get', '1')).toEqual(task);
+    expect(await data('task', 'get', '1', '--view=basic')).toEqual(basic);
+    expect(await data('task', 'get', '--ids=1', '--view=basic', '--fields=view,assignedTo.account'))
+        .toEqual([{ objectID: 1, ok: true, data: { view: 'kanban', assignedTo: { account: 'tester' } }, meta: { resultObjectType: 'task' } }]);
+    expect(await data('--profile=other', 'my', 'tasks')).toEqual([basic]);
+    expect(readFileSync(file, 'utf8')).toBe(saved);
+    await data('config', 'unset', 'defaultListView');
+    expect(await data('my', 'tasks')).toEqual([basic]);
+    expect(await data('config', 'get', 'defaultDetailView')).toMatchObject({ value: 'full', source: 'profile' });
+}, { timeout: 15_000 });
+
 test('CLI --all checks the last page before limiting or printing any records', async () => {
     const pages: number[] = [];
     let incomplete = true;
@@ -300,6 +343,13 @@ test('CLI --all checks the last page before limiting or printing any records', a
         ok: true, data: [{ desc: 'Product 4' }],
         meta: { processingScope: 'all', fetched: 4, returned: 1, total: 4, truncated: true, hasMore: false },
     });
+    expect(pages.splice(0)).toEqual([1, 2]);
+    const basic = await run(['product', 'list', '--all', '--page-size=2', '--max-items=1', '--sort=desc:desc',
+        '--filter=desc~Product', '--search=Product', '--search-fields=desc', '--format=json']);
+    expect(basic.exitCode, basic.stderr).toBe(0);
+    const output = JSON.parse(basic.stdout);
+    expect(output.data).toEqual([{ id: 4 }]);
+    expect(output.meta).toMatchObject({ processingScope: 'all', fetched: 4, returned: 1, total: 4, truncated: true });
     expect(pages).toEqual([1, 2]);
 });
 test('only the parsed output color option enables ANSI for a Markdown detail', async () => {
@@ -312,7 +362,7 @@ test('only the parsed output color option enables ANSI for a Markdown detail', a
     expect(colored.stdout).toBe(Bun.markdown.ansi(plain.stdout.trimEnd()) + '\n');
 });
 for (const args of [
-    ['product', 'list', '--paeg=2'], ['product', 'create', '--name=x', '--name=y'],
+    ['product', 'list', '--paeg=2'], ['product', 'list', '--view=unknown'], ['product', 'create', '--name=x', '--name=y'],
     ['db', 'query', '--sql=select 1', '--count', '--no-count'],
     ['db', 'query', '--data={"sql":"select 1","page":-1}'],
     ['db', 'query', '--all', '--data={"sql":"select 1","page":2}'],

@@ -1,5 +1,5 @@
 import { Command, Option } from 'commander';
-import { OUTPUT_FORMATS } from './config/defaults.js';
+import { FIELD_VIEWS, OUTPUT_FORMATS } from './config/defaults.js';
 import { registerAllCommands } from './commands/index.js';
 import { getCliVersion } from './utils/version.js';
 import { ZentaoError } from './errors.js';
@@ -21,6 +21,7 @@ export function createRootCommand(): Command {
         .version(getCliVersion(), '-V, --version', '显示 CLI 版本号')
         .helpOption('-h, --help', '显示命令帮助')
         .addOption(new Option('--format <format>', '输出格式').choices(OUTPUT_FORMATS))
+        .addOption(new Option('--view <view>', '查询字段视图：基础（列表默认）、常用（详情默认）或全部，--fields 优先').choices(FIELD_VIEWS))
         .option('--profile <key>', '仅本次命令选择账号（优先于环境凭据）')
         .option('--prefer-password', '同时提供密码和 Token 时，本次优先用密码获取新 Token')
         .option('--assistant <value>', '本次操作来源标记；空字符串关闭标记', validateAssistant)

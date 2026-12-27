@@ -2,10 +2,13 @@
 
 默认 table 适合终端，markdown 适合文档，json 适合程序。JSON 成功封装为 `{ok:true,data,meta}`，失败为 stderr 上的 `{ok:false,error:{code,message,details?}}`。批量 data 含逐项 objectID、ok、data/error/skipped，meta 含成功、失败和跳过数量；部分失败退出码为 1。
 
-JSON 不隐式修改 HTML 内容，不截断字段值。`--fields` 显式选择字段；需要转换富文本时使用 `--html-to-markdown`。raw 输出原始服务端响应，不能与本地过滤、排序、字段摘取、自动分页组合。
+table、markdown 和 json 默认按视图选择字段。列表默认 `basic`（基础字段），详情含批量详情默认 `standard`（基础和常用字段）。`--view full` 保留接口返回的所有字段，包括自定义字段。`--fields` 优先于 `--view`，支持 `assignedTo.account` 等嵌套路径。账号可分别设置 `defaultListView` 和 `defaultDetailView`。MCP 继续使用 `pick`。
+
+JSON 不隐式修改 HTML 内容，不截断字段值。需要转换富文本时使用 `--html-to-markdown`。raw 输出原始服务端响应，忽略字段视图，不能与本地过滤、排序、字段摘取、自动分页组合。
 
 ```bash
 zentao product list --page 2 --page-size 50 --format=json
+zentao my tasks --all --view full --format=json
 zentao bug list --product 1 --all --fields id,title,status --format=json
 zentao product list --all --max-items 100 --sort id:desc --format=json
 ```

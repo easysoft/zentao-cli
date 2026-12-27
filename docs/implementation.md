@@ -22,7 +22,9 @@ CLI 负责命令、认证、配置、渲染与 MCP。HTTP、模块注册表、�
 
 `executor.ts` 默认调用 SDK 的 `request()` 获取一页。CLI 的 `--all` 和 MCP 的 `all: true` 共用 `iteratePages()`。SDK 校验单页数据和页码，执行层检查总数、页大小、实际条数和相邻重复页，聚合后再统一处理。服务端的 `limit` 与 CLI 的 `--max-items` 分开生效。
 
-CLI JSON 成功为 `{ok,data,meta}`，失败为 `{ok:false,error}`。JSON 默认保留 HTML；终端表格默认精简列并标记截断，Markdown 和 JSON 不截断。raw 保留服务器业务响应，拒绝批量与本地加工。结果写 stdout，诊断写 stderr；quiet 保留结果。
+CLI 在 `module-handler.ts` 中按查询类型解析账号的默认视图。显式 `--fields` 优先于 `--view`。执行器根据实际的 `resultObjectType` 和 SDK 的 `getObjectProps()` 确定顶层字段，列表在过滤、搜索、排序之后再选取字段。`full` 保留自定义字段。MCP 不传视图，沿用 `pick`。
+
+CLI JSON 成功为 `{ok,data,meta}`，失败为 `{ok:false,error}`。JSON 默认保留 HTML。终端表格标记截断，Markdown 和 JSON 不截断。raw 保留服务器业务响应，拒绝批量与本地加工。结果写 stdout，诊断写 stderr；quiet 保留结果。
 
 ## 生命周期与 MCP
 

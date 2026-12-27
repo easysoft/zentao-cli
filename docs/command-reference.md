@@ -82,7 +82,11 @@ zentao self update --with-skills --yes  # 同时升级包管理器安装的 CLI 
 
 `--filter`、`--search` 和 `--sort` 只处理已获取的范围：默认当前页，`--all` 时为全部页面。全量抓取后统一处理，再按 `--max-items` 截断。复杂处理也可通过 JSON 管道交给 jq。服务端遗漏分页信息、返回重复页或空页却宣称还有数据时，`--all` 报错，避免虚报完整结果。
 
-- `table`：默认终端精简列，长值以 `…` 标记截断；`--fields` 自定义字段。
+`table`、`markdown`、`json` 按相同规则选取字段。列表默认用 `basic`（基础字段），详情和批量详情默认用 `standard`（基础字段和常用字段）。需要接口返回的所有字段时用 `--view full`，例如 `zentao my tasks --all --view full --format json` 同时获取全部页和全部字段。
+
+`--fields` 指定的字段优先于 `--view`。省略两者时，CLI 使用当前账号的 `defaultListView` 或 `defaultDetailView` 配置，例如 `zentao config set defaultListView standard`。视图不影响 `raw` 和 MCP。
+
+- `table`：终端表格，长值以 `…` 标记截断。
 - `markdown`：文档表格或详情，保留完整文本。
 - `json`：稳定封装 `{ok,data,meta}`，保留原始字段类型及 HTML；需要转换时显式加 `--html-to-markdown`。
 - `raw`：原始业务响应，拒绝批量、字段摘取、本地处理和自动翻页；内置命令仅 `token` 保留原有 JSON/raw Token 输出。
@@ -129,6 +133,7 @@ MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST
 | --- | --- |
 | -V, --version | 显示 CLI 版本号 |
 | --format &lt;format&gt; | 输出格式 |
+| --view &lt;view&gt; | 查询字段视图：基础（列表默认）、常用（详情默认）或全部，--fields 优先 |
 | --profile &lt;key&gt; | 仅本次命令选择账号（优先于环境凭据） |
 | --prefer-password | 同时提供密码和 Token 时，本次优先用密码获取新 Token |
 | --assistant &lt;value&gt; | 本次操作来源标记；空字符串关闭标记 |
@@ -151,6 +156,8 @@ MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST
 | --- | --- |
 | autoAssistant | true |
 | defaultOutputFormat | "table" |
+| defaultListView | "basic" |
+| defaultDetailView | "standard" |
 | defaultRecPerPage | 20 |
 | insecure | false |
 | timeout | 10000 |
@@ -814,7 +821,7 @@ Options:
                             男 | f
                             女)；qq(QQ，示例：关键字)；skype(Skype，示例：关键字)；dingding(钉钉，示例：关键字)；weixin(微信，示例：关键字)；slack(Slack，示例：关键字)；whatsapp(WhatsApp，示例：关键字)；address(通讯地址，示例：关键字)；zipcode(邮编，示例：关键字)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -883,7 +890,7 @@ Options:
   --user-id <value>   用户ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -1011,7 +1018,7 @@ Options:
                             未开始 | doing 进行中 | suspended 已挂起 | closed
                             已关闭)；openedBy(创建者，用户，示例：admin)；begin(计划开始，示例：2026-01-01)；end(计划完成，示例：2026-01-01)；realBegan(实际开始，示例：2026-01-01)；realEnd(实际完成，示例：2026-01-01)；closedDate(关闭日期，示例：2026-01-01)；lastEditedDate(最后编辑日期，示例：2026-01-01)；desc(项目集描述，示例：关键字)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -1089,7 +1096,7 @@ Options:
   --program-id <value>  项目集ID（必填）
   --ids <ids>           批量目标 ID，逗号分隔并去重
   --batch-fail-fast     失败后跳过剩余目标
-  --fields <fields>     返回字段，逗号分隔
+  --fields <fields>     指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown    显式将富文本字段转换为 Markdown
   -h, --help            显示命令帮助
 ```
@@ -1224,7 +1231,7 @@ Usage: zentao product list [options]
 Options:
   --browse-type <value>     浏览类型
   --order-by <value>        排序
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -1264,7 +1271,7 @@ Options:
   --program-id <value>      项目集ID（必填）
   --browse-type <value>     状态，默认是noclosed
   --order-by <value>        排序
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -1487,7 +1494,7 @@ Options:
   --product <id>        productID 或 scope/scopeID 别名
   --ids <ids>           批量目标 ID，逗号分隔并去重
   --batch-fail-fast     失败后跳过剩余目标
-  --fields <fields>     返回字段，逗号分隔
+  --fields <fields>     指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown    显式将富文本字段转换为 Markdown
   -h, --help            显示命令帮助
 ```
@@ -1610,7 +1617,7 @@ Arguments:
 Options:
   --product-id <value>      产品 ID，正整数（必填）
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -1699,7 +1706,7 @@ Options:
                             doing 进行中 | suspended 已挂起 | closed 已关闭 | delay
                             已延期)；desc(项目描述，示例：关键字)；PM(负责人，用户，示例：admin)；teamCount(人数，示例：关键字)；openedDate(创建日期，示例：2026-01-01)；begin(计划开始，示例：2026-01-01)；end(计划完成，示例：2026-01-01)；realBegan(实际开始，示例：2026-01-01)；realEnd(实际完成，示例：2026-01-01)；openedBy(由谁创建，用户，示例：admin)；closedBy(由谁关闭，用户，示例：admin)；lastEditedDate(最后编辑日期，示例：2026-01-01)；closedDate(关闭日期，示例：2026-01-01)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -1741,7 +1748,7 @@ Options:
   --program-id <value>      项目集ID（必填）
   --browse-type <value>     项目状态，默认是undone
   --order-by <value>        排序
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -1778,7 +1785,7 @@ Usage: zentao project team [options]
 Options:
   --project-id <value>      项目ID（必填）
   --project <id>            projectID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -1813,7 +1820,7 @@ Arguments:
 Options:
   --project-id <value>      项目ID（必填）
   --project <id>            projectID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -2169,7 +2176,7 @@ Options:
   --project <id>        projectID 或 scope/scopeID 别名
   --ids <ids>           批量目标 ID，逗号分隔并去重
   --batch-fail-fast     失败后跳过剩余目标
-  --fields <fields>     返回字段，逗号分隔
+  --fields <fields>     指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown    显式将富文本字段转换为 Markdown
   -h, --help            显示命令帮助
 ```
@@ -2368,7 +2375,7 @@ Options:
                             必须是该接口支持的搜索字段，operator
                             使用该接口搜索配置支持的操作符。支持搜索字段：activatedDate,assignedDate,assignedTo,canceledBy,canceledDate,closedBy,closedDate,closedReason,consumed,deadline,desc,estStarted,estimate,execution,finishedBy,finishedDate,fromBug,id,keywords,lastEditedBy,lastEditedDate,left,mailto,module,name,openedBy,openedDate,pri,project,realStarted,status,story,type
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -2411,7 +2418,7 @@ Options:
   --browse-type <value>     执行状态，默认是undone
   --order-by <value>        排序
   --project <id>            projectID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -2448,7 +2455,7 @@ Usage: zentao execution team [options]
 Options:
   --execution-id <value>    执行ID（必填）
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -2483,7 +2490,7 @@ Arguments:
 Options:
   --execution-id <value>    执行ID（必填）
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -2679,7 +2686,7 @@ Options:
   --execution <id>        executionID 或 scope/scopeID 别名
   --ids <ids>             批量目标 ID，逗号分隔并去重
   --batch-fail-fast       失败后跳过剩余目标
-  --fields <fields>       返回字段，逗号分隔
+  --fields <fields>       指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown      显式将富文本字段转换为 Markdown
   -h, --help              显示命令帮助
 ```
@@ -2880,7 +2887,7 @@ Options:
                             使用该接口搜索配置支持的操作符。支持搜索字段：begin,branch,end,id,status,title
   --group-join <value>      条件组之间的连接方式
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -2964,7 +2971,7 @@ Options:
   --plan-id <value>   产品计划ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -3135,7 +3142,7 @@ Options:
   --product <id>            productID 或 scope/scopeID 别名
   --project <id>            projectID 或 scope/scopeID 别名
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -3178,7 +3185,7 @@ Arguments:
 Options:
   --product-id <value>      产品ID（必填）
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -3279,7 +3286,7 @@ Options:
   --story-id <value>  需求ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -3640,7 +3647,7 @@ Usage: zentao story get-grades [options]
 获取需求层级选项（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
 
 Options:
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -3727,7 +3734,7 @@ Options:
                             设计如此)；version(版本号，示例：关键字)；openedDate(创建日期，示例：2026-01-01)；reviewedDate(评审时间，示例：2026-01-01)；assignedDate(指派日期，示例：2026-01-01)；closedDate(关闭日期，示例：2026-01-01)；lastEditedDate(最后修改日期，示例：2026-01-01)；activatedDate(激活日期，示例：2026-01-01)
   --group-join <value>      条件组之间的连接方式
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -3827,7 +3834,7 @@ Options:
   --story-id <value>  需求ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -4107,7 +4114,7 @@ Options:
                             设计如此)；version(版本号，示例：关键字)；openedDate(创建日期，示例：2026-01-01)；reviewedDate(评审时间，示例：2026-01-01)；assignedDate(指派日期，示例：2026-01-01)；closedDate(关闭日期，示例：2026-01-01)；lastEditedDate(最后修改日期，示例：2026-01-01)；activatedDate(激活日期，示例：2026-01-01)
   --group-join <value>      条件组之间的连接方式
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -4207,7 +4214,7 @@ Options:
   --story-id <value>  需求ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -4494,7 +4501,7 @@ Options:
   --product <id>            productID 或 scope/scopeID 别名
   --project <id>            projectID 或 scope/scopeID 别名
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -4537,7 +4544,7 @@ Arguments:
 Options:
   --product-id <value>      产品ID（必填）
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -4626,7 +4633,7 @@ Options:
   --bug-id <value>    Bug ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -5007,7 +5014,7 @@ Options:
   --product <id>            productID 或 scope/scopeID 别名
   --project <id>            projectID 或 scope/scopeID 别名
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -5050,7 +5057,7 @@ Arguments:
 Options:
   --product-id <value>      产品ID（必填）
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -5134,7 +5141,7 @@ Options:
   --case-id <value>   测试用例ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -5349,7 +5356,7 @@ Options:
   --browse-type <value>     状态，默认是unclosed
   --order-by <value>        排序
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -5389,7 +5396,7 @@ Arguments:
 Options:
   --execution-id <value>    执行ID（必填）
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -5476,7 +5483,7 @@ Options:
   --task-id <value>   任务ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -5830,7 +5837,7 @@ Options:
                             必须是该接口支持的搜索字段，operator
                             使用该接口搜索配置支持的操作符。支持搜索字段：assignedDate,assignedTo,closedBy,closedDate,createdBy,createdDate,editedBy,editedDate,execution,id,pri,project,severity,status,title,type
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -5877,7 +5884,7 @@ Options:
                             使用该接口搜索配置支持的操作符。支持搜索字段：assignedDate,assignedTo,closedBy,closedDate,createdBy,createdDate,editedBy,editedDate,execution,id,pri,project,severity,status,title,type
   --group-join <value>      条件组之间的连接方式
   --project <id>            projectID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -5925,7 +5932,7 @@ Options:
                             使用该接口搜索配置支持的操作符。支持搜索字段：assignedDate,assignedTo,closedBy,closedDate,createdBy,createdDate,editedBy,editedDate,execution,id,pri,project,severity,status,title,type
   --group-join <value>      条件组之间的连接方式
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -6018,7 +6025,7 @@ Options:
   --issue-id <value>  问题ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -6075,7 +6082,7 @@ Options:
                             必须是该接口支持的搜索字段，operator
                             使用该接口搜索配置支持的操作符。支持搜索字段：activateBy,actualClosedDate,assignedTo,cancelBy,category,createdBy,createdDate,editedBy,editedDate,hangupBy,id,identifiedDate,impact,name,plannedClosedDate,prevention,pri,probability,project,rate,remedy,resolution,resolvedBy,source,status,strategy,trackedBy
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -6122,7 +6129,7 @@ Options:
                             使用该接口搜索配置支持的操作符。支持搜索字段：activateBy,actualClosedDate,assignedTo,cancelBy,category,createdBy,createdDate,editedBy,editedDate,hangupBy,id,identifiedDate,impact,name,plannedClosedDate,prevention,pri,probability,project,rate,remedy,resolution,resolvedBy,source,status,strategy,trackedBy
   --group-join <value>      条件组之间的连接方式
   --project <id>            projectID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -6170,7 +6177,7 @@ Options:
                             使用该接口搜索配置支持的操作符。支持搜索字段：activateBy,actualClosedDate,assignedTo,cancelBy,category,createdBy,createdDate,editedBy,editedDate,hangupBy,id,identifiedDate,impact,name,plannedClosedDate,prevention,pri,probability,project,rate,remedy,resolution,resolvedBy,source,status,strategy,trackedBy
   --group-join <value>      条件组之间的连接方式
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -6273,7 +6280,7 @@ Options:
   --risk-id <value>   风险ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -6397,7 +6404,7 @@ Options:
                             必须是该接口支持的搜索字段，operator
                             使用该接口搜索配置支持的操作符。支持搜索字段：begin,createdBy,createdDate,date,dept,editedBy,editedDate,end,execution,host,id,minutedBy,minutedDate,mode,name,project,room
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -6444,7 +6451,7 @@ Options:
                             使用该接口搜索配置支持的操作符。支持搜索字段：begin,createdBy,createdDate,date,dept,editedBy,editedDate,end,execution,host,id,minutedBy,minutedDate,mode,name,project,room
   --group-join <value>      条件组之间的连接方式
   --project <id>            projectID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -6492,7 +6499,7 @@ Options:
                             使用该接口搜索配置支持的操作符。支持搜索字段：begin,createdBy,createdDate,date,dept,editedBy,editedDate,end,execution,host,id,minutedBy,minutedDate,mode,name,project,room
   --group-join <value>      条件组之间的连接方式
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -6580,7 +6587,7 @@ Options:
   --meeting-id <value>  会议ID（必填）
   --ids <ids>           批量目标 ID，逗号分隔并去重
   --batch-fail-fast     失败后跳过剩余目标
-  --fields <fields>     返回字段，逗号分隔
+  --fields <fields>     指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown    显式将富文本字段转换为 Markdown
   -h, --help            显示命令帮助
 ```
@@ -6762,7 +6769,7 @@ Options:
                             使用该接口搜索配置支持的操作符。支持搜索字段：activatedBy,activatedDate,assignedTo,closedBy,closedDate,closedReason,desc,feedbackBy,id,keywords,mailto,module,notifyEmail,openedBy,openedDate,pri,processedBy,processedDate,product,public,reviewedBy,solution,source,status,title,type
   --group-join <value>      条件组之间的连接方式
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -7052,7 +7059,7 @@ Options:
   --feedback-id <value>  反馈ID（必填）
   --ids <ids>            批量目标 ID，逗号分隔并去重
   --batch-fail-fast      失败后跳过剩余目标
-  --fields <fields>      返回字段，逗号分隔
+  --fields <fields>      指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown     显式将富文本字段转换为 Markdown
   -h, --help             显示命令帮助
 ```
@@ -7268,7 +7275,7 @@ Options:
                             使用该接口搜索配置支持的操作符。支持搜索字段：activatedBy,activatedCount,activatedDate,assignedTo,closedBy,closedDate,closedReason,contact,customer,deadline,desc,editedBy,editedDate,feedback,id,keywords,mailto,module,notifyEmail,openedBuild,openedBy,openedDate,pri,product,resolution,resolvedBy,resolvedDate,startedBy,startedDate,status,title,type
   --group-join <value>      条件组之间的连接方式
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -7438,7 +7445,7 @@ Options:
   --ticket-id <value>  工单ID（必填）
   --ids <ids>          批量目标 ID，逗号分隔并去重
   --batch-fail-fast    失败后跳过剩余目标
-  --fields <fields>    返回字段，逗号分隔
+  --fields <fields>    指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown   显式将富文本字段转换为 Markdown
   -h, --help           显示命令帮助
 ```
@@ -7642,7 +7649,7 @@ Options:
   --product-id <value>      所属产品ID（必填）
   --order-by <value>        排序
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -7714,7 +7721,7 @@ Options:
   --system-id <value>  应用ID（必填）
   --ids <ids>          批量目标 ID，逗号分隔并去重
   --batch-fail-fast    失败后跳过剩余目标
-  --fields <fields>    返回字段，逗号分隔
+  --fields <fields>    指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown   显式将富文本字段转换为 Markdown
   -h, --help           显示命令帮助
 ```
@@ -7805,7 +7812,7 @@ Options:
   --group-join <value>      条件组之间的连接方式
   --project <id>            projectID 或 scope/scopeID 别名
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -7894,7 +7901,7 @@ Options:
   --build-id <value>  版本ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -8036,7 +8043,7 @@ Options:
   --product <id>            productID 或 scope/scopeID 别名
   --project <id>            projectID 或 scope/scopeID 别名
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -8126,7 +8133,7 @@ Options:
   --testtask-id <value>  测试单ID（必填）
   --ids <ids>            批量目标 ID，逗号分隔并去重
   --batch-fail-fast      失败后跳过剩余目标
-  --fields <fields>      返回字段，逗号分隔
+  --fields <fields>      指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown     显式将富文本字段转换为 Markdown
   -h, --help             显示命令帮助
 ```
@@ -8339,7 +8346,7 @@ Options:
                             0 否)
   --group-join <value>      条件组之间的连接方式
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -8423,7 +8430,7 @@ Options:
   --release-id <value>  发布ID（必填）
   --ids <ids>           批量目标 ID，逗号分隔并去重
   --batch-fail-fast     失败后跳过剩余目标
-  --fields <fields>     返回字段，逗号分隔
+  --fields <fields>     指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown    显式将富文本字段转换为 Markdown
   -h, --help            显示命令帮助
 ```
@@ -8651,7 +8658,7 @@ Options:
   --object-id <value>    按 GID 查询时优先匹配的所属对象 ID，仍需核对返回的文件归属
   --ids <ids>            批量目标 ID，逗号分隔并去重
   --batch-fail-fast      失败后跳过剩余目标
-  --fields <fields>      返回字段，逗号分隔
+  --fields <fields>      指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown     显式将富文本字段转换为 Markdown
   -h, --help             显示命令帮助
 ```
@@ -8781,7 +8788,7 @@ Usage: zentao workflow list [options]
 获取工作流数据列表(以合同为例)（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
 
 Options:
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -8810,7 +8817,7 @@ Usage: zentao workflow get-contract [options]
 获取工作流数据详情(以合同为例)（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
 
 Options:
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -8842,7 +8849,7 @@ Options:
                             必须是该接口支持的搜索字段，operator
                             使用该接口搜索配置支持的操作符。支持搜索字段：app,createdBy,createdDate,desc,id,name
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -8884,7 +8891,7 @@ Arguments:
 
 Options:
   --module <value>          module（必填）
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -8918,7 +8925,7 @@ Arguments:
 
 Options:
   --module <value>          module（必填）
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -8952,7 +8959,7 @@ Arguments:
 
 Options:
   --module <value>          module（必填）
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -8986,7 +8993,7 @@ Arguments:
 
 Options:
   --module <value>          module（必填）
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -9014,7 +9021,7 @@ Usage: zentao workflow datasources [options]
 获取数据源列表（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
 
 Options:
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -9043,7 +9050,7 @@ Usage: zentao workflow rules [options]
 获取规则列表（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
 
 Options:
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -9377,7 +9384,7 @@ Options:
   --flow-id <value>   flowID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -9406,7 +9413,7 @@ Options:
   --field-id <value>  fieldID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -9437,7 +9444,7 @@ Options:
   --action-id <value>  actionID（必填）
   --ids <ids>          批量目标 ID，逗号分隔并去重
   --batch-fail-fast    失败后跳过剩余目标
-  --fields <fields>    返回字段，逗号分隔
+  --fields <fields>    指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown   显式将富文本字段转换为 Markdown
   -h, --help           显示命令帮助
 ```
@@ -9468,7 +9475,7 @@ Options:
   --label-id <value>  labelID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -9499,7 +9506,7 @@ Options:
   --table-id <value>  tableID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -9528,7 +9535,7 @@ Options:
   --datasource-id <value>  datasourceID（必填）
   --ids <ids>              批量目标 ID，逗号分隔并去重
   --batch-fail-fast        失败后跳过剩余目标
-  --fields <fields>        返回字段，逗号分隔
+  --fields <fields>        指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown       显式将富文本字段转换为 Markdown
   -h, --help               显示命令帮助
 ```
@@ -9559,7 +9566,7 @@ Options:
   --rule-id <value>   ruleID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -10617,7 +10624,7 @@ Usage: zentao doc my-spaces [options]
 获取我的文档空间列表（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
 
 Options:
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -10646,7 +10653,7 @@ Usage: zentao doc team-spaces [options]
 获取团队文档空间列表（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
 
 Options:
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -10675,7 +10682,7 @@ Usage: zentao doc product-spaces [options]
 获取产品文档空间列表（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
 
 Options:
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -10704,7 +10711,7 @@ Usage: zentao doc project-spaces [options]
 获取项目文档空间列表（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
 
 Options:
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -10737,7 +10744,7 @@ Arguments:
 
 Options:
   --space-id <value>        空间ID（必填）
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -10771,7 +10778,7 @@ Arguments:
 
 Options:
   --space-id <value>        空间ID（必填）
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -10806,7 +10813,7 @@ Arguments:
 Options:
   --product-id <value>      产品ID（必填）
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -10841,7 +10848,7 @@ Arguments:
 Options:
   --project-id <value>      项目ID（必填）
   --project <id>            projectID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -10876,7 +10883,7 @@ Arguments:
 Options:
   --space-id <value>        空间ID（必填）
   --lib-id <value>          文档库ID（必填）
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -10910,7 +10917,7 @@ Arguments:
 Options:
   --space-id <value>        空间ID（必填）
   --lib-id <value>          文档库ID（必填）
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -10945,7 +10952,7 @@ Options:
   --product-id <value>      产品ID（必填）
   --lib-id <value>          文档库ID（必填）
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -10980,7 +10987,7 @@ Options:
   --project-id <value>      项目ID（必填）
   --lib-id <value>          文档库ID（必填）
   --project <id>            projectID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -11014,7 +11021,7 @@ Arguments:
 Options:
   --space-id <value>        空间ID（必填）
   --lib-id <value>          文档库ID（必填）
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -11050,7 +11057,7 @@ Arguments:
 Options:
   --space-id <value>        空间ID（必填）
   --lib-id <value>          文档库ID（必填）
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -11087,7 +11094,7 @@ Options:
   --product-id <value>      产品ID（必填）
   --lib-id <value>          文档库ID（必填）
   --product <id>            productID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -11124,7 +11131,7 @@ Options:
   --project-id <value>      项目ID（必填）
   --lib-id <value>          文档库ID（必填）
   --project <id>            projectID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -11659,7 +11666,7 @@ Options:
   --space-id <value>  空间ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -11690,7 +11697,7 @@ Options:
   --lib-id <value>    文档库ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -11721,7 +11728,7 @@ Options:
   --doc-id <value>    文档ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -12080,7 +12087,7 @@ Options:
   --todo-id <value>   待办ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -12272,7 +12279,7 @@ Options:
   --status <value>          待办状态；browseType=undone 时传 undone。
   --browse-type <value>     状态，默认是all
   --order-by <value>        排序(date_desc,status,begin 日期/状态/开始时间)
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -12328,7 +12335,7 @@ Options:
                             其他)；closedReason(关闭原因，枚举：done 已完成 | cancel
                             已取消)；openedBy(由谁创建，用户，示例：admin)；finishedBy(由谁完成，用户，示例：admin)；closedBy(由谁关闭，用户，示例：admin)；canceledBy(由谁取消，用户，示例：admin)；lastEditedBy(最后修改，用户，示例：admin)；mailto(抄送给，用户，示例：admin)；openedDate(创建日期，示例：2026-01-01)；deadline(截止日期，示例：2026-01-01)；estStarted(预计开始，示例：2026-01-01)；realStarted(实际开始，示例：2026-01-01)；assignedDate(指派日期，示例：2026-01-01)；finishedDate(实际完成，示例：2026-01-01)；closedDate(关闭时间，示例：2026-01-01)；canceledDate(取消时间，示例：2026-01-01)；lastEditedDate(最后修改日期，示例：2026-01-01)；activatedDate(激活日期，示例：2026-01-01)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -12395,7 +12402,7 @@ Options:
                             postponed 延期处理 | willnotfix 不予解决 | tostory
                             转为用户故事)；activatedCount(激活次数，示例：关键字)；toTask(转任务，示例：关键字)；toStory(转用户故事，示例：关键字)；openedBy(由谁创建，用户，示例：admin)；closedBy(由谁关闭，用户，示例：admin)；lastEditedBy(修改者，用户，示例：admin)；mailto(抄送给，用户，示例：admin)；openedBuild(影响版本，示例：builds)；resolvedBuild(解决版本，示例：builds)；openedDate(创建日期，示例：2026-01-01)；assignedDate(指派日期，示例：2026-01-01)；resolvedDate(解决日期，示例：2026-01-01)；closedDate(关闭日期，示例：2026-01-01)；lastEditedDate(修改日期，示例：2026-01-01)；deadline(截止日期，示例：2026-01-01)；activatedDate(激活时间，示例：2026-01-01)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -12463,7 +12470,7 @@ Options:
                             willnotdo 不做 | cancel 已取消 | bydesign
                             设计如此)；version(版本号，示例：关键字)；openedDate(创建日期，示例：2026-01-01)；reviewedDate(评审时间，示例：2026-01-01)；assignedDate(指派日期，示例：2026-01-01)；closedDate(关闭日期，示例：2026-01-01)；lastEditedDate(最后修改日期，示例：2026-01-01)；activatedDate(激活日期，示例：2026-01-01)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -12531,7 +12538,7 @@ Options:
                             willnotdo 不做 | cancel 已取消 | bydesign
                             设计如此)；version(版本号，示例：关键字)；openedDate(创建日期，示例：2026-01-01)；reviewedDate(评审时间，示例：2026-01-01)；assignedDate(指派日期，示例：2026-01-01)；closedDate(关闭日期，示例：2026-01-01)；lastEditedDate(最后修改日期，示例：2026-01-01)；activatedDate(激活日期，示例：2026-01-01)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -12599,7 +12606,7 @@ Options:
                             willnotdo 不做 | cancel 已取消 | bydesign
                             设计如此)；version(版本号，示例：关键字)；openedDate(创建日期，示例：2026-01-01)；reviewedDate(评审时间，示例：2026-01-01)；assignedDate(指派日期，示例：2026-01-01)；closedDate(关闭日期，示例：2026-01-01)；lastEditedDate(最后修改日期，示例：2026-01-01)；activatedDate(激活日期，示例：2026-01-01)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -12641,7 +12648,7 @@ Options:
   --param <value>           搜索参数；browseType=bysearch 或 bySearch 时必填。
   --browse-type <value>     状态，默认是assignedTo，接口固定返回“我参与的未完成测试单”
   --order-by <value>        排序
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -12680,7 +12687,7 @@ Usage: zentao my projects [options]
 Options:
   --browse-type <value>     状态，默认是doing
   --order-by <value>        排序
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -12722,7 +12729,7 @@ Options:
                             必须是该接口支持的搜索字段，operator
                             使用该接口搜索配置支持的操作符。支持搜索字段：activatedBy,activatedDate,assignedTo,closedBy,closedDate,closedReason,desc,feedbackBy,id,keywords,mailto,module,notifyEmail,openedBy,openedDate,pri,processedBy,processedDate,product,public,reviewedBy,solution,source,status,title,type
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -12766,7 +12773,7 @@ Options:
                             必须是该接口支持的搜索字段，operator
                             使用该接口搜索配置支持的操作符。支持搜索字段：activatedBy,activatedCount,activatedDate,assignedTo,closedBy,closedDate,closedReason,contact,customer,deadline,desc,editedBy,editedDate,feedback,id,keywords,mailto,module,notifyEmail,openedBuild,openedBy,openedDate,pri,product,resolution,resolvedBy,resolvedDate,startedBy,startedDate,status,title,type
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -12823,7 +12830,7 @@ Options:
                             通过 | fail 失败 | blocked 阻塞 | null
                             未执行)；lastRunDate(执行时间，示例：2026-01-01)；openedDate(创建日期，示例：2026-01-01)；lastEditedDate(修改日期，示例：2026-01-01)；scene(所属场景，示例：all)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -12864,7 +12871,7 @@ Usage: zentao my meetings [options]
 Options:
   --browse-type <value>     状态，默认是futureMeeting
   --order-by <value>        排序
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -12903,7 +12910,7 @@ Options:
   --param <value>           搜索参数；browseType=bysearch 或 bySearch 时必填。
   --browse-type <value>     状态，默认是assignedTo，取值取自 zt_issue 的字段名
   --order-by <value>        排序
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -12947,7 +12954,7 @@ Options:
                             必须是该接口支持的搜索字段，operator
                             使用该接口搜索配置支持的操作符。支持搜索字段：activateBy,actualClosedDate,assignedTo,cancelBy,category,createdBy,createdDate,editedBy,editedDate,hangupBy,id,identifiedDate,impact,name,plannedClosedDate,prevention,pri,probability,project,rate,remedy,resolution,resolvedBy,source,status,strategy,trackedBy
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13004,7 +13011,7 @@ Options:
                             其他)；closedReason(关闭原因，枚举：done 已完成 | cancel
                             已取消)；openedBy(由谁创建，用户，示例：admin)；finishedBy(由谁完成，用户，示例：admin)；closedBy(由谁关闭，用户，示例：admin)；canceledBy(由谁取消，用户，示例：admin)；lastEditedBy(最后修改，用户，示例：admin)；mailto(抄送给，用户，示例：admin)；openedDate(创建日期，示例：2026-01-01)；deadline(截止日期，示例：2026-01-01)；estStarted(预计开始，示例：2026-01-01)；realStarted(实际开始，示例：2026-01-01)；assignedDate(指派日期，示例：2026-01-01)；finishedDate(实际完成，示例：2026-01-01)；closedDate(关闭时间，示例：2026-01-01)；canceledDate(取消时间，示例：2026-01-01)；lastEditedDate(最后修改日期，示例：2026-01-01)；activatedDate(激活日期，示例：2026-01-01)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13069,7 +13076,7 @@ Options:
                             postponed 延期处理 | willnotfix 不予解决 | tostory
                             转为用户故事)；activatedCount(激活次数，示例：关键字)；toTask(转任务，示例：关键字)；toStory(转用户故事，示例：关键字)；openedBy(由谁创建，用户，示例：admin)；closedBy(由谁关闭，用户，示例：admin)；lastEditedBy(修改者，用户，示例：admin)；mailto(抄送给，用户，示例：admin)；openedBuild(影响版本，示例：builds)；resolvedBuild(解决版本，示例：builds)；openedDate(创建日期，示例：2026-01-01)；assignedDate(指派日期，示例：2026-01-01)；resolvedDate(解决日期，示例：2026-01-01)；closedDate(关闭日期，示例：2026-01-01)；lastEditedDate(修改日期，示例：2026-01-01)；deadline(截止日期，示例：2026-01-01)；activatedDate(激活时间，示例：2026-01-01)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13135,7 +13142,7 @@ Options:
                             willnotdo 不做 | cancel 已取消 | bydesign
                             设计如此)；version(版本号，示例：关键字)；openedDate(创建日期，示例：2026-01-01)；reviewedDate(评审时间，示例：2026-01-01)；assignedDate(指派日期，示例：2026-01-01)；closedDate(关闭日期，示例：2026-01-01)；lastEditedDate(最后修改日期，示例：2026-01-01)；activatedDate(激活日期，示例：2026-01-01)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13201,7 +13208,7 @@ Options:
                             willnotdo 不做 | cancel 已取消 | bydesign
                             设计如此)；version(版本号，示例：关键字)；openedDate(创建日期，示例：2026-01-01)；reviewedDate(评审时间，示例：2026-01-01)；assignedDate(指派日期，示例：2026-01-01)；closedDate(关闭日期，示例：2026-01-01)；lastEditedDate(最后修改日期，示例：2026-01-01)；activatedDate(激活日期，示例：2026-01-01)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13267,7 +13274,7 @@ Options:
                             willnotdo 不做 | cancel 已取消 | bydesign
                             设计如此)；version(版本号，示例：关键字)；openedDate(创建日期，示例：2026-01-01)；reviewedDate(评审时间，示例：2026-01-01)；assignedDate(指派日期，示例：2026-01-01)；closedDate(关闭日期，示例：2026-01-01)；lastEditedDate(最后修改日期，示例：2026-01-01)；activatedDate(激活日期，示例：2026-01-01)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13307,7 +13314,7 @@ Usage: zentao my activity-test-tasks [options]
 Options:
   --browse-type <value>     贡献筛选类型，不传时使用禅道页面默认值。
   --order-by <value>        排序字段。
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13361,7 +13368,7 @@ Options:
                             通过 | fail 失败 | blocked 阻塞 | null
                             未执行)；lastRunDate(执行时间，示例：2026-01-01)；openedDate(创建日期，示例：2026-01-01)；lastEditedDate(修改日期，示例：2026-01-01)；scene(所属场景，示例：all)
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13401,7 +13408,7 @@ Usage: zentao my activity-docs [options]
 Options:
   --browse-type <value>     贡献筛选类型，不传时使用禅道页面默认值。
   --order-by <value>        排序字段。
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13439,7 +13446,7 @@ Usage: zentao my activity-issues [options]
 Options:
   --browse-type <value>     贡献筛选类型，不传时使用禅道页面默认值。
   --order-by <value>        排序字段。
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13481,7 +13488,7 @@ Options:
                             必须是该接口支持的搜索字段，operator
                             使用该接口搜索配置支持的操作符。支持搜索字段：activateBy,actualClosedDate,assignedTo,cancelBy,category,createdBy,createdDate,editedBy,editedDate,hangupBy,id,identifiedDate,impact,name,plannedClosedDate,prevention,pri,probability,project,rate,remedy,resolution,resolvedBy,source,status,strategy,trackedBy
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13525,7 +13532,7 @@ Options:
                             必须是该接口支持的搜索字段，operator
                             使用该接口搜索配置支持的操作符。支持搜索字段：assignedDate,assignedTo,createdBy,createdDate,id,opinion,resolution,review,status,title,type
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13569,7 +13576,7 @@ Options:
                             必须是该接口支持的搜索字段，operator
                             使用该接口搜索配置支持的操作符。支持搜索字段：activatedBy,activatedDate,assignedTo,closedBy,closedDate,closedReason,desc,feedbackBy,id,keywords,mailto,module,notifyEmail,openedBy,openedDate,pri,processedBy,processedDate,product,public,reviewedBy,solution,source,status,title,type
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13609,7 +13616,7 @@ Usage: zentao my activity-audits [options]
 Options:
   --browse-type <value>     贡献筛选类型，不传时使用禅道页面默认值。
   --order-by <value>        排序字段。
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13652,7 +13659,7 @@ Options:
                             必须是该接口支持的搜索字段，operator
                             使用该接口搜索配置支持的操作符。支持搜索字段：assignedDate,assignedTo,createdBy,createdDate,id,opinion,resolution,review,status,title,type
   --group-join <value>      条件组之间的连接方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13693,7 +13700,7 @@ Usage: zentao my audits [options]
 Options:
   --browse-type <value>     待处理审批类型，默认 all
   --order-by <value>        排序字段。
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13731,7 +13738,7 @@ Usage: zentao my audit-plans [options]
 Options:
   --browse-type <value>     待处理筛选类型，默认 mychecking，取值不区分大小写
   --order-by <value>        排序字段。
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13769,7 +13776,7 @@ Usage: zentao my ncs [options]
 Options:
   --browse-type <value>     待处理筛选类型，默认 assignedToMe
   --order-by <value>        排序字段。
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -13834,7 +13841,7 @@ Usage: zentao my profile [options]
 获取当前用户基础资料（最低版本：23.0 / biz14.0 / max9.0 / ipd6.0）
 
 Options:
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -13888,7 +13895,7 @@ Options:
   --module-id <value>       过程 ID，用于只查询指定过程下的活动和交付物；默认 0。
   --project <id>            projectID 或 scope/scopeID 别名
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -14025,7 +14032,7 @@ Options:
   --group-join <value>      条件组之间的连接方式
   --project <id>            projectID 或 scope/scopeID 别名
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -14187,7 +14194,7 @@ Options:
   --auditplan-id <value>  auditplanID（必填）
   --ids <ids>             批量目标 ID，逗号分隔并去重
   --batch-fail-fast       失败后跳过剩余目标
-  --fields <fields>       返回字段，逗号分隔
+  --fields <fields>       指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown      显式将富文本字段转换为 Markdown
   -h, --help              显示命令帮助
 ```
@@ -14317,7 +14324,7 @@ Options:
   --order-by <value>        排序字段，默认 id_desc。
   --project <id>            projectID 或 scope/scopeID 别名
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -14440,7 +14447,7 @@ Options:
   --nc-id <value>     ncID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -14578,7 +14585,7 @@ Options:
   --group-join <value>      条件组之间的连接方式
   --project <id>            projectID 或 scope/scopeID 别名
   --execution <id>          executionID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -14721,7 +14728,7 @@ Options:
   --opportunity-id <value>  opportunityID（必填）
   --ids <ids>               批量目标 ID，逗号分隔并去重
   --batch-fail-fast         失败后跳过剩余目标
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   -h, --help                显示命令帮助
 ```
@@ -14867,7 +14874,7 @@ Options:
   --param <value>           browseType 为 bymodule 时传模块 ID，为 bysearch 时传已保存查询 ID。
   --order-by <value>        排序字段，默认 id_desc。
   --project <id>            projectID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -14910,7 +14917,7 @@ Options:
   --project <id>        projectID 或 scope/scopeID 别名
   --ids <ids>           批量目标 ID，逗号分隔并去重
   --batch-fail-fast     失败后跳过剩余目标
-  --fields <fields>     返回字段，逗号分隔
+  --fields <fields>     指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown    显式将富文本字段转换为 Markdown
   -h, --help            显示命令帮助
 ```
@@ -14977,7 +14984,7 @@ Options:
   --deliverable-id <value>  deliverableID（必填）
   --ids <ids>               批量目标 ID，逗号分隔并去重
   --batch-fail-fast         失败后跳过剩余目标
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   -h, --help                显示命令帮助
 ```
@@ -15057,7 +15064,7 @@ Options:
   --browse-type <value>     基线状态筛选，默认 all
   --order-by <value>        排序字段，默认 id_desc。
   --project <id>            projectID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -15135,7 +15142,7 @@ Options:
   --baseline-id <value>  baselineID（必填）
   --ids <ids>            批量目标 ID，逗号分隔并去重
   --batch-fail-fast      失败后跳过剩余目标
-  --fields <fields>      返回字段，逗号分隔
+  --fields <fields>      指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown     显式将富文本字段转换为 Markdown
   -h, --help             显示命令帮助
 ```
@@ -15255,7 +15262,7 @@ Options:
   --browse-type <value>     变更状态筛选，默认 all
   --order-by <value>        排序字段，默认 id_desc。
   --project <id>            projectID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -15335,7 +15342,7 @@ Options:
   --change-id <value>  changeID（必填）
   --ids <ids>          批量目标 ID，逗号分隔并去重
   --batch-fail-fast    失败后跳过剩余目标
-  --fields <fields>    返回字段，逗号分隔
+  --fields <fields>    指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown   显式将富文本字段转换为 Markdown
   -h, --help           显示命令帮助
 ```
@@ -15495,7 +15502,7 @@ Options:
   --related-object-type <value>  relatedObjectType（必填）
   --browse-type <value>          候选对象筛选类型。
   --order-by <value>             排序字段。
-  --fields <fields>              返回字段，逗号分隔
+  --fields <fields>              指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown             显式将富文本字段转换为 Markdown
   --max-items <number>           整次命令最多返回条数
   --filter <expr>                当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -15539,7 +15546,7 @@ Arguments:
 Options:
   --object-type <value>     objectType（必填）
   --object-id <value>       objectID（必填）
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -15618,7 +15625,7 @@ Usage: zentao workflowgroup list [options]
 Options:
   --browse-type <value>     项目流程状态筛选，默认 all
   --order-by <value>        排序字段。
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -15652,7 +15659,7 @@ Usage: zentao workflowgroup product-options [options]
 获取创建产品可选的流程（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
 
 Options:
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -15704,7 +15711,7 @@ Options:
   --project-id <value>  项目 ID；传入后仅查询该项目成员的日历数据。
   --depts <value>       逗号分隔的部门 ID；仅拥有查看所有人权限时生效。
   --project <id>        projectID 或 scope/scopeID 别名
-  --fields <fields>     返回字段，逗号分隔
+  --fields <fields>     指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown    显式将富文本字段转换为 Markdown
   -h, --help            显示命令帮助
 ```
@@ -15758,7 +15765,7 @@ Options:
                             ID。
   --order-by <value>        排序字段。
   --project <id>            projectID 或 scope/scopeID 别名
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -15836,7 +15843,7 @@ Options:
   --report-id <value>  reportID（必填）
   --ids <ids>          批量目标 ID，逗号分隔并去重
   --batch-fail-fast    失败后跳过剩余目标
-  --fields <fields>    返回字段，逗号分隔
+  --fields <fields>    指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown   显式将富文本字段转换为 Markdown
   -h, --help           显示命令帮助
 ```
@@ -15956,7 +15963,7 @@ Usage: zentao db tables [options]
 获取数据库表列表（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
 
 Options:
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -15987,7 +15994,7 @@ Options:
   --count [boolean]         是否统计总条数，默认 true。 (preset: true)
   --no-count                将 count 设为 false
   --data <json|@file|@->    JSON 对象、文件或显式标准输入
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -16028,7 +16035,7 @@ Arguments:
 Options:
   --table <value>     数据库表名，例如 zt_config（必填）
   --type <value>      表结构返回格式
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -16073,7 +16080,7 @@ Usage: zentao knowledgelib list [options]
 Options:
   --type <value>            库类型，省略或空字符串时合并两类可见库
   --keyword <value>         知识库名称或描述关键词，首尾空白会被移除
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -16136,7 +16143,7 @@ Options:
   --lib-id <value>          本地知识库 ID，正整数（必填）
   --type <value>            知识类型，省略或空字符串表示不限；text/file 不可与非空 objectType 同时使用。
   --object-type <value>     来源对象类型；单独指定时按 type=object 筛选，每次只接受一个编码。
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -16180,7 +16187,7 @@ Options:
   --min-similarity <value>  最小匹配度，范围 [0,1]
   --limit <value>           整次多库搜索最多返回的片段数，范围 1～100
   --data <json|@file|@->    JSON 对象、文件或显式标准输入
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -16224,7 +16231,7 @@ Options:
   --type <value>            知识类型，省略或空字符串表示不限；text/file 不可与非空 objectType 同时使用。
   --object-type <value>     来源对象类型；单独指定时按 type=object 筛选，每次只接受一个编码。
   --data <json|@file|@->    JSON 对象、文件或显式标准输入
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -16269,7 +16276,7 @@ Options:
   --knowledge-id <value>  本地知识条目 ID，正整数；不可使用 chunkID 或来源对象 objectID（必填）
   --ids <ids>             批量目标 ID，逗号分隔并去重
   --batch-fail-fast       失败后跳过剩余目标
-  --fields <fields>       返回字段，逗号分隔
+  --fields <fields>       指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown      显式将富文本字段转换为 Markdown
   -h, --help              显示命令帮助
 ```
@@ -16322,7 +16329,7 @@ Usage: zentao caselib list [options]
 获取可访问的用例库（最低版本：22.0 / biz12.7.1 / max8.0 / ipd5.0）
 
 Options:
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -16357,7 +16364,7 @@ Options:
   --lib-id <value>    用例库 ID（必填）
   --ids <ids>         批量目标 ID，逗号分隔并去重
   --batch-fail-fast   失败后跳过剩余目标
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -16495,7 +16502,7 @@ Options:
   --browse-type <value>     浏览类型，如 all、byModule 或 bySearch
   --param <value>           模块 ID 或搜索条件 ID
   --order-by <value>        排序方式，如 id_desc
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -16534,7 +16541,7 @@ Usage: zentao caselib modules [options]
 
 Options:
   --lib-id <value>          用例库 ID（必填）
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -16568,7 +16575,7 @@ Usage: zentao caselib view-case [options]
 Options:
   --case-id <value>       用例 ID（必填）
   --data-version <value>  用例版本，默认最新
-  --fields <fields>       返回字段，逗号分隔
+  --fields <fields>       指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown      显式将富文本字段转换为 Markdown
   -h, --help              显示命令帮助
 ```
@@ -16728,7 +16735,7 @@ Arguments:
 Options:
   --task-id <value>         任务 ID（必填）
   --order-by <value>        排序方式，默认 id_desc
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -16765,7 +16772,7 @@ Options:
   --effort-id <value>  工时记录 ID（必填）
   --ids <ids>          批量目标 ID，逗号分隔并去重
   --batch-fail-fast    失败后跳过剩余目标
-  --fields <fields>    返回字段，逗号分隔
+  --fields <fields>    指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown   显式将富文本字段转换为 Markdown
   -h, --help           显示命令帮助
 ```
@@ -16941,7 +16948,7 @@ Usage: zentao setting work-hours [options]
 获取工时设置（最低版本：23.0 / biz14.0 / max9.0 / ipd6.0）
 
 Options:
-  --fields <fields>   返回字段，逗号分隔
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown  显式将富文本字段转换为 Markdown
   -h, --help          显示命令帮助
 ```
@@ -16982,7 +16989,7 @@ Usage: zentao space list [options]
 获取代码库空间列表（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
 
 Options:
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
@@ -17039,7 +17046,7 @@ Arguments:
 Options:
   --space-id <value>        代码库空间 ID，正整数（必填）
   --order-by <value>        排序方式
-  --fields <fields>         返回字段，逗号分隔
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
   --html-to-markdown        显式将富文本字段转换为 Markdown
   --max-items <number>      整次命令最多返回条数
   --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR

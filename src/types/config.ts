@@ -1,7 +1,7 @@
 import type { ServerConfig } from 'zentao-api';
 import type { UserConfig } from '../config/defaults.js';
 
-export type { OutputFormat, UserConfig } from '../config/defaults.js';
+export type { FieldView, OutputFormat, UserConfig } from '../config/defaults.js';
 
 export type { ServerConfig };
 
