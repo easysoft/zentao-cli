@@ -1,37 +1,34 @@
 import { brandText, brandMetadata } from '../brand.js';
-import {
-    extendModuleAction,
-    getModule as sdkGetModule,
-    getModuleAction as sdkGetModuleAction,
-    getModuleNames as sdkGetModuleNames,
-    getObjectProps as sdkGetObjectProps,
-    getModuleActionParams as sdkGetModuleActionParams,
-} from 'zentao-api';
+import * as sdk from 'zentao-api';
 import type { FieldView, ModuleDefinition, ModuleAction } from '../types/index.js';
 
 // Older servers can reassign a previous upload on a later write with the same token (#25).
 const FILE_BINDING_MINIMUMS = ['23.0', 'biz14.0', 'max9.0', 'ipd6.0'];
-extendModuleAction('file', 'create', { minVersion: FILE_BINDING_MINIMUMS });
+sdk.extendModuleAction('file', 'create', { minVersion: FILE_BINDING_MINIMUMS });
+
+// SDK 0.9.14 provides numeric visibility but does not export the named levels yet.
+const legacyLevels = { Core: 1, Common: 2, Extended: 3 } as const;
+const FieldDisplayLevel = 'FieldDisplayLevel' in sdk ? sdk.FieldDisplayLevel as typeof legacyLevels : legacyLevels;
 
 /** 按名称（大小写不敏感）查找模块定义；未注册时返回 undefined */
 export function getModule(name: string, version?: string): ModuleDefinition | undefined {
     if (!name) return undefined;
-    return brandMetadata(sdkGetModule(name, { version }));
+    return brandMetadata(sdk.getModule(name, { version }));
 }
 
 /** 返回所有已注册模块名，用于生成动态子命令 */
 export function getModuleNames(): string[] {
-    return sdkGetModuleNames();
+    return sdk.getModuleNames();
 }
 
 /** 返回所有已注册模块定义 */
 export function getAllModules(version?: string): ModuleDefinition[] {
-    return sdkGetModuleNames().flatMap(name => getModule(name, version) ?? []);
+    return sdk.getModuleNames().flatMap(name => getModule(name, version) ?? []);
 }
 
 /** 返回模块对应对象的属性名及中文说明 */
 export function getObjectProps(moduleName: string): Record<string, string> {
-    return Object.fromEntries(Object.entries(sdkGetObjectProps(moduleName)).map(([key, { label, textType }]) => [
+    return Object.fromEntries(Object.entries(sdk.getObjectProps(moduleName)).map(([key, { label, textType }]) => [
         key, brandText(textType === 'html' ? `${label} (HTML)` : label),
     ]));
 }
@@ -39,12 +36,11 @@ export function getObjectProps(moduleName: string): Record<string, string> {
 /** A full view must retain server-specific fields absent from the SDK registry. */
 export function getViewFields(objectType: string | undefined, view: FieldView | undefined): string[] | undefined {
     if (!objectType || !view || view === 'full') return undefined;
-    const props = sdkGetObjectProps(objectType);
+    const props = sdk.getObjectProps(objectType);
     const keys = Object.keys(props);
     if (!keys.length) return undefined;
-    // SDK visibility levels: 1 essential, 2 common, 3 uncommon (including unmarked fields).
-    const maxVisibility = view === 'basic' ? 1 : 2;
-    return keys.filter(key => (props[key].visibility ?? 3) <= maxVisibility);
+    const maxLevel = view === 'basic' ? FieldDisplayLevel.Core : FieldDisplayLevel.Common;
+    return keys.filter(key => (props[key].visibility ?? FieldDisplayLevel.Extended) <= maxLevel);
 }
 
 /** 按动作名解析 action：支持 `ls` 别名、基础 CRUD 与扩展 action */
@@ -67,15 +63,15 @@ export function testcaseStepDescription(moduleName: string, actionName: string, 
     return TESTCASE_STEP_DESCRIPTIONS[paramName];
 }
 
-export const getModuleActionParams: typeof sdkGetModuleActionParams = (moduleName, actionName, options) => {
-    const params = sdkGetModuleActionParams(moduleName, actionName, options);
+export const getModuleActionParams: typeof sdk.getModuleActionParams = (moduleName, actionName, options) => {
+    const params = sdk.getModuleActionParams(moduleName, actionName, options);
     for (const param of params) {
         const description = testcaseStepDescription(moduleName, actionName, param.name);
         if (description) param.description = description;
     }
     // The SDK consumes an explicit upload uid even though object schemas omit it.
     if (params.some(param => param.role === 'body' && param.textType === 'html') && !params.some(param => param.name === 'uid')) {
-        const action = sdkGetModuleAction(moduleName, actionName)!;
+        const action = sdk.getModuleAction(moduleName, actionName)!;
         const method = action.method?.toUpperCase();
         if ((method === 'POST' || method === 'PUT') && (action.requestBody?.mediaType ?? 'application/json') === 'application/json') {
             params.push({
