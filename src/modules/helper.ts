@@ -6,10 +6,6 @@ import type { FieldView, ModuleDefinition, ModuleAction } from '../types/index.j
 const FILE_BINDING_MINIMUMS = ['23.0', 'biz14.0', 'max9.0', 'ipd6.0'];
 sdk.extendModuleAction('file', 'create', { minVersion: FILE_BINDING_MINIMUMS });
 
-// SDK 0.9.14 provides numeric visibility but does not export the named levels yet.
-const legacyLevels = { Core: 1, Common: 2, Extended: 3 } as const;
-const FieldDisplayLevel = 'FieldDisplayLevel' in sdk ? sdk.FieldDisplayLevel as typeof legacyLevels : legacyLevels;
-
 /** 按名称（大小写不敏感）查找模块定义；未注册时返回 undefined */
 export function getModule(name: string, version?: string): ModuleDefinition | undefined {
     if (!name) return undefined;
@@ -39,8 +35,8 @@ export function getViewFields(objectType: string | undefined, view: FieldView | 
     const props = sdk.getObjectProps(objectType);
     const keys = Object.keys(props);
     if (!keys.length) return undefined;
-    const maxLevel = view === 'basic' ? FieldDisplayLevel.Core : FieldDisplayLevel.Common;
-    return keys.filter(key => (props[key].visibility ?? FieldDisplayLevel.Extended) <= maxLevel);
+    const maxLevel = view === 'basic' ? sdk.FieldDisplayLevel.Core : sdk.FieldDisplayLevel.Common;
+    return keys.filter(key => (props[key].visibility ?? sdk.FieldDisplayLevel.Extended) <= maxLevel);
 }
 
 /** 按动作名解析 action：支持 `ls` 别名、基础 CRUD 与扩展 action */
