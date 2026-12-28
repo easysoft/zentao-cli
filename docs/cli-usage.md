@@ -393,6 +393,29 @@ zentao bug update 329 --uid "$uid" --steps '<img src="file:42" alt="复现截图
 
 UID 支持字母、数字、下划线和连字符，保留值为 `0`、`1`、`apiv2` 和 `used`。此功能要求禅道 23.0、biz14.0、max9.0、ipd6.0 或更新版本，并包含服务端提交 `0a4de3a66f5` 或等效修复。
 
+### 给任务、需求和缺陷添加备注
+
+`zentao comment` 通过禅道后台「应用集成」创建的应用凭据写入备注，补上 v1 REST 没有备注端点的空缺。备注以应用绑定的账号身份展示；图片附件仍通过当前登录身份上传，再以内嵌 `<img>` 的形式出现在备注里。
+
+```bash
+# 给任务 99 添加纯文本备注，默认首行附带 AI 生成免责声明
+zentao task comment 99 --comment '验收结论：全部通过'
+
+# 通用形态适用于 task、story、bug、testcase 等对象
+zentao comment bug 329 --comment '<p>HTML 或纯文本</p>' --no-disclaimer
+
+# 先把图片上传为附件，再内嵌进备注；--img 可多次指定
+zentao task comment 99 --comment '截图如下' --img ./shot-1.png --img ./shot-2.png --width 560
+
+# 无图片时可加 --server 跳过登录，直接指定站点
+zentao task comment 99 --comment '备注' --server https://zentao.example.com
+```
+
+- 凭据二选一，环境变量优先：`ZENTAO_ENTRY_CODE` 与 `ZENTAO_ENTRY_KEY`（应用的 code 和 key）；否则读取凭据文件，路径由 `ZENTAO_ENTRY_CONFIG` 指定，默认 `~/.config/zentao/entry.json`，内容例如 `{"server": "https://zentao.example.com", "code": "demo", "key": "<32 位密钥>", "account": "uploader"}`。凭据文件中的 `server` 与目标站点不一致时报 `E1019`。
+- 纯文本整段转义后写入并保留换行；含常见富文本标签的内容按原样提交。`--no-disclaimer` 可去掉首行免责声明。
+- 任一图片上传失败时整个命令报错退出，不会写入半截备注。
+- `--format json` 输出备注记录 ID（action ID）和上传的附件 ID 列表。
+
 <a id="usage"></a>
 ## 命令格式与传参
 
