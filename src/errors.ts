@@ -23,6 +23,8 @@ export const ERROR_CODES = {
     E1015: '无法存取反向代理凭据，请检查系统凭据服务或重新设置代理用户名和密码',
     E1016: brandText('认证失败，请检查反向代理凭据和禅道登录信息'),
     E1017: brandText('禅道登录响应为空或格式异常，请检查站点根地址和 API v2 登录接口'),
+    E1018: brandText('未找到应用集成备注凭据，请同时设置 {variables}，或在 {path} 提供凭据文件'),
+    E1019: brandText('备注凭据绑定的站点 {server} 与当前站点不匹配，请核对应用集成的所属禅道'),
 
     // API 调用 (20xx)
     E2001: brandText('未找到指定的模块 {module}，请通过 `zentao help` 查看支持的模块'),

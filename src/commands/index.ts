@@ -12,6 +12,7 @@ import { registerAutocompleteCommand } from './autocomplete.js';
 import { registerAddSkillCommand } from './add-skill.js';
 import { registerAddMcpCommand } from './add-mcp.js';
 import { registerModuleCommands } from './register-modules.js';
+import { registerCommentCommands } from './comment.js';
 import { registerMcpCommand } from './mcp.js';
 import { registerUpgradeCommand } from './upgrade.js';
 
@@ -38,6 +39,7 @@ export function registerAllCommands(program: Command, version?: string): void {
     registerAddMcpCommand(mcp);
     registerAddMcpCommand(program, 'add-mcp');
     registerModuleCommands(program, version);
+    registerCommentCommands(program);
     const self = program.command('self').description('管理本机 CLI 安装');
     self.action(() => self.outputHelp());
     registerUpgradeCommand(self);

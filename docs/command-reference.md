@@ -123,7 +123,7 @@ MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST
 
 ## 覆盖范围
 
-开发版本 CLI **0.9.2** / SDK **0.9.15**，15 个内置一级命令、45 个模块、392 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
+开发版本 CLI **0.9.2** / SDK **0.9.15**，16 个内置一级命令、45 个模块、392 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
 
 <a id="global-options"></a>
 
@@ -744,6 +744,29 @@ Arguments:
 
 Options:
   -h, --help  显示命令帮助
+```
+
+<a id="command-comment"></a>
+
+## zentao comment
+
+```text
+Usage: zentao comment [options] <objectType> <objectID>
+
+给任务、需求或缺陷等对象添加备注（应用集成 API，支持图片内嵌）
+
+Arguments:
+  objectType        对象类型，例如 task、story、bug、testcase
+  objectID          对象数字 ID
+
+Options:
+  --comment <html>  备注内容，HTML 或纯文本
+  --img <path>      本地图片路径，先上传为附件再内嵌进备注，可多次指定
+  --width <px>      内嵌图片宽度（像素） (default: "560")
+  --disclaimer      添加 AI 生成免责声明
+  --no-disclaimer   不添加 AI 生成免责声明
+  --server <url>    禅道服务地址；无图片时可不登录直接指定
+  -h, --help        显示命令帮助
 ```
 
 <a id="command-self"></a>
@@ -3097,6 +3120,7 @@ Commands:
                                     ipd5.7）
   get-grades [options]              获取需求层级选项（最低版本：22.5 / biz13.5 / max8.5 /
                                     ipd5.5）
+  comment [options] <objectID>      给需求添加备注（应用集成 API，支持图片内嵌）
 ```
 
 <a id="action-story-list"></a>
@@ -4457,6 +4481,7 @@ Commands:
   close [options] [target]          关闭Bug（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
   confirm [options] [target]        确认Bug（最低版本：22.5 / biz13.5 / max8.5 / ipd5.5）
   resolve [options] [target]        解决Bug（最低版本：22.0 / biz13.0 / max8.0 / ipd5.0）
+  comment [options] <objectID>      给Bug添加备注（应用集成 API，支持图片内嵌）
 ```
 
 <a id="action-bug-list"></a>
@@ -5337,6 +5362,7 @@ Commands:
                                     ipd5.0）
   start [options] [target]          启动任务（最低版本：22.0 / biz12.7.1 / max8.0 /
                                     ipd5.0）
+  comment [options] <objectID>      给任务添加备注（应用集成 API，支持图片内嵌）
 ```
 
 <a id="action-task-list"></a>
