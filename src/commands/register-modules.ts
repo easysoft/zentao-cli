@@ -76,7 +76,13 @@ export function registerModuleCommands(program: Command, version?: string): void
                 addSingleOption(cmd, option, { name: scope, type: 'integer' });
                 mappings.push({ name: scope, attribute: option.attributeName() });
             }
-            if (action.requestBody) addSingleOption(cmd, new Option('--data <json|@file|@->', 'JSON 对象、文件或显式标准输入'));
+            if (action.requestBody) {
+                let hint = 'JSON 对象、文件或显式标准输入';
+                if (name === 'repo' && action.name === 'update') hint += '。服务端要求时通过此选项补传原 space 和 name';
+                if (name === 'repo' && action.name === 'import') hint += '。provider 需包含 type、id、host 和 slug，凭据请用 @- 从本地管道传入';
+                if (contract.parameters.some(param => param.writeOnly)) hint += '。密钥请用 @- 从本地管道传入';
+                addSingleOption(cmd, new Option('--data <json|@file|@->', hint));
+            }
             if (contract.markdownFields.length) {
                 const fields = contract.markdownFields.join(', ');
                 const condition = name === 'doc' ? '（content 需显式指定 --content-type html）' : '';

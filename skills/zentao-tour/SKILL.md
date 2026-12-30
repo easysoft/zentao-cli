@@ -24,7 +24,7 @@ metadata:
 | 产品想法、需求与计划 | [roles/pm.md](roles/pm.md) |
 | 项目排期、执行与分工 | [roles/pjm.md](roles/pjm.md) |
 | 用例、测试单与缺陷回归 | [roles/test.md](roles/test.md) |
-| 我的任务、工时与 Bug | [roles/dev.md](roles/dev.md) |
+| 我的任务、工时、Bug、关联分支与合并请求评审 | [roles/dev.md](roles/dev.md) |
 | 项目和产品的整体情况 | [roles/executive.md](roles/executive.md) |
 
 “随便看看”时，给两三个贴近用户背景的入口，让他挑感兴趣的一个。每次只读需要的角色文件；安装、MCP、版本问题再查 overview，完整命令规则查 [zentao-cli 技能](../zentao-cli/SKILL.md)。

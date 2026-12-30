@@ -64,3 +64,36 @@ test('invalid numbers stay visible and shell arguments are quoted', () => {
         name: 'steps', flag: '--steps', role: 'body', type: 'string', textType: 'html', description: '重现步骤(HTML)',
     }).hint).toBe('(HTML)');
 });
+
+test('write-only fields never reach CLI, MCP or agent previews, even while typing JSON', () => {
+    for (const action of ['create-webhook', 'update-webhook']) {
+        const hook = compose('action-repo-' + action, { key: 'secret-signature', triggerEvent: '1' });
+        expect(JSON.stringify(hook)).not.toContain('secret-signature');
+        expect(hook.fields.find(field => field.key === 'key')?.kind).toBe('toggle');
+        expect(hook.result.mcp.arguments).toMatchObject({ params: { key: '<在本地填写>', triggerEvent: 1 } });
+        expect(hook.cli).toContain("--key '<在本地填写>'");
+        expect(compose('action-repo-' + action).cli).not.toContain('--key');
+    }
+    const raw = '{"type":"GitLab","id":3,"host":"git.example.com","slug":"team/demo","token":"secret-token","password":"secret-password"}';
+    for (const provider of [raw, raw.slice(0, -1), '[' + raw + ']']) {
+        const preview = compose('action-repo-import', { provider });
+        expect(JSON.stringify(preview)).not.toContain('secret-');
+        if (provider === raw) {
+            expect(preview.result.mcp.arguments).toMatchObject({ params: { provider: { id: 3, token: '<在本地填写>', password: '<在本地填写>' } } });
+            expect(preview.ask).toContain('team/demo');
+        } else expect(preview.result.invalid.map(item => item.field.key)).toEqual(['provider']);
+    }
+});
+
+test('space member permissions preserve empty rows and repeated roles across previews', () => {
+    const values = { spaceID: '10', account: 'dev,qa', role: 'member,member', group: '[[2],[]]', repo: '[[],[9]]' };
+    const preview = compose('action-space-manage-members', values);
+    expect(preview.cli).toContain("--group '[[2],[]]'");
+    expect(preview.ask).toContain('[[],[9]]');
+    expect(preview.ask).toContain('将移除的普通成员');
+    expect(preview.result.mcp.arguments).toMatchObject({
+        params: { group: [[2], []], repo: [[], [9]], role: ['member', 'member'] },
+    });
+    expect(compose('action-space-manage-members', { ...values, group: '[2,3]' }).result.invalid).toHaveLength(1);
+    expect(compose('action-ppm-review').fields.find(field => field.key === 'decision')?.choices?.map(c => c.value)).toEqual(['approved', 'rejected']);
+});

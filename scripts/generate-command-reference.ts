@@ -58,7 +58,7 @@ for (const command of builtins) renderCommand(command, command.name());
 /** Everything the reader needs to compose a call. The Markdown keeps the full parameter table. */
 function readerContract(contract: ReturnType<typeof cliActionContract>): Contract {
     const { module, action, target, batch, pagination, readOnly, localFiles, minVersion } = contract;
-    const keys = ['name', 'flag', 'role', 'type', 'required', 'defaultValue', 'description', 'options', 'items', 'textType', 'minimum', 'maximum', 'maxLength', 'maxItems'];
+    const keys = ['name', 'flag', 'role', 'type', 'required', 'defaultValue', 'description', 'options', 'enum', 'items', 'properties', 'writeOnly', 'textType', 'minimum', 'maximum', 'maxLength', 'maxItems'];
     return {
         tool: 'zentao_' + module, action, display: contract.display ?? action, type: contract.type, target, pagination, minVersion: [...minVersion],
         batch: batch || undefined, readOnly: readOnly || undefined, localFiles: localFiles || undefined,
@@ -90,7 +90,9 @@ for (const mod of modules) {
             table(['参数', 'JSON 字段', '位置', '类型', '必填', '默认值', '说明与约束'], contract.parameters.map(param => [
                 param.name === contract.pagination?.page ? '--page' : param.name === contract.pagination?.pageSize ? '--page-size' : param.flag,
                 param.name, param.role, Array.isArray(param.type) ? param.type.join(' 或 ') : param.type, param.required ? '是' : '否', JSON.stringify(param.defaultValue),
-                [param.description, JSON.stringify(Object.fromEntries(Object.entries(param).filter(([key]) => ['minimum', 'maximum', 'minLength', 'maxLength', 'minItems', 'maxItems', 'items', 'options', 'format'].includes(key))))].filter(Boolean).join('\n'),
+                [param.description, JSON.stringify(Object.fromEntries(Object.entries(param).filter(([key, value]) =>
+                    key === 'properties' ? !Array.isArray(value)
+                        : ['minimum', 'maximum', 'minLength', 'maxLength', 'minItems', 'maxItems', 'uniqueItems', 'items', 'options', 'enum', 'format', 'writeOnly'].includes(key))))].filter(Boolean).join('\n'),
             ])),
         ].filter(Boolean).join('\n\n');
         section('action-' + mod.name + '-' + kebabCase(action.name), 'zentao ' + contract.command, mod.name, action.type, body, {

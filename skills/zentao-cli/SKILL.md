@@ -2,9 +2,9 @@
 name: zentao-cli
 display_name: 禅道CLI
 display_name_en: ZenTao CLI
-description: 使用 ZenTao CLI 查询和维护禅道中的产品、项目、需求、任务与 Bug，执行状态流转并汇总进展。当用户要求操作禅道数据、查询禅道中的个人待办，或安装、配置和排查 zentao-cli 问题时使用。
-description_zh: 由禅道官方（https://www.zentao.net/）提供的 ZenTao CLI，可查询与维护禅道中的产品、项目、需求、任务和 Bug，支持执行状态流转并汇总进展。适用于操作禅道数据、查询个人待办，以及安装、配置和排查 zentao-cli 问题等场景。
-description_en: Official ZenTao CLI from ZenTao (https://www.zentao.net/). Query and maintain products, projects, requirements, tasks, and bugs in ZenTao; perform status transitions and summarize progress. For operating on ZenTao data, querying personal to-dos, and installing, configuring, or troubleshooting zentao-cli issues.
+description: 使用 ZenTao CLI 查询和维护禅道中的产品、项目、需求、任务与 Bug，执行状态流转并汇总进展。适用于禅道个人待办、GitFox 代码库空间与成员、分支、提交、Webhook、合并请求（PR/MR）评审，以及安装、配置和排查 zentao-cli 问题。
+description_zh: 由禅道官方（https://www.zentao.net/）提供的 ZenTao CLI，可查询与维护产品、项目、需求、任务和 Bug，执行状态流转并汇总进展。适用于禅道个人待办、GitFox 代码库空间与成员、分支、提交、Webhook、合并请求（PR/MR）评审，以及安装、配置和排查 zentao-cli 问题。
+description_en: Official ZenTao CLI from ZenTao (https://www.zentao.net/). Manage products, projects, requirements, tasks, bugs and personal to-dos. Track progress and status changes, manage GitFox repository spaces, members, branches and webhooks, inspect commits, review merge requests (PR/MR), or install, configure and troubleshoot zentao-cli.
 license: MIT
 version: 0.9.2
 author: 禅道软件
@@ -55,6 +55,8 @@ zentao task list --execution-id 1
 zentao my tasks
 zentao execution project-executions --project-id 5
 zentao doc my-docs --space-id 1 --lib-id 2
+zentao repo list-all --fields id,name,spaceID,acl --format=json
+zentao ppm list --repo-id 9 --fields id,title,status,reviewStatus --format=json
 ```
 
 命令格式为 `zentao <resource> <action> [target]`，无动作只显示帮助。动作和参数采用 kebab-case；JSON 请求体保留 SDK 字段名。字段类型、路径参数、必填项、约束、autoFill、分页能力、版本门槛以机器帮助为准。props 只是返回对象字段，不能当成写入清单。
@@ -62,6 +64,8 @@ zentao doc my-docs --space-id 1 --lib-id 2
 查询时用 `--fields` 明确指定所需字段。即使是 JSON，列表和详情也可能省略字段。需要完整对象或查找自定义字段时使用 `--view full`，同时省略 `--fields`。
 
 业务字段同时支持空格与等号赋值。简单数组重复选项，复杂数组使用 JSON；所有未知字段、冲突输入和非法值会在认证前报错。多个路径参数分别提供，位置参数只代表帮助中声明的第一个目标。
+
+操作 GitFox 空间、代码库、分支、提交、Webhook 或合并请求时，先看[代码库与评审](references/repositories.md)。`space manage-members` 会移除名单外的普通成员。导入凭据和 Webhook 密钥只在本地提供。
 
 ## 读写文档图片和附件
 

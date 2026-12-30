@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { canAutoFill, paginationFields, pathIdType } from './contract.js';
+import { bodyOnlyProperties, canAutoFill, paginationFields, pathIdType } from './contract.js';
 import { DocumentImage } from './file-url.js';
 import type { ModuleAction, ModuleActionParam, ModuleDefinition } from '../types/index.js';
 import { ZentaoError } from '../errors.js';
@@ -15,6 +15,11 @@ export interface ValueSchema {
     minItems?: number;
     maxItems?: number;
     items?: ValueSchema;
+    uniqueItems?: boolean;
+    enum?: readonly unknown[];
+    properties?: Record<string, ValueSchema>;
+    required?: boolean | readonly string[];
+    writeOnly?: boolean;
     options?: readonly { value: unknown }[];
 }
 
@@ -57,12 +62,24 @@ export function validateValue(name: string, value: unknown, schema: ValueSchema)
         if (schema.minItems !== undefined && value.length < schema.minItems) invalid(`至少需要 ${schema.minItems} 个元素`);
         if (schema.maxItems !== undefined && value.length > schema.maxItems) invalid(`最多允许 ${schema.maxItems} 个元素`);
         if (schema.items) value.forEach((item, index) => validateValue(`${name}[${index}]`, item, schema.items!));
+        if (schema.uniqueItems && new Set(value).size !== value.length) invalid('数组元素不能重复');
     }
-    if (schema.options?.length) {
-        const values = Array.isArray(value) ? value : [value];
-        if (values.some(item => !schema.options!.some(option => option.value === item))) {
-            invalid(`可选值：${schema.options.map(option => option.value).join(', ')}`);
+    if (type === 'object' && schema.properties && Object.keys(schema.properties).length) {
+        const object = value as Record<string, unknown>;
+        if (Array.isArray(schema.required)) {
+            for (const key of schema.required) {
+                if (!Object.hasOwn(object, key)) invalid(`缺少必填字段 ${key}`);
+            }
         }
+        for (const [key, child] of Object.entries(object)) {
+            if (!Object.hasOwn(schema.properties, key)) invalid(`不支持字段 ${key}`);
+            validateValue(`${name}.${key}`, child, schema.properties[key]);
+        }
+    }
+    const choices = schema.enum ?? schema.options?.map(option => option.value);
+    if (choices?.length) {
+        const values = Array.isArray(value) ? value : [value];
+        if (values.some(item => !choices.includes(item))) invalid(`可选值：${choices.join(', ')}`);
     }
 }
 
@@ -80,6 +97,7 @@ export function validateActionParams(mod: ModuleDefinition, action: ModuleAction
         throw new ZentaoError('E2009', { option: 'data', reason: '请求体必须为 JSON 对象' });
     }
     const body = (params.data ?? {}) as Record<string, unknown>;
+    const extra = bodyOnlyProperties(mod, action);
     const write = Boolean(action.requestBody);
     const invalid = (option: string, reason: string): never => { throw new ZentaoError('E2009', { option, reason }); };
     for (const name of Object.keys(params)) {
@@ -87,7 +105,8 @@ export function validateActionParams(mod: ModuleDefinition, action: ModuleAction
         if (!definitions.some(param => param.name === name)) invalid(name, `操作 ${mod.name}/${action.name} 不支持此参数`);
     }
     for (const name of Object.keys(body)) {
-        if (!definitions.some(param => param.name === name && param.role === 'body')) invalid(`data.${name}`, '不是此操作的请求体字段');
+        if (extra && Object.hasOwn(extra, name)) validateValue(`data.${name}`, body[name], extra[name]);
+        else if (!definitions.some(param => param.name === name && param.role === 'body')) invalid(`data.${name}`, '不是此操作的请求体字段');
         if (params[name] !== undefined && !isDeepStrictEqual(params[name], body[name])) invalid(name, 'params 与 params.data 中的参数值冲突');
     }
     const pagination = paginationFields(mod, action);
@@ -123,5 +142,30 @@ export function validateActionParams(mod: ModuleDefinition, action: ModuleAction
             if ((param.name === 'pageID' || param.name === 'recPerPage') && value < 1) invalid(param.name, '必须为大于 0 的整数');
             if (param.name === 'recPerPage' && value > 1000) invalid(param.name, '不能超过 1000');
         }
+    }
+    // Conditional requirements can span flags, MCP params and the JSON body.
+    const field = (key: string) => Object.hasOwn(body, key) ? body[key] : params[key];
+    if (mod.name === 'space' && action.name === 'manageMembers') {
+        const accounts = field('account') as string[];
+        if (!accounts.length || accounts.some(account => !account.trim())) invalid('account', '普通成员名单和账号不能为空');
+        for (const key of ['role', 'group', 'repo']) {
+            if ((field(key) as unknown[]).length !== accounts.length) invalid(key, 'account、role、group 和 repo 必须等长，按账号逐行对应');
+        }
+    }
+    if (mod.name === 'repo') {
+        if (action.name === 'createBranch' && (field('linkObjectType') === undefined) !== (field('linkObjectID') === undefined)) {
+            invalid('linkObjectType/linkObjectID', '关联分支时必须同时提供对象类型和 ID');
+        }
+        if (['create', 'import', 'update'].includes(action.name) && field('acl') === 'private') {
+            const members = field('members') as string[] | undefined;
+            if (!members?.length || members.some(account => !account.trim())) invalid('members', '私有代码库必须提供非空成员账号');
+        }
+        if (['createWebhook', 'updateWebhook'].includes(action.name) && field('triggerEvent') === 1) {
+            const events = field('customEvent') as string[] | undefined;
+            if (!events?.length || events.some(event => !event.trim())) invalid('customEvent', '自定义触发事件时必须指定事件名称');
+        }
+    }
+    if (mod.name === 'ppm' && action.name === 'review' && field('decision') === 'rejected' && !(field('opinion') as string | undefined)?.trim()) {
+        invalid('opinion', '拒绝合并请求时必须填写评审意见');
     }
 }

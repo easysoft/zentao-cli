@@ -6,6 +6,8 @@ export function targetId(action: ModuleAction): string | undefined {
 }
 
 export function supportsBatch(action: ModuleAction): boolean {
+    // Each space needs its own complete membership and permission lists.
+    if (action.path === '/spaces/{spaceID}/members') return false;
     return ['get', 'update', 'delete', 'action'].includes(action.type) && Boolean(targetId(action));
 }
 
@@ -15,7 +17,7 @@ export function batchTargets(action: ModuleAction, params: Record<string, unknow
     const key = targetId(action);
     for (const name of ['id', ...Object.keys(action.pathParams ?? {}).filter(name => name.endsWith('ID'))]) {
         if (params[name] !== undefined && (Array.isArray(params[name]) || String(params[name]).includes(','))) {
-            invalid('单个目标不接受多个 ID，请使用 --ids');
+            invalid(supportsBatch(action) ? '单个目标不接受多个 ID，请使用 --ids' : '此操作只接受单个目标 ID');
         }
     }
     if (params.id !== undefined && !key) invalid('此操作没有对象 ID');

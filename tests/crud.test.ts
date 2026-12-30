@@ -48,11 +48,11 @@ describe('CLI command entry points', () => {
         rmSync(directory, { recursive: true, force: true });
     });
 
-    async function run(args: string[], format = 'json') {
+    async function run(args: string[], format = 'json', stdin?: string) {
         const child = Bun.spawn({
             cmd: [process.execPath, '--no-env-file', 'src/index.ts', '--config', configFile, `--format=${format}`, ...args],
             env: { ...process.env, ZENTAO_URL: '', ZENTAO_ACCOUNT: '', ZENTAO_PASSWORD: '', ZENTAO_TOKEN: '' },
-            stdin: 'ignore', stdout: 'pipe', stderr: 'pipe',
+            stdin: stdin === undefined ? 'ignore' : Buffer.from(stdin), stdout: 'pipe', stderr: 'pipe',
         });
         const [bytes, stderr, exitCode] = await Promise.all([
             new Response(child.stdout).arrayBuffer(), new Response(child.stderr).text(), child.exited,
@@ -138,6 +138,79 @@ describe('CLI command entry points', () => {
         const result = await run(['db', 'query', '--data', JSON.stringify(query)]);
         expect(result.exitCode, result.stderr).toBe(0);
         expect(requests[1]).toMatchObject({ method: 'POST', path: '/db/query', body: query });
+    });
+
+    test('repository writes preserve aligned member rows, original values and local credentials', async () => {
+        server.reload({ async fetch(request) {
+            const url = new URL(request.url);
+            if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '23.1' });
+            requests.push({ method: request.method, path: url.pathname, query: {}, body: await request.json() });
+            return Response.json({ status: 'success', id: 9 });
+        } });
+        const provider = { type: 'GitLab', id: 3, host: 'https://git.example.com', slug: 'team/demo', token: 'secret-token' };
+        const commands: [string[], unknown?][] = [
+            [['space', 'manage-members', '10', '--account', 'dev', '--account', 'qa', '--role', 'member', '--role', 'member', '--group', '[[2],[]]', '--repo', '[[],[9]]']],
+            [['repo', 'update', '9', '--product', '12', '--acl', 'open', '--default-branch', 'main', '--data', '{"space":10,"name":"demo"}']],
+            [['repo', 'import', '--space-id', '10', '--name', 'demo', '--acl', 'open', '--product', '12', '--data', '@-'], { provider }],
+            [['repo', 'create-webhook', '9', '--name', 'Build', '--target-url', 'https://example.com/build', '--ssl', '--trigger-event', '1', '--data', '@-'],
+                { key: 'secret-key', customEvent: ['branch_created'] }],
+        ];
+        for (const [args, data] of commands) {
+            const result = await run(args, 'json', JSON.stringify(data));
+            expect(result.exitCode, result.stderr).toBe(0);
+            expect(result.stdout + result.stderr).not.toContain('secret-');
+        }
+        expect(requests.map(req => req.body)).toEqual([
+            { account: ['dev', 'qa'], role: ['member', 'member'], group: [[2], []], repo: [[], [9]] },
+            { space: 10, name: 'demo', product: [12], acl: 'open', defaultBranch: 'main' },
+            { spaceID: 10, name: 'demo', acl: 'open', product: '12', provider },
+            { name: 'Build', targetURL: 'https://example.com/build', SSL: true, triggerEvent: 1, customEvent: ['branch_created'], key: 'secret-key' },
+        ]);
+    });
+
+    test('member and webhook tables show useful columns without restricting full or explicit views', async () => {
+        const member = { id: 1, account: 'dev', role: 'member', group: [2], repo: [9], extra: 'custom' };
+        server.reload({ fetch(request) {
+            const url = new URL(request.url);
+            if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '23.1' });
+            return Response.json(url.pathname.endsWith('/members') ? { status: 'success', members: [member] }
+                : { status: 'success', logs: [{ id: 2, triggerType: 'branch_created', result: 'success', respStatusCode: 200, duration: 25 }] });
+        } });
+        const args = ['space', 'members', '10'];
+        const table = await run(args, 'table');
+        expect(table.exitCode, table.stderr).toBe(0);
+        expect(table.stdout).toMatch(/account\s+role\s+group\s+repo/);
+        expect(table.stdout).not.toContain('custom');
+        expect((await run([...args, '--view=full'], 'table')).stdout).toContain('custom');
+        expect((await run([...args, '--fields=extra'], 'table')).stdout.trim()).toBe('extra\ncustom');
+        expect(JSON.parse((await run(args)).stdout).data).toEqual([member]);
+        const logs = await run(['repo', 'webhook-logs', '9', '--webhook-id', '2'], 'table');
+        expect(logs.stdout).toMatch(/branch_created\s+success\s+200\s+25/);
+    });
+
+    test('cross-repo scope is independent of pagination and initial commits retain an empty diff', async () => {
+        server.reload({ fetch(request) {
+            const url = new URL(request.url);
+            if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '23.1' });
+            requests.push({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams) });
+            if (url.pathname.endsWith('/ppms')) {
+                const pageID = Number(url.searchParams.get('pageID'));
+                return Response.json({ status: 'success', ppmList: [{ id: pageID, repoID: 9 }], pager: { pageID, recPerPage: 1, recTotal: 2, pageTotal: 2 } });
+            }
+            return Response.json({ status: 'success', commit: { sha: 'abc123' }, diff: '' });
+        } });
+        const args = ['ppm', 'list', '--all-repo', '1', '--page-size', '1'];
+        const first = await run(args);
+        const all = await run([...args, '--all']);
+        expect(first.exitCode, first.stderr).toBe(0);
+        expect(all.exitCode, all.stderr).toBe(0);
+        expect(JSON.parse(first.stdout).data).toHaveLength(1);
+        expect(JSON.parse(all.stdout).data).toEqual([{ id: 1, repoID: 9 }, { id: 2, repoID: 9 }]);
+        expect(requests.map(req => req.query.pageID)).toEqual(['1', '1', '2']);
+        for (const req of requests) expect(req.query).toMatchObject({ allRepo: '1', mode: 'status', param: 'opened' });
+        const commit = await run(['repo', 'get-commit', '9', '--revision', 'feature/demo', '--fields', 'commit,diff']);
+        expect(requests.at(-1)?.path).toBe('/api.php/v2/repos/9/commits/feature%2Fdemo');
+        expect(JSON.parse(commit.stdout).data).toEqual({ commit: { sha: 'abc123' }, diff: '' });
     });
 
     test('deliverable options stay an object and list metadata retains its pager', async () => {

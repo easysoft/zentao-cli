@@ -101,7 +101,8 @@ function actionExample(mod: ModuleDefinition, action: ModuleAction, splitTools?:
     if (mod.name === 'caselib') bodyExample ??= { cases: [{ title: '<title>', type: 'feature' }] };
     if (mod.name === 'effort') bodyExample ??= { efforts: [{ date: '2026-01-01', work: '<work>', consumed: 1, left: 1 }] };
     const params = Object.fromEntries(getModuleActionParams(mod.name, action.name)
-        .filter(param => param.required && param.defaultValue === undefined)
+        .filter(param => (param.required && param.defaultValue === undefined)
+            || (mod.name === 'repo' && bodyExample?.acl === 'private' && param.name === 'members'))
         .map(param => [param.name, (param.role === 'body' ? bodyExample?.[param.name] : undefined) ?? (param.type === 'array' ? [] : param.options?.[0]?.value
             ?? (param.type === 'number' || (param.role === 'path' && param.name.endsWith('ID')) ? 1
                 : param.type === 'boolean' ? false : param.type === 'object' ? {} : `<${param.name}>`))]));

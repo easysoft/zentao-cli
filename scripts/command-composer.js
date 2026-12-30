@@ -18,6 +18,9 @@
  * @property {unknown} [defaultValue]
  * @property {string} [description]
  * @property {{ value: unknown, label?: string }[]} [options]
+ * @property {unknown[]} [enum]
+ * @property {boolean} [writeOnly]
+ * @property {Record<string, { writeOnly?: boolean }>} [properties]
  * @property {{ type?: string }} [items]
  * @property {string} [textType]
  * @property {number} [minimum]
@@ -53,6 +56,9 @@
  * @property {string} [hint]
  * @property {string} [placeholder]
  * @property {Choice[]} [choices]
+ * @property {boolean} [fixedChoices]
+ * @property {boolean} [writeOnly]
+ * @property {string[]} [secretKeys]
  * @property {boolean} [multiple]
  * @property {boolean} [target]
  * @property {boolean} [batch]
@@ -105,7 +111,10 @@ function proseChoices(description) {
   return choices.length > 1 ? { label, hint, choices } : undefined;
 }
 
-const nameLabels = /** @type {Record<string, string>} */ ({ acl: '访问控制', resolution: '解决方案' });
+const nameLabels = /** @type {Record<string, string>} */ ({
+  acl: '访问控制', resolution: '解决方案', decision: '评审决定', triggerEvent: '触发事件', auth: '权限模式', linkObjectType: '关联对象类型',
+});
+const localSecret = '<在本地填写>';
 const lineFields = /^(steps|expects|stepType|desc|name|keywords)$/;
 const dateFields = /date$|^(begin|end|deadline|join|realEnd)$/i;
 const trimHint = (/** @type {string} */ text) => text.replace(/^[\s，,；;。：:]+/, '').replace(/[\s。]+$/, '');
@@ -128,17 +137,26 @@ export function describeParameter(param) {
     label = nameLabels[param.name] ?? param.name;
   }
   if (hint.trim() === param.name) hint = '';
+  if (param.writeOnly) return {
+    label, writeOnly: true, kind: 'toggle', choices: [{ value: 'true', label: '添加占位符' }],
+    hint: '请在本地用 --data @- 传入密钥，勿在页面或对话中填写。',
+  };
+  const secretKeys = Object.entries(param.properties ?? {}).filter(([, child]) => child.writeOnly).map(([key]) => key);
+  if (param.enum?.length) {
+    label = nameLabels[param.name] ?? param.name;
+    hint = description;
+  }
   hint = trimHint(hint);
   const choices = param.type === 'boolean'
     ? [{ value: 'true', label: '是' }, { value: 'false', label: '否' }]
     : param.options?.length && !aligned
       ? param.options.map(({ value, label }) => ({ value: String(value), label: label ?? '' }))
-      : prose?.choices;
+      : param.enum?.map(value => ({ value: String(value), label: '' })) ?? prose?.choices;
   const numeric = ['integer', 'number'].includes(String(isArray ? param.items?.type : param.type));
   /** @type {Field['kind']} */
   let kind = 'text';
   if (choices) kind = 'choice';
-  else if (param.type === 'object' || (isArray && !param.items)) kind = 'json';
+  else if (param.type === 'object' || (isArray && (!param.items || param.items.type === 'array'))) kind = 'json';
   else if (isArray) kind = lineFields.test(param.name) ? 'lines' : 'list';
   else if (numeric) kind = 'number';
   else if (param.textType === 'html' || /^(desc|sql|spec|verify|comment)$/.test(param.name)) kind = 'long';
@@ -154,12 +172,17 @@ export function describeParameter(param) {
   if (kind === 'list') notes.push('多个值用逗号分隔');
   if (kind === 'lines') notes.push('每行一项');
   if (kind === 'choice' && isArray) notes.push('可多选');
+  if (param.items?.type === 'array') notes.push('填写二维 JSON 数组，按账号顺序保留空行 []');
   if (param.type === 'object') notes.push('填写 JSON 对象');
+  if (secretKeys.length) notes.push(`${secretKeys.join('、')} 仅在本地用 --data @- 传入，勿在页面或对话中填写`);
   if (param.textType === 'html' && !/HTML/i.test(hint)) notes.push('支持 HTML');
   return {
     label, kind, hint: notes.join('。'),
     ...(choices && { choices }),
+    ...(param.enum?.length && { fixedChoices: true }),
+    ...(secretKeys.length && { secretKeys }),
     ...(isArray && { multiple: true, itemType: numeric ? 'number' : 'string' }),
+    ...(param.items?.type === 'array' && { itemType: 'array', placeholder: '[[2],[]]' }),
     ...(!isArray && numeric && { itemType: 'number' }),
     ...(param.type === 'boolean' && { itemType: 'boolean' }),
     ...(numeric && /IDs?$/.test(param.name) && { digits: true }),
@@ -257,10 +280,14 @@ function parseField(field, text) {
   if (field.kind === 'toggle') return { value: text === 'true' };
   if (field.kind === 'json' || (field.multiple && text.startsWith('['))) {
     try {
-      const value = JSON.parse(text);
+      const value = JSON.parse(text, field.secretKeys ? (key, item) => field.secretKeys?.includes(key) ? localSecret : item : undefined);
+      if (field.itemType === 'array' && (!Array.isArray(value) || !value.every(Array.isArray))) {
+        return { value: text, error: '需要填二维 JSON 数组' };
+      }
       if (Array.isArray(value) === Boolean(field.multiple) && typeof value === 'object' && value) return { value };
     } catch { /* Reported below. */ }
-    return { value: text, error: field.multiple ? '需要填 JSON 数组' : '需要填 JSON 对象' };
+    // Incomplete pasted JSON can already contain credentials.
+    return { value: field.secretKeys ? '<JSON 对象>' : text, error: field.multiple ? '需要填 JSON 数组' : '需要填 JSON 对象' };
   }
   if (!field.multiple) return parseItem(field, text);
   const items = text.split(field.kind === 'lines' ? '\n' : /[,，\s]+/).map((item) => item.trim()).filter(Boolean)
@@ -357,6 +384,12 @@ export function composeCommand(command, contract, fields, values) {
       assign(field, `<${field.label}>`);
       continue;
     }
+    if (field.writeOnly) {
+      argument(field, field.flag, localSecret, true);
+      assign(field, localSecret);
+      details.push(detail(field, field.label, localSecret));
+      continue;
+    }
     if (field.kind === 'toggle') {
       if (text !== 'true') continue;
       cli.push({ text: ' ', kind: 'plain' }, { text: field.flag ?? '', kind: 'flag', field: field.key });
@@ -385,12 +418,13 @@ export function composeCommand(command, contract, fields, values) {
     }
     const { value, error } = parseField(field, text);
     if (error) invalid.push({ field, error });
-    if (!Array.isArray(value)) argument(field, field.flag, field.kind === 'json' && !error ? JSON.stringify(value) : text);
-    else if (field.kind === 'json' || value.some((item) => typeof item === 'object' || String(item).startsWith('['))) argument(field, field.flag, JSON.stringify(value));
+    const preview = field.kind === 'json' ? (error ? String(value) : JSON.stringify(value)) : text;
+    if (field.kind === 'json' || !Array.isArray(value)) argument(field, field.flag, preview);
+    else if (value.some((item) => typeof item === 'object' || String(item).startsWith('['))) argument(field, field.flag, JSON.stringify(value));
     else for (const item of value) argument(field, field.flag, String(item));
     if (field.cliOnly) continue;
     assign(field, value);
-    const words = Array.isArray(value) && field.kind !== 'json' ? value.map((item) => wording(field, String(item))).join('、') : wording(field, text);
+    const words = Array.isArray(value) && field.kind !== 'json' ? value.map((item) => wording(field, String(item))).join('、') : wording(field, preview);
     if (field.group === 'output') {
       const phrases = /** @type {Record<string, [string, string]>} */ ({
         $fields: ['只返回 ', ''], $filter: ['只保留 ', ' 的结果'], $search: ['搜索', ''], $sort: ['按 ', ' 排序'],
@@ -414,7 +448,8 @@ export function composeCommand(command, contract, fields, values) {
   if (!contract.readOnly) {
     request.push({
       kind: 'plain',
-      text: contract.type === 'delete' ? '删除前先告诉我对象的名称和状态，我确认后再执行。'
+      text: contract.action === 'manageMembers' && contract.target === 'spaceID' ? '先核对现有名单，列出将移除的普通成员和权限变更，我确认后再执行。'
+        : contract.type === 'delete' ? '删除前先告诉我对象的名称和状态，我确认后再执行。'
         : contract.type === 'create' ? '提交前先列出要写入的内容，我确认后再执行。'
           : '执行前先说明会改动什么，我确认后再执行。',
     });

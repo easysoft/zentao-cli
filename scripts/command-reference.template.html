@@ -555,7 +555,7 @@
         group.append(button);
       }
       /* Administrators can add their own Bug types, priorities and the like. */
-      if (field.kind === 'choice' && field.itemType !== 'boolean' && !field.key.startsWith('$')) {
+      if (field.kind === 'choice' && !field.fixedChoices && field.itemType !== 'boolean' && !field.key.startsWith('$')) {
         const button = element('button', 'choice-other', '其他');
         button.type = 'button';
         group.append(button);

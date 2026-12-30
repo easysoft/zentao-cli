@@ -23,7 +23,7 @@ zentao story create --product-id 1 --data @- < body.json
 
 story/requirement/epic 的 create/change：没有有效 reviewer 时跳过评审，状态默认 active；显式 status=draft 保留草稿。有有效 reviewer 时状态固定 reviewing。change 不自动保存原草稿状态，先核对业务意图。
 
-更新时只传本次要改的字段。存在匹配的详情操作时，autoFill 会补全动作声明的其他可写字段，并保留显式传入的空字符串。
+更新前查看动作帮助。`autoFill=true` 时只传要改的字段，CLI 会读取匹配的详情并保留显式传入的空字符串。`autoFill=false` 时仍须提供全部必填字段，例如编辑代码库、Webhook 或合并请求。`space manage-members` 会替换全部普通成员，先核对名单和权限变化。详见[代码库与评审](repositories.md)。
 
 研发需求用 `zentao story submit-review 17 --reviewer lisi` 送审。重新送审会替换当前版本的评审记录。评审人用自己的账号执行 `zentao story review 17 --result pass`。省略 `assignedTo`、`pri` 或 `estimate` 时，SDK 会读取一次详情以保留现值。多人评审后用 `zentao story get 17 --fields status` 核实最终状态。
 
@@ -36,7 +36,6 @@ story/requirement/epic 的 create/change：没有有效 reviewer 时跳过评审
 ```bash
 zentao bug resolve --ids 123,124 --resolution fixed --format=json
 zentao bug delete --ids 123,124 --yes --no-input --format=json
-zentao repo create --data '{"space":10,"product":[12,13],"name":"demo_repo"}'
 zentao relation unlink 8 --yes
 ```
 

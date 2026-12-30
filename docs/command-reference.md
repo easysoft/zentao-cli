@@ -16079,8 +16079,8 @@ Commands:
                                      ipd6.1）
   remove-member [options] [target]   移除代码库空间成员（最低版本：23.1 / biz14.1 / max9.1 /
                                      ipd6.1）
-  manage-members [options] [target]  维护代码库空间成员（最低版本：23.1 / biz14.1 / max9.1 /
-                                     ipd6.1）
+  manage-members [options] [target]  替换空间普通成员名单，未列出的普通成员将被移除（最低版本：23.1 / biz14.1
+                                     / max9.1 / ipd6.1）
 ```
 
 <a id="action-space-list"></a>
@@ -16183,10 +16183,10 @@ Options:
 | --- | --- | --- | --- | --- | --- | --- |
 | --name | name | body | string | 是 | — | 空间名称，去除首尾空白后不能为空。<br>{} |
 | --code | code | body | string | 是 | — | 空间唯一标识，去除首尾空白后不能为空，不允许包含大写字母。<br>{} |
-| --manager | manager | body | array | 否 | — | 管理员账号数组，账号必须有效且未删除、不能重复，创建者会自动加入管理员。<br>{"items":{"type":"string"}} |
+| --manager | manager | body | array | 否 | — | 管理员账号数组，账号必须有效且未删除、不能重复，创建者会自动加入管理员。<br>{"items":{"type":"string"},"uniqueItems":true} |
 | --desc | desc | body | string | 否 | — | 空间描述，默认空字符串。<br>{} |
-| --acl | acl | body | string | 否 | — | 访问控制可选 open（公开）和 private（私有），默认 open。<br>{} |
-| --auth | auth | body | string | 否 | — | 权限模式可选 extend（继承全局）和 reset（独立授权）。默认 extend。<br>{} |
+| --acl | acl | body | string | 否 | — | 访问控制可选 open（公开）和 private（私有），默认 open。<br>{"enum":["open","private"]} |
+| --auth | auth | body | string | 否 | — | 权限模式可选 extend（继承全局）和 reset（独立授权）。默认 extend。<br>{"enum":["extend","reset"]} |
 
 <a id="action-space-get"></a>
 
@@ -16258,10 +16258,10 @@ Options:
 | --space-id | spaceID | path | integer | 是 | — | 空间ID<br>{} |
 | --name | name | body | string | 是 | — | 空间名称。<br>{} |
 | --code | code | body | string | 否 | — | 空间唯一标识，创建后不可修改，可省略或传入当前值。<br>{} |
-| --manager | manager | body | array | 否 | — | 管理员账号数组，账号必须有效且未删除、不能重复。<br>{"items":{"type":"string"}} |
+| --manager | manager | body | array | 否 | — | 管理员账号数组，账号必须有效且未删除、不能重复。<br>{"items":{"type":"string"},"uniqueItems":true} |
 | --desc | desc | body | string | 否 | — | 空间描述。<br>{} |
-| --acl | acl | body | string | 否 | — | 访问控制可选 open（公开）和 private（私有）。<br>{} |
-| --auth | auth | body | string | 否 | — | 权限模式可选 extend（继承全局）和 reset（独立授权）。<br>{} |
+| --acl | acl | body | string | 否 | — | 访问控制可选 open（公开）和 private（私有）。<br>{"enum":["open","private"]} |
+| --auth | auth | body | string | 否 | — | 权限模式可选 extend（继承全局）和 reset（独立授权）。<br>{"enum":["extend","reset"]} |
 
 <a id="action-space-delete"></a>
 
@@ -16332,7 +16332,7 @@ Options:
 ```text
 Usage: zentao space manage-members [options] [target]
 
-维护代码库空间成员（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+替换空间普通成员名单，未列出的普通成员将被移除（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
 
 Arguments:
   target                  单个 spaceID；也可使用命名参数
@@ -16344,8 +16344,6 @@ Options:
   --group <value>         每行成员所属权限组 ID 数组，ID 必须存在于当前空间且不能重复。（必填）
   --repo <value>          每行成员可访问代码库 ID 数组，ID 必须对应当前空间的私有代码库且不能重复。（必填）
   --data <json|@file|@->  JSON 对象、文件或显式标准输入
-  --ids <ids>             批量目标 ID，逗号分隔并去重
-  --batch-fail-fast       失败后跳过剩余目标
   -h, --help              显示命令帮助
 ```
 
@@ -16353,12 +16351,12 @@ Options:
 
 提交完整的普通成员名单，未列出的普通成员将被移除。account、role、group 和 repo 的下标一一对应，每个成员的权限组和私有代码库分别用 ID 数组表示。管理员不受影响。
 
-能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+能力：写入或需服务端确认；批量：不支持；分页：不支持；本地文件：否。
 
 | 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
 | --- | --- | --- | --- | --- | --- | --- |
 | --space-id | spaceID | path | integer | 是 | — | 空间ID<br>{} |
-| --account | account | body | array | 是 | — | 成员账号数组，按行与 role、group、repo 对应，账号必须有效且未删除。<br>{"items":{"type":"string"}} |
+| --account | account | body | array | 是 | — | 成员账号数组，按行与 role、group、repo 对应，账号必须有效且未删除。<br>{"items":{"type":"string"},"uniqueItems":true} |
 | --role | role | body | array | 是 | — | 成员角色数组，只能为 member，空间管理员不能通过该接口维护。<br>{"items":{"type":"string","enum":["member"]}} |
 | --group | group | body | array | 是 | — | 每行成员所属权限组 ID 数组，ID 必须存在于当前空间且不能重复。<br>{"items":{"type":"array","items":{"type":"integer","minimum":1},"uniqueItems":true}} |
 | --repo | repo | body | array | 是 | — | 每行成员可访问代码库 ID 数组，ID 必须对应当前空间的私有代码库且不能重复。<br>{"items":{"type":"array","items":{"type":"integer","minimum":1},"uniqueItems":true}} |
@@ -16641,7 +16639,7 @@ Options:
 | --repo-id | repoID | path | integer | 是 | — | 代码库 ID，正整数<br>{} |
 | --branch-from | branchFrom | body | string | 是 | — | 分支来源，例如 main。<br>{} |
 | --branch-name | branchName | body | string | 是 | — | 新分支名称。<br>{} |
-| --link-object-type | linkObjectType | body | string | 否 | — | 关联对象类型，可选 bug、story、task，与 linkObjectID 必须同时传入。<br>{} |
+| --link-object-type | linkObjectType | body | string | 否 | — | 关联对象类型，可选 bug、story、task，与 linkObjectID 必须同时传入。<br>{"enum":["bug","story","task"]} |
 | --link-object-id | linkObjectID | body | integer | 否 | — | 关联对象 ID，正整数，与 linkObjectType 必须同时传入。<br>{"minimum":1} |
 
 <a id="action-repo-import"></a>
@@ -16664,7 +16662,8 @@ Options:
   --provider <value>      第三方代码库服务信息，按 GitFox 导入接口的格式提供。（必填）
   --members <value>       私有代码库成员账号数组。acl 为 private 时必填且非空，账号必须有效、未关闭且不能重复，当前
                           API 用户会自动加入。该字段只用于禅道成员存储，不发送给 GitFox。
-  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入。provider 需包含 type、id、host 和
+                          slug，凭据请用 @- 从本地管道传入
   -h, --help              显示命令帮助
 ```
 
@@ -16679,10 +16678,10 @@ Options:
 | --space-id | spaceID | body | integer | 是 | — | 导入到 GitFox 的空间 ID。<br>{"minimum":1} |
 | --name | name | body | string | 是 | — | 代码库名称，去除首尾空白，格式由 GitFox 校验。<br>{} |
 | --desc | desc | body | string | 否 | — | 代码库描述，默认空字符串。<br>{} |
-| --acl | acl | body | string | 是 | — | 代码库权限可选 open（公开）和 private（私有）。<br>{} |
+| --acl | acl | body | string | 是 | — | 代码库权限可选 open（公开）和 private（私有）。<br>{"enum":["open","private"]} |
 | --mirror | mirror | body | boolean | 否 | — | 是否以镜像方式导入，默认 false。<br>{} |
 | --product | product | body | string | 否 | — | 关联产品 ID 字符串，与 GitFox 请求字段保持一致。<br>{} |
-| --provider | provider | body | object | 是 | — | 第三方代码库服务信息，按 GitFox 导入接口的格式提供。<br>{} |
+| --provider | provider | body | object | 是 | — | 第三方代码库服务信息，按 GitFox 导入接口的格式提供。<br>{"properties":{"type":{"type":"string","enum":["GitHub","GitLab","Gitea","Gogs","Subversion"],"description":"支持 GitHub、GitLab、Gitea、Gogs 和 Subversion。"},"id":{"type":"integer","description":"GitFox provider ID。"},"host":{"type":"string","description":"第三方服务地址。"},"slug":{"type":"string","description":"第三方代码库标识。"},"projectID":{"type":"string","description":"第三方项目 ID。"},"token":{"type":"string","writeOnly":true,"description":"访问第三方服务的 Token。"},"username":{"type":"string","description":"Subversion 用户名。"},"password":{"type":"string","writeOnly":true,"description":"Subversion 密码。"}}} |
 | --members | members | body | array | 否 | — | 私有代码库成员账号数组。acl 为 private 时必填且非空，账号必须有效、未关闭且不能重复，当前 API 用户会自动加入。该字段只用于禅道成员存储，不发送给 GitFox。<br>{"items":{"type":"string"}} |
 
 <a id="action-repo-create-webhook"></a>
@@ -16707,7 +16706,7 @@ Options:
   --trigger-event <value>  0 表示发送所有事件，1 表示使用 customEvent 指定的事件。默认 0。
   --custom-event <value>   triggerEvent=1 时必填，自定义事件名称数组。
   --desc <value>           Webhook 描述，最长 100 个字符。
-  --data <json|@file|@->   JSON 对象、文件或显式标准输入
+  --data <json|@file|@->   JSON 对象、文件或显式标准输入。密钥请用 @- 从本地管道传入
   -h, --help               显示命令帮助
 ```
 
@@ -16725,8 +16724,8 @@ Options:
 | --name | name | body | string | 是 | — | Webhook 名称，去除首尾空白，同一代码库内不能重复。<br>{} |
 | --target-url | targetURL | body | string | 是 | — | Webhook 回调地址，必须是合法 URL。<br>{"format":"uri"} |
 | --ssl | SSL | body | boolean | 否 | — | 是否校验 HTTPS 证书，省略或传 false 时跳过校验。<br>{} |
-| --key | key | body | string | 否 | — | Webhook 签名密钥。<br>{} |
-| --trigger-event | triggerEvent | body | integer | 否 | — | 0 表示发送所有事件，1 表示使用 customEvent 指定的事件。默认 0。<br>{} |
+| --key | key | body | string | 否 | — | Webhook 签名密钥。<br>{"writeOnly":true} |
+| --trigger-event | triggerEvent | body | integer | 否 | — | 0 表示发送所有事件，1 表示使用 customEvent 指定的事件。默认 0。<br>{"enum":[0,1]} |
 | --custom-event | customEvent | body | array | 否 | — | triggerEvent=1 时必填，自定义事件名称数组。<br>{"items":{"type":"string"}} |
 | --desc | desc | body | string | 否 | — | Webhook 描述，最长 100 个字符。<br>{"maxLength":100} |
 
@@ -16782,7 +16781,7 @@ Options:
   --members <value>         成员账号数组，acl 为 private 时必填且非空。
   --acl <value>             open 或 private。（必填）
   --default-branch <value>  默认分支。（必填）
-  --data <json|@file|@->    JSON 对象、文件或显式标准输入
+  --data <json|@file|@->    JSON 对象、文件或显式标准输入。服务端要求时通过此选项补传原 space 和 name
   --ids <ids>               批量目标 ID，逗号分隔并去重
   --batch-fail-fast         失败后跳过剩余目标
   -h, --help                显示命令帮助
@@ -16800,7 +16799,7 @@ Options:
 | --product | product | body | array | 是 | — | 关联产品 ID 数组。<br>{"items":{"type":"integer","minimum":1},"minItems":1} |
 | --desc | desc | body | string | 否 | — | 描述。<br>{} |
 | --members | members | body | array | 否 | — | 成员账号数组，acl 为 private 时必填且非空。<br>{"items":{"type":"string"}} |
-| --acl | acl | body | string | 是 | — | open 或 private。<br>{} |
+| --acl | acl | body | string | 是 | — | open 或 private。<br>{"enum":["open","private"]} |
 | --default-branch | defaultBranch | body | string | 是 | — | 默认分支。<br>{} |
 
 <a id="action-repo-update-webhook"></a>
@@ -16826,7 +16825,7 @@ Options:
   --trigger-event <value>  0 表示发送所有事件，1 表示使用 customEvent 指定的事件。默认 0。
   --custom-event <value>   triggerEvent=1 时必填，自定义事件名称数组。
   --desc <value>           Webhook 描述，最长 100 个字符。
-  --data <json|@file|@->   JSON 对象、文件或显式标准输入
+  --data <json|@file|@->   JSON 对象、文件或显式标准输入。密钥请用 @- 从本地管道传入
   --ids <ids>              批量目标 ID，逗号分隔并去重
   --batch-fail-fast        失败后跳过剩余目标
   -h, --help               显示命令帮助
@@ -16847,8 +16846,8 @@ Options:
 | --name | name | body | string | 是 | — | Webhook 名称，去除首尾空白，同一代码库内不能重复。<br>{} |
 | --target-url | targetURL | body | string | 是 | — | Webhook 回调地址，必须是合法 URL。<br>{"format":"uri"} |
 | --ssl | SSL | body | boolean | 否 | — | 是否校验 HTTPS 证书，省略或传 false 时跳过校验。<br>{} |
-| --key | key | body | string | 否 | — | Webhook 签名密钥。<br>{} |
-| --trigger-event | triggerEvent | body | integer | 否 | — | 0 表示发送所有事件，1 表示使用 customEvent 指定的事件。默认 0。<br>{} |
+| --key | key | body | string | 否 | — | Webhook 签名密钥。<br>{"writeOnly":true} |
+| --trigger-event | triggerEvent | body | integer | 否 | — | 0 表示发送所有事件，1 表示使用 customEvent 指定的事件。默认 0。<br>{"enum":[0,1]} |
 | --custom-event | customEvent | body | array | 否 | — | triggerEvent=1 时必填，自定义事件名称数组。<br>{"items":{"type":"string"}} |
 | --desc | desc | body | string | 否 | — | Webhook 描述，最长 100 个字符。<br>{"maxLength":100} |
 
@@ -17258,7 +17257,7 @@ Options:
 | 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
 | --- | --- | --- | --- | --- | --- | --- |
 | --ppm-id | ppmID | path | integer | 是 | — | 合并请求 ID，正整数<br>{} |
-| --decision | decision | body | string | 是 | — | approved 表示通过，rejected 表示拒绝。<br>{} |
+| --decision | decision | body | string | 是 | — | approved 表示通过，rejected 表示拒绝。<br>{"enum":["approved","rejected"]} |
 | --opinion | opinion | body | string | 否 | — | 评审意见，decision=rejected 时必填。<br>{} |
 | --set-reviewer | setReviewer | body | string | 否 | — | 审批流下一节点审批人，多个账号用逗号分隔，审批节点要求指定时为必填。普通评审不使用该字段。<br>{} |
 

@@ -5,6 +5,7 @@ import type { FieldView, ModuleDefinition, ModuleAction } from '../types/index.j
 // Older servers can reassign a previous upload on a later write with the same token (#25).
 const FILE_BINDING_MINIMUMS = ['23.0', 'biz14.0', 'max9.0', 'ipd6.0'];
 sdk.extendModuleAction('file', 'create', { minVersion: FILE_BINDING_MINIMUMS });
+sdk.extendModuleAction('space', 'manageMembers', { display: '替换空间普通成员名单，未列出的普通成员将被移除' });
 
 /** 按名称（大小写不敏感）查找模块定义；未注册时返回 undefined */
 export function getModule(name: string, version?: string): ModuleDefinition | undefined {

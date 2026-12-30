@@ -270,6 +270,12 @@ MCP 对应使用 `zentao_story` 的 `submitReview`、`review`，`zentao_testtask
 
 创建产品需要选择流程时，运行 `zentao workflowgroup product-options` 获取可选流程的 ID 和名称，再把选中的 ID 传给 `zentao product create --workflow-group <id>`。
 
+查询可见代码库用 `zentao repo list-all`，按空间查克隆地址用 `zentao repo list 10 --fields id,name,url`。`repo update` 需传产品、访问权限和默认分支。服务端要求核验原值时，通过 `--data '{"space":10,"name":"demo"}'` 补传原空间和名称，MCP 使用 `params.data`。导入凭据和 Webhook 密钥请通过本地管道 `--data @-` 或受保护的 JSON 文件传入。
+
+**`space manage-members` 会移除名单外的普通成员。** 先用 `zentao space members 10 --fields account,role,group,repo --format=json` 核对原权限。每次只提交一个空间的完整普通成员名单，四个数组按账号逐行对应，`group` 和 `repo` 用二维 ID 数组保留空行。移除一人时使用 `space remove-member` 并指定 `--account`。
+
+`zentao ppm list --all-repo 1 --all` 查询所有可见代码库中打开的合并请求。`--all-repo 1` 指定范围，`--all` 负责翻页。`ppm review` 拒绝时需填写 `--opinion`，评审后分别核对 `reviewStatus` 和 `status`。
+
 从 SDK 0.9.0 升级后，脚本中的 `zentao my info` 改为 `zentao my profile`，MCP 工具 `zentao_my` 的 `action` 改为 `profile`。`zentao file get` 查询附件元数据，`zentao file read` 读取附件内容。各操作支持的禅道版本可通过 `--help` 查看。
 
 CLI 和 stdio MCP 保存富文本时可以上传本机图片。图片上传失败但正文保存成功时，CLI 的 JSON 结果在 `meta.fileWarnings` 中返回警告，MCP 单项结果在 `structuredContent.fileWarnings` 中返回警告。批量结果将警告列在对应对象的 `meta.fileWarnings` 下。终端和 raw 模式将警告写入 stderr。如果服务端未确认保存结果，请先按错误中的 `uid` 和 `fileIDs` 核对附件归属，再决定是否重试。

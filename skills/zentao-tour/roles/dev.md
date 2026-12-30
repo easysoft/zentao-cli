@@ -43,6 +43,25 @@ zentao task finish <id> --current-consumed=<本次小时> --real-started="<YYYY-
 
 保留原本正确的实际开始时间，`currentConsumed` 填本次新增工时，不要把累计工时重复计入。教学时可以展示 `wait → doing → done`，但仅展示命令不代表任务已经做完。
 
+## 从任务看代码评审（可选）
+
+用户关心代码时，沿用刚才的任务。先按空间和名称定位代码库，用实际 ID 替换示例。若站点没有这些动作，继续看任务或 Bug。
+
+```bash
+zentao repo list-all --fields id,name,spaceID,acl --format=json
+zentao ppm list --repo-id 9 --fields id,title,sourceBranch,targetBranch,status,reviewStatus --format=json
+```
+
+找一条相关合并请求，让用户分辨源分支、目标分支、评审状态和合并状态。默认只查打开的请求。已知提交号时，可以用 `zentao repo get-commit 9 --revision abc123 --fields commit,diff --format=json` 看一次具体修改。
+
+用户想了解分支如何关联任务时，可以展示下面的例子。确认来源分支和新分支名，并获得创建授权后再执行。
+
+```bash
+zentao repo create-branch 9 --branch-from main --branch-name fix/task-42 --link-object-type task --link-object-id 42
+```
+
+创建后核对 `branchName`。有实际改动需要评审时再介绍 `ppm create`。评审人通过后，回查 `reviewStatus` 和 `status`，只有状态为 `merged` 才能说已经合并。仅讲解时不提交评审或关闭请求。具体用法见[代码库与评审](../../zentao-cli/references/repositories.md)。
+
 ## 再看我的 Bug
 
 ```bash

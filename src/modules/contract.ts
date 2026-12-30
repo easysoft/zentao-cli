@@ -25,6 +25,8 @@ function actionParameters(mod: ModuleDefinition, action: ModuleAction, definitio
         const merged = {
             ...param,
             ...(param.role === 'body' ? body?.[param.name] : {}),
+            // An object's required child names belong to its schema, not the parameter flag.
+            required: param.required,
             type: (param.role === 'body' ? body?.[param.name]?.type : undefined) ?? param.type
                 ?? (param.role === 'path' ? pathIdType(mod, action, param.name) : undefined) ?? 'string',
         };
@@ -35,6 +37,14 @@ function actionParameters(mod: ModuleDefinition, action: ModuleAction, definitio
 }
 
 type SchemaProperty = ValueSchema & { description?: string };
+
+// SDK 0.9.16 forwards these original values only via data on servers that require them.
+export function bodyOnlyProperties(mod: ModuleDefinition, action: ModuleAction): Record<string, SchemaProperty> | undefined {
+    if (mod.name === 'repo' && action.name === 'update') return {
+        space: { type: 'integer', minimum: 1, description: '原空间 ID，仅在服务端要求时通过 data 传入。' },
+        name: { type: 'string', pattern: '\\S', description: '原代码库名称，仅在服务端要求时通过 data 传入。' },
+    };
+}
 
 function actionRequestBody(mod: ModuleDefinition, action: ModuleAction) {
     const requestBody = action.requestBody;
@@ -48,7 +58,8 @@ function actionRequestBody(mod: ModuleDefinition, action: ModuleAction) {
         changed = true;
         return [name, { ...value, description }];
     }));
-    return changed ? { ...requestBody, schema: { ...schema, properties: nextProperties } } : requestBody;
+    const extra = bodyOnlyProperties(mod, action);
+    return changed || extra ? { ...requestBody, schema: { ...schema, properties: { ...extra, ...nextProperties } } } : requestBody;
 }
 
 export function paginationFields(mod: ModuleDefinition, action: ModuleAction, parameters?: ReturnType<typeof actionParameters>) {
@@ -68,6 +79,12 @@ export function canAutoFill(mod: ModuleDefinition, action: ModuleAction): boolea
 export function defaultTableFields(objectType?: string) {
     if (!objectType) return [];
     if (objectType === 'user') return ['id', 'account', 'realname', 'dept', 'role', 'status'];
+    if (objectType === 'space') return ['id', 'name', 'code', 'acl', 'auth'];
+    if (objectType === 'spacemember') return ['account', 'role', 'group', 'repo'];
+    if (objectType === 'repo') return ['id', 'name', 'spaceID', 'defaultBranch', 'acl', 'status'];
+    if (objectType === 'webhook') return ['id', 'name', 'status', 'latestStatus', 'createdDate'];
+    if (objectType === 'webhooklog') return ['id', 'createdDate', 'triggerType', 'result', 'respStatusCode', 'duration'];
+    if (objectType === 'ppm') return ['id', 'title', 'repoID', 'sourceBranch', 'targetBranch', 'status', 'reviewStatus'];
     return ['id', 'title', 'name', 'status', ...(objectType === 'bug' ? ['severity'] : []), 'assignedTo'];
 }
 
