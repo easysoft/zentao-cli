@@ -6,13 +6,13 @@ description: 使用 ZenTao CLI 查询和维护禅道中的产品、项目、需�
 description_zh: 由禅道官方（https://www.zentao.net/）提供的 ZenTao CLI，可查询与维护产品、项目、需求、任务和 Bug，执行状态流转并汇总进展。适用于禅道个人待办、GitFox 代码库空间与成员、分支、提交、Webhook、合并请求（PR/MR）评审，以及安装、配置和排查 zentao-cli 问题。
 description_en: Official ZenTao CLI from ZenTao (https://www.zentao.net/). Manage products, projects, requirements, tasks, bugs and personal to-dos. Track progress and status changes, manage GitFox repository spaces, members, branches and webhooks, inspect commits, review merge requests (PR/MR), or install, configure and troubleshoot zentao-cli.
 license: MIT
-version: 0.9.2
+version: 0.9.3
 author: 禅道软件
 maintainer: Sun Hao <sunhao@chandao.com>
 metadata:
   repository: https://github.com/easysoft/zentao-cli.git
   keywords: [zentao, 禅道, cli, project-management]
-  version: 0.9.2
+  version: 0.9.3
 ---
 
 # 禅道 CLI
