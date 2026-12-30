@@ -123,7 +123,7 @@ MCP 保留 structuredContent/outputSchema 与执行时策略检查。知识 POST
 
 ## 覆盖范围
 
-开发版本 CLI **0.9.2** / SDK **0.9.15**，15 个内置一级命令、45 个模块、392 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
+开发版本 CLI **0.9.2** / SDK **0.9.16**，15 个内置一级命令、46 个模块、414 个业务动作。数量、参数和实际 Commander 命令来自同一注册表。
 
 <a id="global-options"></a>
 
@@ -16051,6 +16051,837 @@ meta 返回表信息、主键和列定义；sql 返回包含表信息、dialect 
 | --table | table | path | string | 是 | — | 数据库表名，例如 zt_config<br>{} |
 | --type | type | query | string | 否 | "meta" | 表结构返回格式<br>{"options":[{"value":"meta","label":"元数据"},{"value":"sql","label":"建表 SQL"}]} |
 
+<a id="module-space"></a>
+
+## 代码库空间 · space
+
+```text
+Usage: zentao space [options] [command]
+
+代码库空间
+
+Options:
+  -h, --help                         显示命令帮助
+
+Commands:
+  props                              返回对象字段定义（离线）
+  list [options]                     获取代码库空间列表（最低版本：22.7 / biz13.7 / max8.7 /
+                                     ipd5.7）
+  members [options] [target]         获取代码库空间成员列表（最低版本：23.1 / biz14.1 / max9.1 /
+                                     ipd6.1）
+  create [options]                   创建代码库空间（最低版本：23.1 / biz14.1 / max9.1 /
+                                     ipd6.1）
+  get [options] [target]             获取代码库空间详情（最低版本：23.1 / biz14.1 / max9.1 /
+                                     ipd6.1）
+  update [options] [target]          修改代码库空间（最低版本：23.1 / biz14.1 / max9.1 /
+                                     ipd6.1）
+  delete [options] [target]          删除代码库空间（最低版本：23.1 / biz14.1 / max9.1 /
+                                     ipd6.1）
+  remove-member [options] [target]   移除代码库空间成员（最低版本：23.1 / biz14.1 / max9.1 /
+                                     ipd6.1）
+  manage-members [options] [target]  维护代码库空间成员（最低版本：23.1 / biz14.1 / max9.1 /
+                                     ipd6.1）
+```
+
+<a id="action-space-list"></a>
+
+## zentao space list
+
+```text
+Usage: zentao space list [options]
+
+获取代码库空间列表（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
+
+Options:
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
+  --html-to-markdown        显式将富文本字段转换为 Markdown
+  --max-items <number>      整次命令最多返回条数
+  --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
+  --search <keywords>       当前获取范围内搜索
+  --search-fields <fields>  本地搜索字段
+  --sort <expr>             当前获取范围内排序，如 id:asc
+  --page <number>           指定页，从 1 开始
+  --page-size <number>      每次服务端请求的页大小
+  --all                     显式遍历全部页面
+  -h, --help                显示命令帮助
+```
+
+最低版本：22.7 / biz13.7 / max8.7 / ipd5.7。
+
+需 space.browse 权限，按空间 ID 降序排列；先按当前用户权限过滤，再分页。
+
+能力：只读；批量：不支持；分页：--page / --page-size / --all；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --page | pageID | query | number | 否 | 1 | 页码，从 1 开始的正整数<br>{} |
+| --page-size | recPerPage | query | number | 否 | 20 | 每页条数，范围 1～100<br>{} |
+
+<a id="action-space-members"></a>
+
+## zentao space members
+
+```text
+Usage: zentao space members [options] [target]
+
+获取代码库空间成员列表（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target                    单个 spaceID；也可使用命名参数
+
+Options:
+  --space-id <value>        空间ID（必填）
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
+  --html-to-markdown        显式将富文本字段转换为 Markdown
+  --max-items <number>      整次命令最多返回条数
+  --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
+  --search <keywords>       当前获取范围内搜索
+  --search-fields <fields>  本地搜索字段
+  --sort <expr>             当前获取范围内排序，如 id:asc
+  -h, --help                显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+返回管理员和普通成员。id 是行号，移除成员时使用 account。
+
+返回对象类型为 `spacemember`。
+
+能力：只读；批量：不支持；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --space-id | spaceID | path | integer | 是 | — | 空间ID<br>{} |
+
+<a id="action-space-create"></a>
+
+## zentao space create
+
+```text
+Usage: zentao space create [options]
+
+创建代码库空间（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Options:
+  --name <value>          空间名称，去除首尾空白后不能为空。（必填）
+  --code <value>          空间唯一标识，去除首尾空白后不能为空，不允许包含大写字母。（必填）
+  --manager <value>       管理员账号数组，账号必须有效且未删除、不能重复，创建者会自动加入管理员。
+  --desc <value>          空间描述，默认空字符串。
+  --acl <value>           访问控制可选 open（公开）和 private（私有），默认 open。
+  --auth <value>          权限模式可选 extend（继承全局）和 reset（独立授权）。默认 extend。
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  -h, --help              显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+创建者会自动成为空间管理员。空间代号必须唯一，创建后不可更改。
+
+能力：写入或需服务端确认；批量：不支持；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --name | name | body | string | 是 | — | 空间名称，去除首尾空白后不能为空。<br>{} |
+| --code | code | body | string | 是 | — | 空间唯一标识，去除首尾空白后不能为空，不允许包含大写字母。<br>{} |
+| --manager | manager | body | array | 否 | — | 管理员账号数组，账号必须有效且未删除、不能重复，创建者会自动加入管理员。<br>{"items":{"type":"string"}} |
+| --desc | desc | body | string | 否 | — | 空间描述，默认空字符串。<br>{} |
+| --acl | acl | body | string | 否 | — | 访问控制可选 open（公开）和 private（私有），默认 open。<br>{} |
+| --auth | auth | body | string | 否 | — | 权限模式可选 extend（继承全局）和 reset（独立授权）。默认 extend。<br>{} |
+
+<a id="action-space-get"></a>
+
+## zentao space get
+
+```text
+Usage: zentao space get [options] [target]
+
+获取代码库空间详情（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target              单个 spaceID；也可使用命名参数
+
+Options:
+  --space-id <value>  空间ID（必填）
+  --ids <ids>         批量目标 ID，逗号分隔并去重
+  --batch-fail-fast   失败后跳过剩余目标
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
+  --html-to-markdown  显式将富文本字段转换为 Markdown
+  -h, --help          显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+返回空间信息和账号列表，manager 为管理员，member 为普通成员。
+
+能力：只读；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --space-id | spaceID | path | integer | 是 | — | 空间ID<br>{} |
+
+<a id="action-space-update"></a>
+
+## zentao space update
+
+```text
+Usage: zentao space update [options] [target]
+
+修改代码库空间（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target                  单个 spaceID；也可使用命名参数
+
+Options:
+  --space-id <value>      空间ID（必填）
+  --name <value>          空间名称。（必填）
+  --code <value>          空间唯一标识，创建后不可修改，可省略或传入当前值。
+  --manager <value>       管理员账号数组，账号必须有效且未删除、不能重复。
+  --desc <value>          空间描述。
+  --acl <value>           访问控制可选 open（公开）和 private（私有）。
+  --auth <value>          权限模式可选 extend（继承全局）和 reset（独立授权）。
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --ids <ids>             批量目标 ID，逗号分隔并去重
+  --batch-fail-fast       失败后跳过剩余目标
+  -h, --help              显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+空间代号只能沿用原值。需要保留未传字段时，可设置 autoFill 为 true。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+未提供的请求体字段可由匹配的详情操作自动补全。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --space-id | spaceID | path | integer | 是 | — | 空间ID<br>{} |
+| --name | name | body | string | 是 | — | 空间名称。<br>{} |
+| --code | code | body | string | 否 | — | 空间唯一标识，创建后不可修改，可省略或传入当前值。<br>{} |
+| --manager | manager | body | array | 否 | — | 管理员账号数组，账号必须有效且未删除、不能重复。<br>{"items":{"type":"string"}} |
+| --desc | desc | body | string | 否 | — | 空间描述。<br>{} |
+| --acl | acl | body | string | 否 | — | 访问控制可选 open（公开）和 private（私有）。<br>{} |
+| --auth | auth | body | string | 否 | — | 权限模式可选 extend（继承全局）和 reset（独立授权）。<br>{} |
+
+<a id="action-space-delete"></a>
+
+## zentao space delete
+
+```text
+Usage: zentao space delete [options] [target]
+
+删除代码库空间（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target              单个 spaceID；也可使用命名参数
+
+Options:
+  --space-id <value>  空间ID（必填）
+  --ids <ids>         批量目标 ID，逗号分隔并去重
+  --batch-fail-fast   失败后跳过剩余目标
+  --yes               确认删除
+  -h, --help          显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+空间中仍有代码库或制品库时无法删除。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --space-id | spaceID | path | integer | 是 | — | 空间ID<br>{} |
+
+<a id="action-space-remove-member"></a>
+
+## zentao space remove-member
+
+```text
+Usage: zentao space remove-member [options] [target]
+
+移除代码库空间成员（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target              单个 spaceID；也可使用命名参数
+
+Options:
+  --space-id <value>  空间ID（必填）
+  --account <value>   普通成员账号（必填）
+  --ids <ids>         批量目标 ID，逗号分隔并去重
+  --batch-fail-fast   失败后跳过剩余目标
+  --yes               确认删除
+  -h, --help          显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+移除普通成员及其在该空间的权限组和代码库成员关系，保留空间管理员。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --space-id | spaceID | path | integer | 是 | — | 空间ID<br>{} |
+| --account | account | path | string | 是 | — | 普通成员账号<br>{} |
+
+<a id="action-space-manage-members"></a>
+
+## zentao space manage-members
+
+```text
+Usage: zentao space manage-members [options] [target]
+
+维护代码库空间成员（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target                  单个 spaceID；也可使用命名参数
+
+Options:
+  --space-id <value>      空间ID（必填）
+  --account <value>       成员账号数组，按行与 role、group、repo 对应，账号必须有效且未删除。（必填）
+  --role <value>          成员角色数组，只能为 member，空间管理员不能通过该接口维护。（必填）
+  --group <value>         每行成员所属权限组 ID 数组，ID 必须存在于当前空间且不能重复。（必填）
+  --repo <value>          每行成员可访问代码库 ID 数组，ID 必须对应当前空间的私有代码库且不能重复。（必填）
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --ids <ids>             批量目标 ID，逗号分隔并去重
+  --batch-fail-fast       失败后跳过剩余目标
+  -h, --help              显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+提交完整的普通成员名单，未列出的普通成员将被移除。account、role、group 和 repo 的下标一一对应，每个成员的权限组和私有代码库分别用 ID 数组表示。管理员不受影响。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --space-id | spaceID | path | integer | 是 | — | 空间ID<br>{} |
+| --account | account | body | array | 是 | — | 成员账号数组，按行与 role、group、repo 对应，账号必须有效且未删除。<br>{"items":{"type":"string"}} |
+| --role | role | body | array | 是 | — | 成员角色数组，只能为 member，空间管理员不能通过该接口维护。<br>{"items":{"type":"string","enum":["member"]}} |
+| --group | group | body | array | 是 | — | 每行成员所属权限组 ID 数组，ID 必须存在于当前空间且不能重复。<br>{"items":{"type":"array","items":{"type":"integer","minimum":1},"uniqueItems":true}} |
+| --repo | repo | body | array | 是 | — | 每行成员可访问代码库 ID 数组，ID 必须对应当前空间的私有代码库且不能重复。<br>{"items":{"type":"array","items":{"type":"integer","minimum":1},"uniqueItems":true}} |
+
+<a id="module-repo"></a>
+
+## 代码库 · repo
+
+```text
+Usage: zentao repo [options] [command]
+
+代码库
+
+Options:
+  -h, --help                         显示命令帮助
+
+Commands:
+  props                              返回对象字段定义（离线）
+  list [options] [target]            获取空间下的代码库列表（最低版本：22.7 / biz13.7 / max8.7 /
+                                     ipd5.7）
+  list-all [options]                 获取代码库列表（最低版本：23.1 / biz14.1 / max9.1 /
+                                     ipd6.1）
+  webhooks [options] [target]        获取代码库 Webhook 列表（最低版本：23.1 / biz14.1 /
+                                     max9.1 / ipd6.1）
+  webhook-logs [options] [target]    获取代码库 Webhook 执行日志（最低版本：23.1 / biz14.1 /
+                                     max9.1 / ipd6.1）
+  create [options]                   创建代码库（最低版本：22.7 / biz13.7 / max8.7 /
+                                     ipd5.7）
+  create-branch [options] [target]   创建代码库分支（最低版本：23.1 / biz14.1 / max9.1 /
+                                     ipd6.1）
+  import [options]                   导入代码库（最低版本：23.1 / biz14.1 / max9.1 /
+                                     ipd6.1）
+  create-webhook [options] [target]  创建代码库 Webhook（最低版本：23.1 / biz14.1 / max9.1
+                                     / ipd6.1）
+  get-commit [options] [target]      获取代码提交详情（最低版本：23.1 / biz14.1 / max9.1 /
+                                     ipd6.1）
+  update [options] [target]          编辑代码库（最低版本：23.1 / biz14.1 / max9.1 /
+                                     ipd6.1）
+  update-webhook [options] [target]  修改代码库 Webhook（最低版本：23.1 / biz14.1 / max9.1
+                                     / ipd6.1）
+  delete [options] [target]          删除代码库（最低版本：23.1 / biz14.1 / max9.1 /
+                                     ipd6.1）
+```
+
+<a id="action-repo-list"></a>
+
+## zentao repo list
+
+```text
+Usage: zentao repo list [options] [target]
+
+获取空间下的代码库列表（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
+
+Arguments:
+  target                    单个 spaceID；也可使用命名参数
+
+Options:
+  --space-id <value>        代码库空间 ID，正整数（必填）
+  --order-by <value>        排序方式
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
+  --html-to-markdown        显式将富文本字段转换为 Markdown
+  --max-items <number>      整次命令最多返回条数
+  --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
+  --search <keywords>       当前获取范围内搜索
+  --search-fields <fields>  本地搜索字段
+  --sort <expr>             当前获取范围内排序，如 id:asc
+  --page <number>           指定页，从 1 开始
+  --page-size <number>      每次服务端请求的页大小
+  --all                     显式遍历全部页面
+  -h, --help                显示命令帮助
+```
+
+最低版本：22.7 / biz13.7 / max8.7 / ipd5.7。
+
+需 repo.maintain 权限及空间访问权限，独立授权空间另需空间内的 repo.maintain 权限。仅返回未删除、非导入中且当前用户可访问的代码库；url.http、url.ssh 可能缺省，克隆地址保持服务端原值。
+
+能力：只读；批量：不支持；分页：--page / --page-size / --all；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --space-id | spaceID | path | integer | 是 | — | 代码库空间 ID，正整数<br>{} |
+| --page | pageID | query | number | 否 | 1 | 页码，从 1 开始的正整数<br>{} |
+| --page-size | recPerPage | query | number | 否 | 20 | 每页条数，范围 1～100<br>{} |
+| --order-by | orderBy | query | string | 否 | "id_desc" | 排序方式<br>{"options":[{"value":"id_asc","label":"ID 升序"},{"value":"id_desc","label":"ID 降序"},{"value":"name_asc","label":"名称升序"},{"value":"name_desc","label":"名称降序"}]} |
+
+<a id="action-repo-list-all"></a>
+
+## zentao repo list-all
+
+```text
+Usage: zentao repo list-all [options]
+
+获取代码库列表（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Options:
+  --space-id <value>        代码库空间 ID，正整数；省略时返回当前用户可见的所有代码库。
+  --order-by <value>        排序方式，默认 id_desc
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
+  --html-to-markdown        显式将富文本字段转换为 Markdown
+  --max-items <number>      整次命令最多返回条数
+  --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
+  --search <keywords>       当前获取范围内搜索
+  --search-fields <fields>  本地搜索字段
+  --sort <expr>             当前获取范围内排序，如 id:asc
+  --page <number>           指定页，从 1 开始
+  --page-size <number>      每次服务端请求的页大小
+  --all                     显式遍历全部页面
+  -h, --help                显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+分页返回当前用户可见的代码库，可传 spaceID 限定空间。需要克隆地址时，使用 repo/list 查询指定空间。
+
+能力：只读；批量：不支持；分页：--page / --page-size / --all；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --space-id | spaceID | query | number | 否 | — | 代码库空间 ID，正整数；省略时返回当前用户可见的所有代码库。<br>{} |
+| --page | pageID | query | number | 否 | "1" | 页码，默认 1，必须大于 0。<br>{} |
+| --page-size | recPerPage | query | number | 否 | "20" | 每页记录数，默认 20，范围 1～100。<br>{} |
+| --order-by | orderBy | query | string | 否 | "id_desc" | 排序方式，默认 id_desc<br>{"options":[{"value":"id_asc","label":"ID 升序"},{"value":"id_desc","label":"ID 降序"},{"value":"name_asc","label":"名称升序"},{"value":"name_desc","label":"名称降序"}]} |
+
+<a id="action-repo-webhooks"></a>
+
+## zentao repo webhooks
+
+```text
+Usage: zentao repo webhooks [options] [target]
+
+获取代码库 Webhook 列表（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target                    单个 repoID；也可使用命名参数
+
+Options:
+  --repo-id <value>         代码库 ID，正整数（必填）
+  --order-by <value>        排序字段和方向，格式为
+                            name_asc、status_desc、latestStatus_asc、createdDate_desc
+                            或 editedDate_desc，默认 createdDate_desc。
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
+  --html-to-markdown        显式将富文本字段转换为 Markdown
+  --max-items <number>      整次命令最多返回条数
+  --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
+  --search <keywords>       当前获取范围内搜索
+  --search-fields <fields>  本地搜索字段
+  --sort <expr>             当前获取范围内排序，如 id:asc
+  --page <number>           指定页，从 1 开始
+  --page-size <number>      每次服务端请求的页大小
+  --all                     显式遍历全部页面
+  -h, --help                显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+分页返回 Webhook 摘要，包括启用状态和最近一次执行结果。
+
+返回对象类型为 `webhook`。
+
+能力：只读；批量：不支持；分页：--page / --page-size / --all；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --repo-id | repoID | path | integer | 是 | — | 代码库 ID，正整数<br>{} |
+| --order-by | orderBy | query | string | 否 | "createdDate_desc" | 排序字段和方向，格式为 name_asc、status_desc、latestStatus_asc、createdDate_desc 或 editedDate_desc，默认 createdDate_desc。<br>{} |
+| --page-size | recPerPage | query | number | 否 | "20" | 每页记录数，默认 20。<br>{} |
+| --page | pageID | query | number | 否 | "1" | 页码，默认 1。<br>{} |
+
+<a id="action-repo-webhook-logs"></a>
+
+## zentao repo webhook-logs
+
+```text
+Usage: zentao repo webhook-logs [options] [target]
+
+获取代码库 Webhook 执行日志（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target                    单个 repoID；也可使用命名参数
+
+Options:
+  --repo-id <value>         代码库 ID，正整数（必填）
+  --webhook-id <value>      Webhook ID，正整数（必填）
+  --order-by <value>        排序字段和方向，支持 createdDate、result、triggerType 与
+                            asc/desc，默认 created_desc。
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
+  --html-to-markdown        显式将富文本字段转换为 Markdown
+  --max-items <number>      整次命令最多返回条数
+  --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
+  --search <keywords>       当前获取范围内搜索
+  --search-fields <fields>  本地搜索字段
+  --sort <expr>             当前获取范围内排序，如 id:asc
+  --page <number>           指定页，从 1 开始
+  --page-size <number>      每次服务端请求的页大小
+  --all                     显式遍历全部页面
+  -h, --help                显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+返回执行时间、触发事件、耗时、结果和 HTTP 状态等摘要信息。
+
+返回对象类型为 `webhooklog`。
+
+能力：只读；批量：不支持；分页：--page / --page-size / --all；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --repo-id | repoID | path | integer | 是 | — | 代码库 ID，正整数<br>{} |
+| --webhook-id | webhookID | path | integer | 是 | — | Webhook ID，正整数<br>{} |
+| --order-by | orderBy | query | string | 否 | "created_desc" | 排序字段和方向，支持 createdDate、result、triggerType 与 asc/desc，默认 created_desc。<br>{} |
+| --page-size | recPerPage | query | number | 否 | "20" | 每页记录数，默认 20。<br>{} |
+| --page | pageID | query | number | 否 | "1" | 页码，默认 1。<br>{} |
+
+<a id="action-repo-create"></a>
+
+## zentao repo create
+
+```text
+Usage: zentao repo create [options]
+
+创建代码库（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
+
+Options:
+  --space <value>         代码库空间 ID，使用 JSON 数字；字段名为 space（必填）
+  --product <value>       关联产品 ID 的非空正整数数组，例如 [12]；不接受字符串元素或逗号分隔字符串（必填）
+  --name <value>          去除首尾空白后，以英文字母或下划线开头，后续仅允许英文字母、数字、下划线、连字符和点（必填）
+  --desc <value>          代码库描述；可选字段使用默认值时应省略，不传 null
+  --acl <value>           访问权限，private 时 members 必须非空
+  --members <value>       成员账号数组，账号须存在、未删除且未关闭；acl=private 时必填且非空，服务端自动加入当前创建者
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  -h, --help              显示命令帮助
+```
+
+最低版本：22.7 / biz13.7 / max8.7 / ipd5.7。
+
+需配置 GitFox，具备 repo.createRepo 全局权限、空间及关联产品访问权限；私有空间或独立授权空间另需空间内的 repo.create 权限，独立授权空间还需 repo.createRepo 权限。以当前 Token 用户创建，默认 main 分支并初始化 README；返回 id，不返回克隆地址。超时或后续步骤失败时远端代码库可能已创建，重试前应查询目标空间核对。
+
+能力：写入或需服务端确认；批量：不支持；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --space | space | body | integer | 是 | — | 代码库空间 ID，使用 JSON 数字；字段名为 space<br>{"minimum":1} |
+| --product | product | body | array | 是 | — | 关联产品 ID 的非空正整数数组，例如 [12]；不接受字符串元素或逗号分隔字符串<br>{"minItems":1,"items":{"type":"integer","minimum":1}} |
+| --name | name | body | string | 是 | — | 去除首尾空白后，以英文字母或下划线开头，后续仅允许英文字母、数字、下划线、连字符和点<br>{"minLength":1} |
+| --desc | desc | body | string | 否 | "" | 代码库描述；可选字段使用默认值时应省略，不传 null<br>{} |
+| --acl | acl | body | string | 否 | "open" | 访问权限，private 时 members 必须非空<br>{"options":[{"value":"open","label":"公开"},{"value":"private","label":"私有"}]} |
+| --members | members | body | array | 否 | [] | 成员账号数组，账号须存在、未删除且未关闭；acl=private 时必填且非空，服务端自动加入当前创建者<br>{"items":{"type":"string","minLength":1}} |
+
+<a id="action-repo-create-branch"></a>
+
+## zentao repo create-branch
+
+```text
+Usage: zentao repo create-branch [options] [target]
+
+创建代码库分支（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target                      单个 repoID；也可使用命名参数
+
+Options:
+  --repo-id <value>           代码库 ID，正整数（必填）
+  --branch-from <value>       分支来源，例如 main。（必填）
+  --branch-name <value>       新分支名称。（必填）
+  --link-object-type <value>  关联对象类型，可选 bug、story、task，与 linkObjectID 必须同时传入。
+  --link-object-id <value>    关联对象 ID，正整数，与 linkObjectType 必须同时传入。
+  --data <json|@file|@->      JSON 对象、文件或显式标准输入
+  -h, --help                  显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+关联 Bug、需求或任务时，须同时传入 linkObjectType 和 linkObjectID。返回的 id 为代码库 ID，branchName 为新分支名。
+
+能力：写入或需服务端确认；批量：不支持；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --repo-id | repoID | path | integer | 是 | — | 代码库 ID，正整数<br>{} |
+| --branch-from | branchFrom | body | string | 是 | — | 分支来源，例如 main。<br>{} |
+| --branch-name | branchName | body | string | 是 | — | 新分支名称。<br>{} |
+| --link-object-type | linkObjectType | body | string | 否 | — | 关联对象类型，可选 bug、story、task，与 linkObjectID 必须同时传入。<br>{} |
+| --link-object-id | linkObjectID | body | integer | 否 | — | 关联对象 ID，正整数，与 linkObjectType 必须同时传入。<br>{"minimum":1} |
+
+<a id="action-repo-import"></a>
+
+## zentao repo import
+
+```text
+Usage: zentao repo import [options]
+
+导入代码库（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Options:
+  --space-id <value>      导入到 GitFox 的空间 ID。（必填）
+  --name <value>          代码库名称，去除首尾空白，格式由 GitFox 校验。（必填）
+  --desc <value>          代码库描述，默认空字符串。
+  --acl <value>           代码库权限可选 open（公开）和 private（私有）。（必填）
+  --mirror [boolean]      是否以镜像方式导入，默认 false。 (preset: true)
+  --no-mirror             将 mirror 设为 false
+  --product <value>       关联产品 ID 字符串，与 GitFox 请求字段保持一致。
+  --provider <value>      第三方代码库服务信息，按 GitFox 导入接口的格式提供。（必填）
+  --members <value>       私有代码库成员账号数组。acl 为 private 时必填且非空，账号必须有效、未关闭且不能重复，当前
+                          API 用户会自动加入。该字段只用于禅道成员存储，不发送给 GitFox。
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  -h, --help              显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+通过 GitFox 导入第三方代码库。product 为产品 ID 字符串，私有库还须提供成员账号。
+
+能力：写入或需服务端确认；批量：不支持；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --space-id | spaceID | body | integer | 是 | — | 导入到 GitFox 的空间 ID。<br>{"minimum":1} |
+| --name | name | body | string | 是 | — | 代码库名称，去除首尾空白，格式由 GitFox 校验。<br>{} |
+| --desc | desc | body | string | 否 | — | 代码库描述，默认空字符串。<br>{} |
+| --acl | acl | body | string | 是 | — | 代码库权限可选 open（公开）和 private（私有）。<br>{} |
+| --mirror | mirror | body | boolean | 否 | — | 是否以镜像方式导入，默认 false。<br>{} |
+| --product | product | body | string | 否 | — | 关联产品 ID 字符串，与 GitFox 请求字段保持一致。<br>{} |
+| --provider | provider | body | object | 是 | — | 第三方代码库服务信息，按 GitFox 导入接口的格式提供。<br>{} |
+| --members | members | body | array | 否 | — | 私有代码库成员账号数组。acl 为 private 时必填且非空，账号必须有效、未关闭且不能重复，当前 API 用户会自动加入。该字段只用于禅道成员存储，不发送给 GitFox。<br>{"items":{"type":"string"}} |
+
+<a id="action-repo-create-webhook"></a>
+
+## zentao repo create-webhook
+
+```text
+Usage: zentao repo create-webhook [options] [target]
+
+创建代码库 Webhook（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target                   单个 repoID；也可使用命名参数
+
+Options:
+  --repo-id <value>        代码库 ID，正整数（必填）
+  --name <value>           Webhook 名称，去除首尾空白，同一代码库内不能重复。（必填）
+  --target-url <value>     Webhook 回调地址，必须是合法 URL。（必填）
+  --ssl [boolean]          是否校验 HTTPS 证书，省略或传 false 时跳过校验。 (preset: true)
+  --no-ssl                 将 SSL 设为 false
+  --key <value>            Webhook 签名密钥。
+  --trigger-event <value>  0 表示发送所有事件，1 表示使用 customEvent 指定的事件。默认 0。
+  --custom-event <value>   triggerEvent=1 时必填，自定义事件名称数组。
+  --desc <value>           Webhook 描述，最长 100 个字符。
+  --data <json|@file|@->   JSON 对象、文件或显式标准输入
+  -h, --help               显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+同一代码库内的名称必须唯一。自定义事件时需传 triggerEvent=1 和 customEvent。
+
+返回对象类型为 `webhook`。
+
+能力：写入或需服务端确认；批量：不支持；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --repo-id | repoID | path | integer | 是 | — | 代码库 ID，正整数<br>{} |
+| --name | name | body | string | 是 | — | Webhook 名称，去除首尾空白，同一代码库内不能重复。<br>{} |
+| --target-url | targetURL | body | string | 是 | — | Webhook 回调地址，必须是合法 URL。<br>{"format":"uri"} |
+| --ssl | SSL | body | boolean | 否 | — | 是否校验 HTTPS 证书，省略或传 false 时跳过校验。<br>{} |
+| --key | key | body | string | 否 | — | Webhook 签名密钥。<br>{} |
+| --trigger-event | triggerEvent | body | integer | 否 | — | 0 表示发送所有事件，1 表示使用 customEvent 指定的事件。默认 0。<br>{} |
+| --custom-event | customEvent | body | array | 否 | — | triggerEvent=1 时必填，自定义事件名称数组。<br>{"items":{"type":"string"}} |
+| --desc | desc | body | string | 否 | — | Webhook 描述，最长 100 个字符。<br>{"maxLength":100} |
+
+<a id="action-repo-get-commit"></a>
+
+## zentao repo get-commit
+
+```text
+Usage: zentao repo get-commit [options] [target]
+
+获取代码提交详情（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target              单个 repoID；也可使用命名参数
+
+Options:
+  --repo-id <value>   代码库 ID，正整数（必填）
+  --revision <value>  提交 SHA（必填）
+  --ids <ids>         批量目标 ID，逗号分隔并去重
+  --batch-fail-fast   失败后跳过剩余目标
+  --fields <fields>   指定返回字段，逗号分隔，优先于全局 --view
+  --html-to-markdown  显式将富文本字段转换为 Markdown
+  -h, --help          显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+data.commit 为提交详情，data.diff 为相对第一个父提交的差异文本。首次提交的 diff 为空字符串。
+
+能力：只读；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --repo-id | repoID | path | integer | 是 | — | 代码库 ID，正整数<br>{} |
+| --revision | revision | path | string | 是 | — | 提交 SHA<br>{} |
+
+<a id="action-repo-update"></a>
+
+## zentao repo update
+
+```text
+Usage: zentao repo update [options] [target]
+
+编辑代码库（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target                    单个 repoID；也可使用命名参数
+
+Options:
+  --repo-id <value>         代码库 ID，正整数（必填）
+  --product <value>         关联产品 ID 数组。（必填）
+  --desc <value>            描述。
+  --members <value>         成员账号数组，acl 为 private 时必填且非空。
+  --acl <value>             open 或 private。（必填）
+  --default-branch <value>  默认分支。（必填）
+  --data <json|@file|@->    JSON 对象、文件或显式标准输入
+  --ids <ids>               批量目标 ID，逗号分隔并去重
+  --batch-fail-fast         失败后跳过剩余目标
+  -h, --help                显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+可修改关联产品、描述、私有成员、权限和默认分支。若服务端要求校验所属空间和名称，请在 data 中传入原值，例如 data: { space: 10, name: 'demo' }。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --repo-id | repoID | path | integer | 是 | — | 代码库 ID，正整数<br>{} |
+| --product | product | body | array | 是 | — | 关联产品 ID 数组。<br>{"items":{"type":"integer","minimum":1},"minItems":1} |
+| --desc | desc | body | string | 否 | — | 描述。<br>{} |
+| --members | members | body | array | 否 | — | 成员账号数组，acl 为 private 时必填且非空。<br>{"items":{"type":"string"}} |
+| --acl | acl | body | string | 是 | — | open 或 private。<br>{} |
+| --default-branch | defaultBranch | body | string | 是 | — | 默认分支。<br>{} |
+
+<a id="action-repo-update-webhook"></a>
+
+## zentao repo update-webhook
+
+```text
+Usage: zentao repo update-webhook [options] [target]
+
+修改代码库 Webhook（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target                   单个 repoID；也可使用命名参数
+
+Options:
+  --repo-id <value>        代码库 ID，正整数（必填）
+  --webhook-id <value>     Webhook ID，正整数（必填）
+  --name <value>           Webhook 名称，去除首尾空白，同一代码库内不能重复。（必填）
+  --target-url <value>     Webhook 回调地址，必须是合法 URL。（必填）
+  --ssl [boolean]          是否校验 HTTPS 证书，省略或传 false 时跳过校验。 (preset: true)
+  --no-ssl                 将 SSL 设为 false
+  --key <value>            Webhook 签名密钥。
+  --trigger-event <value>  0 表示发送所有事件，1 表示使用 customEvent 指定的事件。默认 0。
+  --custom-event <value>   triggerEvent=1 时必填，自定义事件名称数组。
+  --desc <value>           Webhook 描述，最长 100 个字符。
+  --data <json|@file|@->   JSON 对象、文件或显式标准输入
+  --ids <ids>              批量目标 ID，逗号分隔并去重
+  --batch-fail-fast        失败后跳过剩余目标
+  -h, --help               显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+同时提供 Webhook 名称和回调地址。自定义事件时需传 triggerEvent=1 和 customEvent。
+
+返回对象类型为 `webhook`。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --repo-id | repoID | path | integer | 是 | — | 代码库 ID，正整数<br>{} |
+| --webhook-id | webhookID | path | integer | 是 | — | Webhook ID，正整数<br>{} |
+| --name | name | body | string | 是 | — | Webhook 名称，去除首尾空白，同一代码库内不能重复。<br>{} |
+| --target-url | targetURL | body | string | 是 | — | Webhook 回调地址，必须是合法 URL。<br>{"format":"uri"} |
+| --ssl | SSL | body | boolean | 否 | — | 是否校验 HTTPS 证书，省略或传 false 时跳过校验。<br>{} |
+| --key | key | body | string | 否 | — | Webhook 签名密钥。<br>{} |
+| --trigger-event | triggerEvent | body | integer | 否 | — | 0 表示发送所有事件，1 表示使用 customEvent 指定的事件。默认 0。<br>{} |
+| --custom-event | customEvent | body | array | 否 | — | triggerEvent=1 时必填，自定义事件名称数组。<br>{"items":{"type":"string"}} |
+| --desc | desc | body | string | 否 | — | Webhook 描述，最长 100 个字符。<br>{"maxLength":100} |
+
+<a id="action-repo-delete"></a>
+
+## zentao repo delete
+
+```text
+Usage: zentao repo delete [options] [target]
+
+删除代码库（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target             单个 repoID；也可使用命名参数
+
+Options:
+  --repo-id <value>  代码库 ID，正整数（必填）
+  --ids <ids>        批量目标 ID，逗号分隔并去重
+  --batch-fail-fast  失败后跳过剩余目标
+  --yes              确认删除
+  -h, --help         显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+代码库仍被设计、分支、流水线或制品库引用时无法删除。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --repo-id | repoID | path | integer | 是 | — | 代码库 ID，正整数<br>{} |
+
 <a id="module-knowledgelib"></a>
 
 ## 知识库 · knowledgelib
@@ -16290,6 +17121,207 @@ Options:
 | 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
 | --- | --- | --- | --- | --- | --- | --- |
 | --knowledge-id | knowledgeID | path | integer | 是 | — | 本地知识条目 ID，正整数；不可使用 chunkID 或来源对象 objectID<br>{} |
+
+<a id="module-ppm"></a>
+
+## 合并请求 · ppm
+
+```text
+Usage: zentao ppm [options] [command]
+
+合并请求
+
+Options:
+  -h, --help                 显示命令帮助
+
+Commands:
+  props                      返回对象字段定义（离线）
+  list [options]             获取合并请求列表（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+  create [options]           创建合并请求（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+  review [options] [target]  评审合并请求（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+  close [options] [target]   关闭合并请求（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+  update [options] [target]  编辑合并请求（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+```
+
+<a id="action-ppm-list"></a>
+
+## zentao ppm list
+
+```text
+Usage: zentao ppm list [options]
+
+获取合并请求列表（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Options:
+  --repo-id <value>         按代码库 ID 筛选。
+  --mode <value>            筛选模式，默认 status
+  --param <value>           筛选值，默认 opened。按状态筛选时可传 opened、merged、closed 等。
+  --object-id <value>       关联项目或执行 ID。
+  --order-by <value>        排序字段和方向，默认 id_desc。
+  --space-id <value>        按代码库空间 ID 筛选。
+  --all-repo <value>        传 1 时浏览当前用户可见的全部代码库。
+  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
+  --html-to-markdown        显式将富文本字段转换为 Markdown
+  --max-items <number>      整次命令最多返回条数
+  --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
+  --search <keywords>       当前获取范围内搜索
+  --search-fields <fields>  本地搜索字段
+  --sort <expr>             当前获取范围内排序，如 id:asc
+  --page <number>           指定页，从 1 开始
+  --page-size <number>      每次服务端请求的页大小
+  --all                     显式遍历全部页面
+  -h, --help                显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+默认查询打开的合并请求。可按代码库、空间、项目或执行筛选，传 allRepo=1 可跨代码库查询。
+
+能力：只读；批量：不支持；分页：--page / --page-size / --all；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --repo-id | repoID | query | number | 否 | — | 按代码库 ID 筛选。<br>{} |
+| --mode | mode | query | string | 否 | "status" | 筛选模式，默认 status<br>{"options":[{"value":"status","label":"状态"},{"value":"creator","label":"创建人"},{"value":"assignee","label":"指派给"}]} |
+| --param | param | query | string | 否 | "opened" | 筛选值，默认 opened。按状态筛选时可传 opened、merged、closed 等。<br>{} |
+| --object-id | objectID | query | number | 否 | — | 关联项目或执行 ID。<br>{} |
+| --order-by | orderBy | query | string | 否 | "id_desc" | 排序字段和方向，默认 id_desc。<br>{} |
+| --space-id | spaceID | query | number | 否 | — | 按代码库空间 ID 筛选。<br>{} |
+| --all-repo | allRepo | query | number | 否 | — | 传 1 时浏览当前用户可见的全部代码库。<br>{} |
+| --page-size | recPerPage | query | number | 否 | "20" | 每页记录数，默认 20。<br>{} |
+| --page | pageID | query | number | 否 | "1" | 页码，默认 1。<br>{} |
+
+<a id="action-ppm-create"></a>
+
+## zentao ppm create
+
+```text
+Usage: zentao ppm create [options]
+
+创建合并请求（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Options:
+  --repo-id <value>        目标代码库 ID。（必填）
+  --source-branch <value>  源分支名称。（必填）
+  --target-branch <value>  目标分支名称。（必填）
+  --title <value>          评审请求标题。（必填）
+  --reviewer <value>       评审人账号数组。（必填）
+  --desc <value>           评审请求描述。
+  --data <json|@file|@->   JSON 对象、文件或显式标准输入
+  -h, --help               显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+提交源分支和目标分支进行评审。存在冲突或不满足合并规则时，服务端会返回失败原因。
+
+能力：写入或需服务端确认；批量：不支持；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --repo-id | repoID | body | integer | 是 | — | 目标代码库 ID。<br>{"minimum":1} |
+| --source-branch | sourceBranch | body | string | 是 | — | 源分支名称。<br>{} |
+| --target-branch | targetBranch | body | string | 是 | — | 目标分支名称。<br>{} |
+| --title | title | body | string | 是 | — | 评审请求标题。<br>{} |
+| --reviewer | reviewer | body | array | 是 | — | 评审人账号数组。<br>{"items":{"type":"string"}} |
+| --desc | desc | body | string | 否 | — | 评审请求描述。<br>{} |
+
+<a id="action-ppm-review"></a>
+
+## zentao ppm review
+
+```text
+Usage: zentao ppm review [options] [target]
+
+评审合并请求（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target                  单个 ppmID；也可使用命名参数
+
+Options:
+  --ppm-id <value>        合并请求 ID，正整数（必填）
+  --decision <value>      approved 表示通过，rejected 表示拒绝。（必填）
+  --opinion <value>       评审意见，decision=rejected 时必填。
+  --set-reviewer <value>  审批流下一节点审批人，多个账号用逗号分隔，审批节点要求指定时为必填。普通评审不使用该字段。
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --ids <ids>             批量目标 ID，逗号分隔并去重
+  --batch-fail-fast       失败后跳过剩余目标
+  -h, --help              显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+当前用户须为评审人。拒绝时必须提供 opinion。审批流要求指定下一审批人时，使用 setReviewer。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --ppm-id | ppmID | path | integer | 是 | — | 合并请求 ID，正整数<br>{} |
+| --decision | decision | body | string | 是 | — | approved 表示通过，rejected 表示拒绝。<br>{} |
+| --opinion | opinion | body | string | 否 | — | 评审意见，decision=rejected 时必填。<br>{} |
+| --set-reviewer | setReviewer | body | string | 否 | — | 审批流下一节点审批人，多个账号用逗号分隔，审批节点要求指定时为必填。普通评审不使用该字段。<br>{} |
+
+<a id="action-ppm-close"></a>
+
+## zentao ppm close
+
+```text
+Usage: zentao ppm close [options] [target]
+
+关闭合并请求（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target             单个 ppmID；也可使用命名参数
+
+Options:
+  --ppm-id <value>   合并请求 ID，正整数（必填）
+  --ids <ids>        批量目标 ID，逗号分隔并去重
+  --batch-fail-fast  失败后跳过剩余目标
+  -h, --help         显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --ppm-id | ppmID | path | integer | 是 | — | 合并请求 ID，正整数<br>{} |
+
+<a id="action-ppm-update"></a>
+
+## zentao ppm update
+
+```text
+Usage: zentao ppm update [options] [target]
+
+编辑合并请求（最低版本：23.1 / biz14.1 / max9.1 / ipd6.1）
+
+Arguments:
+  target                  单个 ppmID；也可使用命名参数
+
+Options:
+  --ppm-id <value>        合并请求 ID，正整数（必填）
+  --title <value>         评审请求标题。（必填）
+  --desc <value>          评审请求描述。
+  --data <json|@file|@->  JSON 对象、文件或显式标准输入
+  --ids <ids>             批量目标 ID，逗号分隔并去重
+  --batch-fail-fast       失败后跳过剩余目标
+  -h, --help              显示命令帮助
+```
+
+最低版本：23.1 / biz14.1 / max9.1 / ipd6.1。
+
+仅可修改标题和描述。
+
+能力：写入或需服务端确认；批量：--ids；分页：不支持；本地文件：否。
+
+| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
+| --- | --- | --- | --- | --- | --- | --- |
+| --ppm-id | ppmID | path | integer | 是 | — | 合并请求 ID，正整数<br>{} |
+| --title | title | body | string | 是 | — | 评审请求标题。<br>{} |
+| --desc | desc | body | string | 否 | — | 评审请求描述。<br>{} |
 
 <a id="module-caselib"></a>
 
@@ -16961,148 +17993,3 @@ dailyWorkHours 是每日可用工时，单位为小时。effortUnit 是工时展
 
 | 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
 | --- | --- | --- | --- | --- | --- | --- |
-
-<a id="module-space"></a>
-
-## 代码库空间 · space
-
-```text
-Usage: zentao space [options] [command]
-
-代码库空间
-
-Options:
-  -h, --help      显示命令帮助
-
-Commands:
-  props           返回对象字段定义（离线）
-  list [options]  获取代码库空间列表（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
-```
-
-<a id="action-space-list"></a>
-
-## zentao space list
-
-```text
-Usage: zentao space list [options]
-
-获取代码库空间列表（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
-
-Options:
-  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
-  --html-to-markdown        显式将富文本字段转换为 Markdown
-  --max-items <number>      整次命令最多返回条数
-  --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
-  --search <keywords>       当前获取范围内搜索
-  --search-fields <fields>  本地搜索字段
-  --sort <expr>             当前获取范围内排序，如 id:asc
-  --page <number>           指定页，从 1 开始
-  --page-size <number>      每次服务端请求的页大小
-  --all                     显式遍历全部页面
-  -h, --help                显示命令帮助
-```
-
-最低版本：22.7 / biz13.7 / max8.7 / ipd5.7。
-
-需 space.browse 权限，按空间 ID 降序排列；先按当前用户权限过滤，再分页。
-
-能力：只读；批量：不支持；分页：--page / --page-size / --all；本地文件：否。
-
-| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
-| --- | --- | --- | --- | --- | --- | --- |
-| --page | pageID | query | number | 否 | 1 | 页码，从 1 开始的正整数<br>{} |
-| --page-size | recPerPage | query | number | 否 | 20 | 每页条数，范围 1～100<br>{} |
-
-<a id="module-repo"></a>
-
-## 代码库 · repo
-
-```text
-Usage: zentao repo [options] [command]
-
-代码库
-
-Options:
-  -h, --help               显示命令帮助
-
-Commands:
-  props                    返回对象字段定义（离线）
-  list [options] [target]  获取空间下的代码库列表（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
-  create [options]         创建代码库（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
-```
-
-<a id="action-repo-list"></a>
-
-## zentao repo list
-
-```text
-Usage: zentao repo list [options] [target]
-
-获取空间下的代码库列表（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
-
-Arguments:
-  target                    单个 spaceID；也可使用命名参数
-
-Options:
-  --space-id <value>        代码库空间 ID，正整数（必填）
-  --order-by <value>        排序方式
-  --fields <fields>         指定返回字段，逗号分隔，优先于全局 --view
-  --html-to-markdown        显式将富文本字段转换为 Markdown
-  --max-items <number>      整次命令最多返回条数
-  --filter <expr>           当前获取范围内过滤；组内 AND，多次指定为 OR
-  --search <keywords>       当前获取范围内搜索
-  --search-fields <fields>  本地搜索字段
-  --sort <expr>             当前获取范围内排序，如 id:asc
-  --page <number>           指定页，从 1 开始
-  --page-size <number>      每次服务端请求的页大小
-  --all                     显式遍历全部页面
-  -h, --help                显示命令帮助
-```
-
-最低版本：22.7 / biz13.7 / max8.7 / ipd5.7。
-
-需 repo.maintain 权限及空间访问权限，独立授权空间另需空间内的 repo.maintain 权限。仅返回未删除、非导入中且当前用户可访问的代码库；url.http、url.ssh 可能缺省，克隆地址保持服务端原值。
-
-能力：只读；批量：不支持；分页：--page / --page-size / --all；本地文件：否。
-
-| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
-| --- | --- | --- | --- | --- | --- | --- |
-| --space-id | spaceID | path | integer | 是 | — | 代码库空间 ID，正整数<br>{} |
-| --page | pageID | query | number | 否 | 1 | 页码，从 1 开始的正整数<br>{} |
-| --page-size | recPerPage | query | number | 否 | 20 | 每页条数，范围 1～100<br>{} |
-| --order-by | orderBy | query | string | 否 | "id_desc" | 排序方式<br>{"options":[{"value":"id_asc","label":"ID 升序"},{"value":"id_desc","label":"ID 降序"},{"value":"name_asc","label":"名称升序"},{"value":"name_desc","label":"名称降序"}]} |
-
-<a id="action-repo-create"></a>
-
-## zentao repo create
-
-```text
-Usage: zentao repo create [options]
-
-创建代码库（最低版本：22.7 / biz13.7 / max8.7 / ipd5.7）
-
-Options:
-  --space <value>         代码库空间 ID，使用 JSON 数字；字段名为 space（必填）
-  --product <value>       关联产品 ID 的非空正整数数组，例如 [12]；不接受字符串元素或逗号分隔字符串（必填）
-  --name <value>          去除首尾空白后，以英文字母或下划线开头，后续仅允许英文字母、数字、下划线、连字符和点（必填）
-  --desc <value>          代码库描述；可选字段使用默认值时应省略，不传 null
-  --acl <value>           访问权限，private 时 members 必须非空
-  --members <value>       成员账号数组，账号须存在、未删除且未关闭；acl=private 时必填且非空，服务端自动加入当前创建者
-  --data <json|@file|@->  JSON 对象、文件或显式标准输入
-  -h, --help              显示命令帮助
-```
-
-最低版本：22.7 / biz13.7 / max8.7 / ipd5.7。
-
-需配置 GitFox，具备 repo.createRepo 全局权限、空间及关联产品访问权限；私有空间或独立授权空间另需空间内的 repo.create 权限，独立授权空间还需 repo.createRepo 权限。以当前 Token 用户创建，默认 main 分支并初始化 README；返回 id，不返回克隆地址。超时或后续步骤失败时远端代码库可能已创建，重试前应查询目标空间核对。
-
-能力：写入或需服务端确认；批量：不支持；分页：不支持；本地文件：否。
-
-| 参数 | JSON 字段 | 位置 | 类型 | 必填 | 默认值 | 说明与约束 |
-| --- | --- | --- | --- | --- | --- | --- |
-| --space | space | body | integer | 是 | — | 代码库空间 ID，使用 JSON 数字；字段名为 space<br>{"minimum":1} |
-| --product | product | body | array | 是 | — | 关联产品 ID 的非空正整数数组，例如 [12]；不接受字符串元素或逗号分隔字符串<br>{"minItems":1,"items":{"type":"integer","minimum":1}} |
-| --name | name | body | string | 是 | — | 去除首尾空白后，以英文字母或下划线开头，后续仅允许英文字母、数字、下划线、连字符和点<br>{"minLength":1} |
-| --desc | desc | body | string | 否 | "" | 代码库描述；可选字段使用默认值时应省略，不传 null<br>{} |
-| --acl | acl | body | string | 否 | "open" | 访问权限，private 时 members 必须非空<br>{"options":[{"value":"open","label":"公开"},{"value":"private","label":"私有"}]} |
-| --members | members | body | array | 否 | [] | 成员账号数组，账号须存在、未删除且未关闭；acl=private 时必填且非空，服务端自动加入当前创建者<br>{"items":{"type":"string","minLength":1}} |

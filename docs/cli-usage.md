@@ -256,7 +256,7 @@ zentao link parse 'https://zentao.example.com/bug-view-329.html' --format=json
 
 ### API 覆盖与版本兼容
 
-CLI 使用 `zentao-api 0.9.15` 的注册表，提供 45 个模块、392 个操作，覆盖用例库（`caselib`）、任务工时（`effort`）、问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）和代码库（`repo`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
+CLI 使用 `zentao-api 0.9.16` 的注册表，提供 46 个模块、414 个操作，覆盖用例库（`caselib`）、任务工时（`effort`）、问题（`issue`）、风险（`risk`）、会议（`meeting`）、工作流（`workflow`）、文档（`doc`）、待办（`todo`）、地盘（`my`）、代码库空间（`space`）、代码库（`repo`）和合并请求（`ppm`）等模块，并支持项目集/项目/执行下的关联列表、需求层级、附件上传和 Markdown 文档正文。使用 `zentao setting work-hours` 可查询每日可用工时和工时展示单位。
 
 | 场景 | CLI 示例 | 使用条件 |
 | --- | --- | --- |
@@ -304,7 +304,8 @@ SDK 0.8.1 的解除关联改为 `zentao relation unlink 8 --yes`，请求 `DELET
 | --- | --- | --- | --- | --- |
 | 原有操作 | 22.0 | biz13.0 | max8.0 | ipd5.0 |
 | 22.5 扩展操作 | 22.5 | biz13.5 | max8.5 | ipd5.5 |
-| 22.7 扩展操作（如 `repo list`） | 22.7 | biz13.7 | max8.7 | ipd5.7 |
+| `space list`、`repo list` 和 `repo create` 等 | 22.7 | biz13.7 | max8.7 | ipd5.7 |
+| 其余代码库空间、代码库操作及合并请求（`ppm`） | 23.1 | biz14.1 | max9.1 | ipd6.1 |
 
 版本只在同一系列内比较，未列出的系列不受支持。目前支持点分数字正式版本，不接受 alpha、beta、rc 等后缀。
 
