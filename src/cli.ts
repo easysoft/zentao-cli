@@ -1,10 +1,32 @@
-import { Command, Option } from 'commander';
+import { Command, Help, Option } from 'commander';
 import { FIELD_VIEWS, OUTPUT_FORMATS } from './config/defaults.js';
 import { registerAllCommands } from './commands/index.js';
+import { getModuleNames } from './modules/helper.js';
 import { getCliVersion } from './utils/version.js';
 import { ZentaoError } from './errors.js';
 import { brandText } from './brand.js';
 import { validateAssistant } from './api/assistant.js';
+
+function formatHelp(command: Command, helper: Help): string {
+    if (command.parent) return Help.prototype.formatHelp(command, helper);
+
+    const moduleNames = new Set(getModuleNames());
+    const width = helper.padWidth(command, helper);
+    const builtins: string[] = [];
+    const modules: string[] = [];
+    for (const child of helper.visibleCommands(command)) {
+        const group = moduleNames.has(child.name()) ? modules : builtins;
+        group.push(helper.formatItem(helper.subcommandTerm(child), width, helper.subcommandDescription(child), helper));
+    }
+
+    // Let Commander render usage and options at the same width as both command groups.
+    helper.visibleCommands = () => [];
+    helper.padWidth = () => width;
+    const lines = [Help.prototype.formatHelp(command, helper)];
+    if (builtins.length) lines.push('内置命令:', ...builtins, '');
+    if (modules.length) lines.push(brandText('禅道模块命令:'), ...modules, '');
+    return lines.join('\n');
+}
 
 function positiveMilliseconds(option: string, value: string): number {
     if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1) {
@@ -17,6 +39,7 @@ export function createRootCommand(): Command {
     const localize = (text: string) => text.replace(/^Usage:/gm, '用法:').replace(/^Options:/gm, '选项:')
         .replace(/^Commands:/gm, '命令:').replace(/display help for command/g, '显示命令帮助');
     program.configureOutput({ writeOut: text => process.stdout.write(localize(text)), writeErr: text => process.stderr.write(localize(text)), outputError: () => {} });
+    program.configureHelp({ formatHelp });
     program.name(brandText('zentao')).description(brandText('禅道命令行工具'))
         .version(getCliVersion(), '-V, --version', '显示 CLI 版本号')
         .helpOption('-h, --help', '显示命令帮助')
