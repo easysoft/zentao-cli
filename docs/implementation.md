@@ -6,7 +6,7 @@ CLI 负责命令、认证、配置、渲染与 MCP。HTTP、模块注册表、�
 
 `src/cli.ts` 构建可复用的 Commander 命令树；`src/index.ts` 管理进程入口、配置路径、退出码和取消。`register-modules.ts` 为每个 SDK 动作生成真实子命令，不依赖未知参数透传。
 
-`src/modules/contract.ts` 汇总动作的参数、批量能力、分页字段、只读策略与字段展示建议。CLI、机器帮助、MCP 发现、补全和 HTML 参考共用这些定义。生成的文档通过 `bun run scripts/generate-command-reference.ts --check` 检查，CI 和发布前检查都执行它。
+`src/modules/contract.ts` 汇总动作的参数、批量能力、分页字段、只读策略与字段展示建议。CLI、机器帮助、MCP 发现、补全和 HTML 参考共用这些定义。`bun run check` 通过 `bun run scripts/generate-command-reference.ts --check` 检查生成的文档。
 
 `cli-input.ts` 按 schema 解析选项，保留字符串，规范化别名，检查重复来源和批量目标；`validation.ts` 是 CLI/MCP 共享的参数校验入口。JSON、文件或显式 stdin 请求体根据 `requestBody` 能力提供，不根据动作名称猜测。冲突或非法值在认证前失败。
 

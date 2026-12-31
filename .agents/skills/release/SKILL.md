@@ -12,7 +12,7 @@ description: 为 zentao-cli 准备新版本，核对变更、版本号、CHANGES
 ## 1. 检查发布前状态
 
 1. 运行 `git rev-parse --show-toplevel`，确认正在操作 `zentao-cli` 仓库根目录。
-2. 运行 `git status --short --branch`，记录当前分支和工作区状态。
+2. 运行 `git status --short --branch`，记录当前分支和工作区状态。默认从 `main` 准备发布，核对待发布变更已经合入当前分支。
 3. 如存在未提交或未跟踪文件，列出文件并暂停；请用户先提交、暂存或明确哪些改动应纳入发布。不要自行暂存、覆盖或丢弃它们。
 4. 读取 `package.json` 的当前版本，并确认对应的 `v<当前版本>` tag 与发布历史没有明显冲突。
 
@@ -89,17 +89,15 @@ description: 为 zentao-cli 准备新版本，核对变更、版本号、CHANGES
 
 ## 5. 验证发布内容
 
-依次运行：
+在版本号、变更日志和随包技能全部更新后，从仓库根目录运行完整的本地验收。首次运行时，在仓库根目录和 `site/` 下分别执行 `bun install --frozen-lockfile`。WorkBuddy 需要 Node.js 22，可直接使用该版本或通过 fnm 提供已安装的 22 版本。
 
 ```bash
-bun run typecheck
-bun test
-bun run build
-node bin/zentao.js -V
-npm pack --dry-run --ignore-scripts
+bun run check:release
 ```
 
-要求所有命令成功，并确认构建后的 CLI 输出新版本号。命令失败时先诊断并修复根因，不要创建发布提交或 tag。
+- 核对输出中的 CLI 版本号与待发布版本一致。检查覆盖 `bun run check`、本机独立版、npm 包清单、官网及品牌构建、WorkBuddy 本地安装与连接。
+- 按[跨平台验收](../../../docs/development.md#跨平台验收)补测，记录已验证的平台、Node.js 版本和未覆盖项。单机通过不能代表其他平台通过。
+- 检查失败时先诊断并修复根因，重新运行完整验收。通过前不得创建发布提交、打 tag 或发布。验收后如改动发布内容，须重新验收。
 
 随后运行 `git diff --check`，并检查 `git status --short`、完整 diff 和 diff 统计：
 
@@ -113,11 +111,11 @@ npm pack --dry-run --ignore-scripts
 2. 运行 `git diff --cached --check`，再检查暂存 diff 和统计；有错误或意外文件时先处理。
 3. 使用项目约定的英文提交信息：`git commit -m "* release v<版本号>"`。
 4. 提交成功后运行 `git tag v<版本号>` 创建轻量 tag。
-5. 不自动推送。报告新版本号、变更日志摘要、同步版本的技能、验证结果、提交和 tag，并提示用户可执行 `git push && git push --tags`。
+5. 不自动推送。报告新版本号、变更日志摘要、同步版本的技能、本地验收结果、跨平台覆盖情况、提交和 tag，并提示用户可执行 `git push && git push --tags`。
 
 ## 7. 可选发布到 npm
 
-只有用户明确要求或确认发布 npm 包后才继续：
+只有用户明确要求或确认发布 npm 包后才继续。核对当前内容与通过第 5 节验收的版本一致，若单独执行 npm 发布且缺少该版本的验收记录，先执行第 5 节。
 
 1. 运行 `npm whoami` 检查登录状态；未登录时让用户运行 `npm login` 完成认证。
 2. 运行 `bun publish`。

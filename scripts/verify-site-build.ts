@@ -11,8 +11,8 @@ function build(brand: string) {
     return Bun.spawn([process.execPath, 'scripts/build-site.ts', '--brand', join(directory, brand + '.json'),
         '--outdir', join(directory, brand)], {
         env: { ...process.env, TMPDIR: temporary, TMP: temporary, TEMP: temporary },
-        stdout: 'inherit', stderr: 'inherit',
-    }).exited;
+        stdout: 'inherit', stderr: brand === 'invalid' ? 'pipe' : 'inherit',
+    });
 }
 
 try {
@@ -25,11 +25,13 @@ try {
             homepage: 'https://' + brand + '.example/', logo: brand + '.svg',
         }));
     }
-    assert.deepEqual(await Promise.all(brands.map(build)), [0, 0]);
+    assert.deepEqual(await Promise.all(brands.map(brand => build(brand).exited)), [0, 0]);
     for (const brand of brands) {
         const output = join(directory, brand);
         assert.equal(readFileSync(join(output, 'brand/logo.svg'), 'utf8'), readFileSync(join(directory, brand + '.svg'), 'utf8'));
-        assert.ok(readFileSync(join(output, 'docs/overview.html'), 'utf8').includes(brand + ' product list'));
+        // Syntax highlighting wraps the command name in a span.
+        const overview = readFileSync(join(output, 'docs/overview.html'), 'utf8').replace(/<\/?span\b[^>]*>/g, '');
+        assert.ok(overview.includes(`>${brand} product list</code>`));
         assert.ok(readFileSync(join(output, 'docs/index.html'), 'utf8').includes('接入 Agent'));
         assert.ok(readFileSync(join(output, 'llms.txt'), 'utf8').includes('# ' + brand));
         assert.ok(readFileSync(join(output, 'docs/overview.md'), 'utf8').includes(brand + ' product list'));
@@ -40,7 +42,10 @@ try {
         }
     }
     writeFileSync(join(directory, 'invalid.json'), '{}');
-    assert.notEqual(await build('invalid'), 0);
+    const invalid = build('invalid');
+    const error = await new Response(invalid.stderr).text();
+    assert.notEqual(await invalid.exited, 0);
+    assert.match(error, /Invalid brand displayName/);
     assert.ok(!readdirSync(directory).includes('.site-inputs'), 'shared staging directory left beside output');
     assert.ok(!readdirSync(temporary).some(name => name.startsWith('zentao-site-')), 'staging directory leaked');
 } finally {

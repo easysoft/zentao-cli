@@ -58,7 +58,7 @@ MCP 专用 Skill 来自本目录，不再打包引导执行 shell 命令的 CLI 
 
 `bun test tests/workbuddy.test.ts` 和构建脚本使用真实 stdio 子进程与本机模拟禅道 API，覆盖密码优先、仅填 Token、错误密码配有效 Token、会话失效和重连。测试从含空格的插件目录和它的父目录启动，按包的位置展开 `${PLUGIN_ROOT}`，并验证表单全空时的配置隔离和凭据脱敏。同一进程的三次业务查询应只登录一次、只获取一次站点配置。
 
-CI 在 macOS、Linux、Windows 使用 Node.js 22 安装本地 tarball 后执行同一验证。`validation.json` 记录来源（本地或 npm）、CLI/Node 版本、构建产物 SHA-256、平台和耗时。
+`bun run check:release` 使用 Node.js 22 验证当前平台的本地 tarball。其余平台按[跨平台验收](../../docs/development.md#跨平台验收)补测。`validation.json` 记录来源（本地或 npm）、CLI/Node 版本、构建产物 SHA-256、平台和耗时。
 
 真实环境验证只读查询身份，并创建和撤销独立测试会话：
 
