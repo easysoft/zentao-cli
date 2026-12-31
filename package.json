@@ -36,7 +36,8 @@
     "test": "bun test --parallel=4 --timings=.cache/test-timings.json --update-timings",
     "coverage": "bun run test -- --coverage",
     "check:quick": "bun run lint -- --changed=HEAD && bun run typecheck && bun run test -- --changed=HEAD",
-    "check": "bun run lint && bun run typecheck && bun run typecheck:tsc && bun run test && bun run scripts/generate-command-reference.ts --check && bun run build && node bin/zentao.js -V",
+    "check": "bun run lint && bun run typecheck && bun run typecheck:tsc && if [ \"x$ZENTAO_SNAPSHOT\" = x1 ]; then bun run test -- --parallel=6; else bun run test; fi && bun run scripts/generate-command-reference.ts --check && bun run build && node bin/zentao.js -V",
+    "check:staged": "bun --no-env-file scripts/check-snapshot.ts --staged",
     "check:release": "bun run scripts/check-release.ts",
     "prepublishOnly": "bun run check",
     "build:site": "bun run scripts/build-site.ts"

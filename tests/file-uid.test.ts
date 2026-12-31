@@ -85,7 +85,7 @@ test('CLI isolates ordinary attachments and preserves explicit batches and edito
         expect(help.parameters).toContainEqual(expect.objectContaining({ name: 'extra', defaultValue: '' }));
         expect(help.requestBody.schema.properties.extra.defaultValue).toBe('');
     } finally { server.stop(true); rmSync(directory, { recursive: true, force: true }); }
-});
+}, { timeout: 10_000 }); // Seven sequential CLI processes share the test deadline.
 
 test('CLI binds a pre-uploaded image with the same token and uid', async () => {
     const calls: unknown[] = [];

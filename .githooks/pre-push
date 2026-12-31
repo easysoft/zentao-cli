@@ -9,16 +9,4 @@ while read -r local_ref local_oid remote_ref remote_oid; do
 done
 [ -n "$revision" ] || exit 0
 
-# Check the commit being pushed, even from a different branch or a dirty worktree.
-echo "正在检查推送到 main 的提交 $revision" >&2
-snapshot=$(mktemp -d "${TMPDIR:-/tmp}/zentao-pre-push.XXXXXXXX")
-trap 'rm -rf "$snapshot"' EXIT
-git archive --format=tar --output="$snapshot/source.tar" "$revision"
-tar -xf "$snapshot/source.tar" -C "$snapshot"
-unset $(git rev-parse --local-env-vars)
-(
-    cd "$snapshot"
-    bun install --frozen-lockfile --ignore-scripts
-    (cd site && bun install --frozen-lockfile --ignore-scripts)
-    bun run check
-)
+exec bun --no-env-file "$(dirname "$0")/../scripts/check-snapshot.ts" "$revision"

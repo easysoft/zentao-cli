@@ -36,7 +36,8 @@ zentao-cli/
 | 命令 | 使用时机 | 检查范围 |
 | --- | --- | --- |
 | `bun run check:quick` | 开发中 | 相对 HEAD 的增量 lint 和测试、Bun 增量类型检查 |
-| `bun run check` | 功能完成、合并后、推送到 main 前 | 全量 lint、Bun 和 TypeScript 类型检查、全量测试、命令参考、构建、Node.js 入口版本 |
+| `bun run check` | 功能完成、合并后 | 工作区的全量 lint、Bun 和 TypeScript 类型检查、全量测试、命令参考、构建、Node.js 入口版本 |
+| `bun run check:staged` | 暂存后、提交前 | 在隔离的暂存区快照上完整执行 `check`，结果可供推送复用 |
 | `bun run check:release` | 创建发布提交和标签前 | 完整执行 `check`，再验证本机独立版、npm 包清单、官网与品牌构建、WorkBuddy 本地安装和连接 |
 
 发布检查需要 npm 和 Node.js 22。当前 Node.js 版本不匹配时，脚本会尝试用 fnm 已安装的 22 版本执行 WorkBuddy 检查。该步骤可能需要访问 npm 仓库，整个检查过程不会发布或打标签。
@@ -47,7 +48,13 @@ zentao-cli/
 git config --local core.hooksPath .githooks
 ```
 
-向远端 `main` 推送时，钩子将待推送的提交导出到临时目录，按两个锁文件安装依赖并执行 `bun run check`。检查失败会中止推送。未提交的改动不参与检查，单独推送其他分支或标签不会触发检查。通过 GitHub 网页合并 PR 时，先在本地验证合并结果。
+准备提交时，先用 `git diff --cached` 核对暂存内容，再运行 `bun run check:staged`。它每次都会重新检查暂存区对应的完整 Git 文件树，不包含未暂存的改动。直接推送到远端 `main` 也会检查实际推送的提交。
+
+两种检查都将文件树导出到临时目录，按两个锁文件安装依赖，并用 6 个进程跑全量测试。首次运行可从工作区的 `.cache/test-timings.json` 读取耗时记录，之后用上次快照的耗时安排测试顺序。
+
+推送钩子只复用当前工作树 Git 目录下 `zentao-check.json` 记录的最近一次成功检查。文件树、Bun 和 Node.js 版本、操作系统及 CPU 架构都必须一致，有效期为检查完成后 1 小时。仅修改提交说明可以复用。记录缺失、损坏、过期或不匹配时会重新完整检查，失败则中止推送。`check`、`check:quick` 和 `check:release` 都独立执行。
+
+单独推送其他分支或标签不会触发检查。通过 GitHub 网页合并 PR 时，先在本地验证合并结果。
 
 ## 测试
 

@@ -166,13 +166,15 @@ for (const runtime of ['bun', 'node']) {
 
     test(`${runtime}: failed login and timeout stay redacted and can be retried`, async () => {
         let attempt = 0;
+        // Hold only the timeout case open. Normal logins use the fixture's usual deadline.
+        const delayed = Promise.withResolvers<void>();
         const f = await fixture(runtime, async () => {
             attempt++;
             if (attempt === 1) return Response.json({ status: 'fail', error: 'private-password upstream-secret' });
-            if (attempt === 2) { await Bun.sleep(100); return Response.json({ status: 'success', token: 'too-late' }); }
+            if (attempt === 2) { await delayed.promise; return Response.json({ status: 'success', token: 'too-late' }); }
             if (attempt === 3) return new Response('<html>upstream-secret</html>');
             return Response.json({ status: 'success', token: 'new-token' });
-        }, 30);
+        });
         try {
             const failure = await f.post();
             expect(failure.status).toBe(401);
@@ -180,6 +182,7 @@ for (const runtime of ['bun', 'node']) {
             expect(failedBody.error).not.toContain('private-password');
             expect(failedBody.errorCode).toBe('invalidCredentials');
             const timeout = await f.post();
+            delayed.resolve();
             expect(timeout.status).toBe(504);
             const timeoutBody = await timeout.json() as { error: string; errorCode: string };
             expect(timeoutBody.error).toContain('超时');
@@ -188,7 +191,7 @@ for (const runtime of ['bun', 'node']) {
             expect(invalid.status).toBe(502);
             expect(await invalid.json()).toEqual({ errorCode: 'invalidLoginResponse', error: expect.not.stringContaining('upstream-secret') });
             expect(await (await f.post()).json()).toEqual({ token: 'new-token' });
-        } finally { await f.close(); }
+        } finally { delayed.resolve(); await f.close(); }
         expect(f.logs.join('')).not.toContain('upstream-secret');
     });
 

@@ -17,15 +17,16 @@ bun test               # Run all tests
 bun test tests/<file>  # Run a single test file
 bun run check:quick    # Lint changes since HEAD, run affected tests and typecheck
 bun run check          # Full local checks, build and CLI smoke test
+bun run check:staged   # Full check of the staged tree for reuse by pre-push
 bun run check:release  # Full checks plus standalone, npm, site and WorkBuddy validation
 ```
 
 ## Development workflow
 
 - Keep `main` releasable. Routine fixes, documentation and small features can go directly on `main`. Use a short-lived branch for SDK upgrades, complex features, breaking changes, large refactors and changes to authentication or write behavior. Use separate worktrees for concurrent tasks.
-- Run targeted tests or `bun run check:quick` while developing. Run `bun run check` when a feature is complete and after integrating branches. Fix failures before pushing to `main`.
+- Run targeted tests or `bun run check:quick` while developing. Run `bun run check` when a feature is complete and after integrating branches. When preparing a commit, review the staged diff and use `bun run check:staged` for this full check. Recheck if the staged tree changes.
 - Get an independent review of complex changes in a separate Codex session or from another maintainer. Prefer a PR for breaking changes and large refactors. External contributions go through PRs. Review and test the proposed merge locally before merging.
-- Enable the [pre-push hook](./docs/development.md#本地检查) once per clone. It checks the commit sent to `main`. GitHub UI merges do not run local hooks. Do not rely on GitHub Actions.
+- Enable the [pre-push hook](./docs/development.md#本地检查) once per clone. It checks the commit sent to `main` and can reuse a matching isolated check for one hour. Fix failures before pushing. GitHub UI merges do not run local hooks. Do not rely on GitHub Actions.
 - Only push, open or merge a PR, or publish with explicit user authorization.
 
 ## Architecture
