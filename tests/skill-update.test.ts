@@ -231,8 +231,8 @@ test('only the first interactive invocation of each CLI release checks installed
     }
     expect(run(['version'], { release: tty.release }).stderr).not.toContain('可更新');
     expect(existsSync(join(home, 'cache', 'zentao', 'skill-checks'))).toBe(false);
-    const first = run(['version'], tty);
-    expect(first.stderr).toContain('发现 2 个已安装的技能可更新');
+    const first = run(['help'], tty);
+    expect(first.stderr).toStartWith('\n发现 2 个已安装的技能可更新');
     expect(first.stdout).not.toContain('可更新');
     expect(run(['version'], tty).stderr).toBe('');
     expect(run(['version'], { ...tty, release: '1.0.2' }).stderr).toContain('zentao skill update');

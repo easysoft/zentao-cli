@@ -31,6 +31,6 @@ export function notifySkillUpdates(command: string | undefined, options: GlobalO
     try {
         const { results } = scanSkills(AGENT_NAMES);
         const count = results.filter(item => item.status === 'outdated' || item.status === 'unverified').length;
-        if (count) process.stderr.write(brandText`发现 ${count} 个已安装的技能可更新，运行 zentao skill update 即可更新。\n`);
+        if (count) process.stderr.write(brandText`\n发现 ${count} 个已安装的技能可更新，运行 zentao skill update 即可更新。\n`);
     } catch { /* Cache and skill errors must not affect the original command. */ }
 }
